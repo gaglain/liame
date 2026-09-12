@@ -224,6 +224,45 @@ function Campaigns() {
                 onChange={(e) => setForm({ ...form, dailyLimit: e.target.value })}
               />
             </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              {fr ? "Heure d'envoi" : "Sending hour"}
+              <select
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                value={form.sendHour}
+                onChange={(e) => setForm({ ...form, sendHour: e.target.value })}
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={String(h)}>
+                    {String(h).padStart(2, "0")}:00
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              {fr ? "Séquence" : "Sequence"}
+              <select
+                className="h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+                value={form.sequenceId}
+                onChange={(e) => setForm({ ...form, sequenceId: e.target.value })}
+              >
+                <option value="">{fr ? "Aucune" : "None"}</option>
+                {sequences.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              {fr ? "Décalage (jours)" : "Delay (days)"}
+              <Input
+                type="number"
+                min={0}
+                className="w-28"
+                value={form.sequenceDelayDays}
+                onChange={(e) => setForm({ ...form, sequenceDelayDays: e.target.value })}
+              />
+            </label>
           </div>
 
           <div className="flex gap-2">
