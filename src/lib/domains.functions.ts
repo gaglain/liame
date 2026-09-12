@@ -40,14 +40,17 @@ export const SPF_INCLUDES: Record<string, string> = {
   smtp: "",
 };
 
-/** Real public DNS blocklists (DNSBL). Listing = the query returns an A record. */
+/**
+ * Real public DNS blocklists (DNSBL) that answer queries coming from public
+ * resolvers. Listing = the lookup returns a 127.0.0.x A record.
+ * Spamhaus and SORBS refuse public-resolver queries, so they are not usable here.
+ */
 const IP_BLOCKLISTS = [
-  "zen.spamhaus.org",
   "bl.spamcop.net",
   "b.barracudacentral.org",
   "dnsbl-1.uceprotect.net",
+  "all.s5h.net",
 ];
-const DOMAIN_BLOCKLISTS = ["dbl.spamhaus.org", "multi.surbl.org"];
 
 async function generateDkimPublicKey(): Promise<string> {
   const pair = await crypto.subtle.generateKey(
