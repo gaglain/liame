@@ -15,6 +15,13 @@
       "when": 1789217113653,
       "tag": "0001_create_crm_campaign_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789217897049,
+      "tag": "0002_campaign_sending_schedule_and_domains",
+      "breakpoints": true
     }
   ]
 }
