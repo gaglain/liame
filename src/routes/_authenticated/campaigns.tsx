@@ -79,6 +79,10 @@ function Campaigns() {
     sendHour: "9",
     sequenceId: "",
     sequenceDelayDays: "0",
+    senderIdentityId: "",
+    abEnabled: false,
+    abSplit: "50",
+    bodyB: "",
   });
 
   const { data } = useQuery({ queryKey: ["campaigns"], queryFn: () => fetchCampaigns() });
