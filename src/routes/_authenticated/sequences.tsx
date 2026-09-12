@@ -317,10 +317,36 @@ function Sequences() {
                   <ol className="space-y-2">
                     {own.map((st) => (
                       <li key={st.id} className="rounded-md border border-border p-3 text-sm">
-                        <p className="font-medium">
-                          {st.step_order}. {t(`ch_${st.channel}`)} · J+{st.delay_days}
-                        </p>
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-medium">
+                            {st.step_order}. {t(`ch_${st.channel}`)} · J+{st.delay_days}
+                          </p>
+                          <button
+                            className="text-xs text-destructive"
+                            onClick={() =>
+                              removeStep({ data: { id: st.id } }).then(invalidate).catch(onError)
+                            }
+                          >
+                            ✕
+                          </button>
+                        </div>
                         {st.subject && <p className="text-muted-foreground">{st.subject}</p>}
+                        {Array.isArray(st.conditions) && st.conditions.length > 0 && (
+                          <p className="mt-1 text-xs text-primary">
+                            {fr ? "Si " : "If "}
+                            {(st.conditions as SequenceCondition[])
+                              .map((c) => {
+                                const field = conditionFields.find((f) => f.value === c.field);
+                                const op = operators.find((o) => o.value === c.operator);
+                                return `${field ? (fr ? field.fr : field.en) : c.field} ${
+                                  op ? (fr ? op.fr : op.en) : c.operator
+                                } ${c.value}`;
+                              })
+                              .join(
+                                st.condition_logic === "or" ? (fr ? " OU " : " OR ") : fr ? " ET " : " AND ",
+                              )}
+                          </p>
+                        )}
                       </li>
                     ))}
                   </ol>
