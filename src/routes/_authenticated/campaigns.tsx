@@ -28,6 +28,7 @@ import {
   getLibrary,
   saveTemplate,
 } from "@/lib/library.functions";
+import { getMailboxes } from "@/lib/mailboxes.functions";
 
 export const Route = createFileRoute("/_authenticated/campaigns")({
   head: () => ({
@@ -81,6 +82,7 @@ function Campaigns() {
     sequenceId: "",
     sequenceDelayDays: "0",
     senderIdentityId: "",
+    mailboxId: "",
     abEnabled: false,
     abSplit: "50",
     bodyB: "",
@@ -89,6 +91,9 @@ function Campaigns() {
   const { data } = useQuery({ queryKey: ["campaigns"], queryFn: () => fetchCampaigns() });
   const fetchLibrary = useServerFn(getLibrary);
   const { data: library } = useQuery({ queryKey: ["library"], queryFn: () => fetchLibrary() });
+  const fetchMailboxes = useServerFn(getMailboxes);
+  const { data: mailboxData } = useQuery({ queryKey: ["mailboxes"], queryFn: () => fetchMailboxes() });
+  const mailboxes = mailboxData?.mailboxes ?? [];
   const [newProject, setNewProject] = useState("");
   const [filterProject, setFilterProject] = useState("");
   const [templateName, setTemplateName] = useState("");
@@ -126,6 +131,7 @@ function Campaigns() {
           ...(form.projectId ? { projectId: form.projectId } : {}),
           ...(form.scheduledAt ? { scheduledAt: form.scheduledAt } : {}),
           ...(form.senderIdentityId ? { senderIdentityId: form.senderIdentityId } : {}),
+          ...(form.mailboxId ? { mailboxId: form.mailboxId } : {}),
           abEnabled: form.abEnabled,
           abSplit: Math.min(95, Math.max(5, Number(form.abSplit) || 50)),
           ...(form.abEnabled && form.bodyB.trim() ? { bodyB: form.bodyB.trim() } : {}),
@@ -306,6 +312,19 @@ function Campaigns() {
                   {s.from_name ? `${s.from_name} · ` : ""}
                   {s.from_email}
                   {s.is_default ? (fr ? " (défaut)" : " (default)") : ""}
+                </option>
+              ))}
+            </select>
+            <select
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              value={form.mailboxId}
+              onChange={(e) => setForm({ ...form, mailboxId: e.target.value })}
+            >
+              <option value="">{fr ? "Boîte d'envoi (par défaut)" : "Sending mailbox (default)"}</option>
+              {mailboxes.map((box) => (
+                <option key={box.id} value={box.id}>
+                  {box.from_email} · {box.provider === "smtp" ? "SMTP" : box.provider}
+                  {box.is_default ? (fr ? " (défaut)" : " (default)") : ""}
                 </option>
               ))}
             </select>
