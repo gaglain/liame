@@ -80,7 +80,47 @@ export const addSequenceStep = createServerFn({ method: "POST" })
       delay_days: data.delayDays,
       subject: data.subject ?? null,
       body: data.body ?? null,
+      condition_logic: data.conditionLogic,
+      conditions: data.conditions as unknown as never,
     });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Update only the if/and/or rules of an existing step. */
+export const setStepConditions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        conditionLogic: z.enum(["and", "or"]),
+        conditions: z.array(ConditionSchema).max(10),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("sequence_steps")
+      .update({
+        condition_logic: data.conditionLogic,
+        conditions: data.conditions as unknown as never,
+      })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteSequenceStep = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("sequence_steps")
+      .delete()
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
