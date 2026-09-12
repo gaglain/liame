@@ -140,19 +140,39 @@ function Dashboard() {
   const lists = data?.lists ?? [];
   const stats = data?.stats ?? { total: 0, valid: 0, risky: 0, invalid: 0, inCrm: 0 };
 
-  const exportCsv = () => {
-    const rows = [
-      ["email", "status", "score", "reason", "verified_at"],
-      ...contacts.map((c) => [c.email, c.status, String(c.score), c.reason ?? "", c.verified_at ?? ""]),
+  /** Contacts matching the categories and list currently ticked. */
+  const selection = contacts.filter(
+    (c) =>
+      (selectedCats.length === 0 || selectedCats.includes(c.status as (typeof selectedCats)[number])) &&
+      (!scopeList || c.list_id === scopeList),
+  );
+
+  const downloadCsv = (rows: typeof contacts, fileName: string) => {
+    if (rows.length === 0) {
+      toast.error(locale === "fr" ? "Rien à exporter" : "Nothing to export");
+      return;
+    }
+    const table = [
+      ["email", "status", "score", "reason", "in_crm", "verified_at"],
+      ...rows.map((c) => [
+        c.email,
+        c.status,
+        String(c.score),
+        c.reason ?? "",
+        c.in_crm ? "yes" : "no",
+        c.verified_at ?? "",
+      ]),
     ];
-    const csv = rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = table.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "inboxly-verification.csv";
+    link.download = fileName;
     link.click();
     URL.revokeObjectURL(url);
   };
+
+  const exportCsv = () => downloadCsv(contacts, "inboxly-verification.csv");
 
   const signOut = async () => {
     await supabase.auth.signOut();
