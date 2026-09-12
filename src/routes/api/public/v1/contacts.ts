@@ -37,7 +37,6 @@ const PushBody = z.object({
         email: z.string().trim().email().max(190),
         firstName: z.string().trim().max(120).optional(),
         lastName: z.string().trim().max(120).optional(),
-        company: z.string().trim().max(160).optional(),
         phone: z.string().trim().max(60).optional(),
         inCrm: z.boolean().optional(),
         customFields: z.record(z.string(), z.string().max(500)).optional(),
@@ -60,7 +59,7 @@ export const Route = createFileRoute("/api/public/v1/contacts")({
 
         let query = auth.supabaseAdmin
           .from("contacts")
-          .select("id, email, first_name, last_name, company, status, score, in_crm, list_id, created_at")
+          .select("id, email, first_name, last_name, phone, status, score, in_crm, list_id, created_at")
           .eq("user_id", auth.userId)
           .order("created_at", { ascending: false })
           .limit(limit);
@@ -109,7 +108,6 @@ export const Route = createFileRoute("/api/public/v1/contacts")({
             email: c.email.toLowerCase(),
             first_name: c.firstName ?? null,
             last_name: c.lastName ?? null,
-            company: c.company ?? null,
             phone: c.phone ?? null,
             status: "unknown",
             in_crm: c.inCrm ?? false,
