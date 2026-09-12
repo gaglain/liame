@@ -12,8 +12,10 @@ import { useI18n } from "@/lib/i18n";
 import {
   addSequenceStep,
   createSequence,
+  deleteSequenceStep,
   getSequences,
   setSequenceStatus,
+  type SequenceCondition,
 } from "@/lib/sequences.functions";
 
 export const Route = createFileRoute("/_authenticated/sequences")({
