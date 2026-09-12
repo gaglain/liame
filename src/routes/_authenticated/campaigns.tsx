@@ -118,6 +118,7 @@ function Campaigns() {
           ...(form.fromName.trim() ? { fromName: form.fromName.trim() } : {}),
           ...(form.replyTo.trim() ? { replyTo: form.replyTo.trim() } : {}),
           ...(form.listId ? { listId: form.listId } : {}),
+          ...(form.projectId ? { projectId: form.projectId } : {}),
           ...(form.scheduledAt ? { scheduledAt: form.scheduledAt } : {}),
         },
       }),
