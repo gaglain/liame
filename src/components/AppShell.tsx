@@ -176,6 +176,7 @@ function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t, locale, setLocale } = useI18n();
+  const branding = useBranding();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [collapsed, setCollapsed] = useState(false);
