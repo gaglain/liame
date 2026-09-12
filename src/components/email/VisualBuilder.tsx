@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { blocksToHtml, newBlock, type BlockType, type EmailBlock } from "./blocks";
+import { ImagePicker } from "./ImagePicker";
 
 const PALETTE: { type: BlockType; fr: string; en: string; icon: string }[] = [
   { type: "heading", fr: "Titre", en: "Heading", icon: "H" },
@@ -313,11 +314,18 @@ export function VisualBuilder({
         {current && (
           <div className="space-y-2">
             {current.type === "image" && (
-              <Input
-                placeholder="https://…"
-                value={current.src ?? ""}
-                onChange={(e) => update(current.id, { src: e.target.value })}
-              />
+              <>
+                <Input
+                  placeholder="https://…"
+                  value={current.src ?? ""}
+                  onChange={(e) => update(current.id, { src: e.target.value })}
+                />
+                <ImagePicker
+                  locale={locale}
+                  label={fr ? "Charger / choisir une image" : "Upload / pick an image"}
+                  onSelect={(url) => update(current.id, { src: url })}
+                />
+              </>
             )}
             {current.type === "button" && (
               <>
