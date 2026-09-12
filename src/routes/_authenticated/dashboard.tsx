@@ -349,6 +349,9 @@ function Dashboard() {
                         </td>
                         <td className="py-2 pr-4">{c.score}</td>
                         <td className="py-2 pr-4 text-muted-foreground">{t(reasonKey(c.reason))}</td>
+                        <td className="py-2 pr-4 text-muted-foreground">
+                          {c.in_crm ? "✓" : "—"}
+                        </td>
                         <td className="py-2 text-muted-foreground">
                           {c.verified_at ? new Date(c.verified_at).toLocaleString(locale) : "—"}
                         </td>
