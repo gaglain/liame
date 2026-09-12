@@ -228,6 +228,7 @@ function Campaigns() {
   const campaigns = data?.campaigns ?? [];
   const lists = data?.lists ?? [];
   const sequences = data?.sequences ?? [];
+  const senders = data?.senders ?? [];
   const projects = library?.projects ?? [];
   const templates = library?.templates ?? [];
   const media = library?.media ?? [];
