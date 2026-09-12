@@ -48,7 +48,13 @@ export const saveMailbox = createServerFn({ method: "POST" })
       throw new Error("smtp_host_port_required");
     }
 
-    const row: Record<string, unknown> = {
+    let ciphertext: string | undefined;
+    if (data.secret.trim()) {
+      const { encryptSecret } = await import("./mailboxCrypto.server");
+      ciphertext = encryptSecret(data.secret.trim());
+    }
+
+    const row = {
       user_id: userId,
       label: data.label || data.fromEmail,
       provider: data.provider,
@@ -61,12 +67,8 @@ export const saveMailbox = createServerFn({ method: "POST" })
       is_default: data.isDefault,
       status: "pending",
       last_error: null,
+      ...(ciphertext ? { secret_ciphertext: ciphertext } : {}),
     };
-
-    if (data.secret.trim()) {
-      const { encryptSecret } = await import("./mailboxCrypto.server");
-      row["secret_ciphertext"] = encryptSecret(data.secret.trim());
-    }
 
     if (data.isDefault) {
       await supabase.from("mailboxes").update({ is_default: false }).eq("user_id", userId);
