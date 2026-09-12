@@ -142,8 +142,12 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
     const { data: contacts, error: contactsError } = await query;
     if (contactsError) throw new Error(contactsError.message);
 
+    const sendHour = data.sendHour ?? campaign.send_hour ?? 9;
     const start = new Date(data.startAt ?? campaign.scheduled_at ?? Date.now());
     if (Number.isNaN(start.getTime())) throw new Error("invalid_start_date");
+    // Sequence step delay pushes the whole campaign back, then every day starts at the chosen hour.
+    start.setUTCDate(start.getUTCDate() + (campaign.sequence_delay_days ?? 0));
+    start.setUTCHours(sendHour, 0, 0, 0);
 
     const eligible = contacts ?? [];
     const rows = eligible.map((contact, index) => {
@@ -178,6 +182,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
       .update({
         status: "scheduled",
         daily_limit: dailyLimit,
+        send_hour: sendHour,
         recipients_count: rows.length,
         scheduled_at: start.toISOString(),
       })
@@ -185,7 +190,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
       .eq("user_id", userId);
     if (error) throw new Error(error.message);
 
-    return { recipients: rows.length, dailyLimit, days, lastDay };
+    return { recipients: rows.length, dailyLimit, sendHour, days, lastDay };
   });
 
 export const pauseCampaign = createServerFn({ method: "POST" })
