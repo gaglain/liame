@@ -296,6 +296,20 @@ function Campaigns() {
             />
             <select
               className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              value={form.senderIdentityId}
+              onChange={(e) => setForm({ ...form, senderIdentityId: e.target.value })}
+            >
+              <option value="">{fr ? "Adresse d'envoi (Paramètres)" : "Sending address (Settings)"}</option>
+              {senders.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.from_name ? `${s.from_name} · ` : ""}
+                  {s.from_email}
+                  {s.is_default ? (fr ? " (défaut)" : " (default)") : ""}
+                </option>
+              ))}
+            </select>
+            <select
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
               value={form.listId}
               onChange={(e) => setForm({ ...form, listId: e.target.value })}
             >
