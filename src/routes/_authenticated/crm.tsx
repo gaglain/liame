@@ -130,6 +130,22 @@ function Crm() {
   const activities = data?.activities ?? [];
   const contacts = data?.contacts ?? [];
 
+  // Custom CRM fields: definitions come from Settings, values live on each contact.
+  const fetchSettings = useServerFn(getSettings);
+  const saveFields = useServerFn(setContactFields);
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: () => fetchSettings() });
+  const definitions = settings?.fields ?? [];
+  const [fieldContact, setFieldContact] = useState("");
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
+  const fieldsMutation = useMutation({
+    mutationFn: () => saveFields({ data: { contactId: fieldContact, values: fieldValues } }),
+    onSuccess: () => {
+      toast.success(locale === "fr" ? "Champs enregistrés" : "Fields saved");
+      queryClient.invalidateQueries({ queryKey: ["crm"] });
+    },
+    onError,
+  });
+
   const pipelineValue = deals
     .filter((d) => d.stage !== "lost")
     .reduce((sum, d) => sum + Number(d.value ?? 0), 0);
