@@ -546,6 +546,7 @@ function Campaigns() {
                     <p className="font-medium">{c.name}</p>
                     <p className="truncate text-sm text-muted-foreground">{c.subject}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
+                      {projectName(c.project_id) ? `${projectName(c.project_id)} · ` : ""}
                       {t(`camp_status_${c.status}`)} · {c.recipients_count} {t("camp_recipients")} ·{" "}
                       {c.daily_limit}/{fr ? "jour" : "day"} · {String(c.send_hour).padStart(2, "0")}
                       {fr ? "h" : ":00"} · {c.opens} {t("camp_opens")} · {c.clicks} {t("camp_clicks")}
