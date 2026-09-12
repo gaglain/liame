@@ -14,6 +14,161 @@ export type Database = {
   }
   public: {
     Tables: {
+      activities: {
+        Row: {
+          contact_id: string | null
+          created_at: string
+          deal_id: string | null
+          done: boolean
+          due_at: string | null
+          id: string
+          notes: string | null
+          subject: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          done?: boolean
+          due_at?: string | null
+          id?: string
+          notes?: string | null
+          subject: string
+          type?: string
+          user_id: string
+        }
+        Update: {
+          contact_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          done?: boolean
+          due_at?: string | null
+          id?: string
+          notes?: string | null
+          subject?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activities_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activities_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaigns: {
+        Row: {
+          body: string
+          bounces: number
+          clicks: number
+          created_at: string
+          id: string
+          list_id: string | null
+          name: string
+          opens: number
+          preheader: string | null
+          recipients_count: number
+          scheduled_at: string | null
+          sent_at: string | null
+          status: string
+          subject: string
+          subject_b: string | null
+          unsubscribes: number
+          user_id: string
+        }
+        Insert: {
+          body: string
+          bounces?: number
+          clicks?: number
+          created_at?: string
+          id?: string
+          list_id?: string | null
+          name: string
+          opens?: number
+          preheader?: string | null
+          recipients_count?: number
+          scheduled_at?: string | null
+          sent_at?: string | null
+          status?: string
+          subject: string
+          subject_b?: string | null
+          unsubscribes?: number
+          user_id: string
+        }
+        Update: {
+          body?: string
+          bounces?: number
+          clicks?: number
+          created_at?: string
+          id?: string
+          list_id?: string | null
+          name?: string
+          opens?: number
+          preheader?: string | null
+          recipients_count?: number
+          scheduled_at?: string | null
+          sent_at?: string | null
+          status?: string
+          subject?: string
+          subject_b?: string | null
+          unsubscribes?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaigns_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "contact_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      companies: {
+        Row: {
+          created_at: string
+          domain: string | null
+          id: string
+          industry: string | null
+          name: string
+          notes: string | null
+          size: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          domain?: string | null
+          id?: string
+          industry?: string | null
+          name: string
+          notes?: string | null
+          size?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          domain?: string | null
+          id?: string
+          industry?: string | null
+          name?: string
+          notes?: string | null
+          size?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       contact_lists: {
         Row: {
           created_at: string
@@ -37,48 +192,70 @@ export type Database = {
       }
       contacts: {
         Row: {
+          company_id: string | null
           created_at: string
           email: string
+          first_name: string | null
           id: string
           is_disposable: boolean
           is_role_account: boolean
+          last_name: string | null
           list_id: string | null
           mx_found: boolean
+          phone: string | null
           reason: string | null
           score: number
           status: string
+          tags: string[]
           user_id: string
           verified_at: string | null
         }
         Insert: {
+          company_id?: string | null
           created_at?: string
           email: string
+          first_name?: string | null
           id?: string
           is_disposable?: boolean
           is_role_account?: boolean
+          last_name?: string | null
           list_id?: string | null
           mx_found?: boolean
+          phone?: string | null
           reason?: string | null
           score?: number
           status?: string
+          tags?: string[]
           user_id: string
           verified_at?: string | null
         }
         Update: {
+          company_id?: string | null
           created_at?: string
           email?: string
+          first_name?: string | null
           id?: string
           is_disposable?: boolean
           is_role_account?: boolean
+          last_name?: string | null
           list_id?: string | null
           mx_found?: boolean
+          phone?: string | null
           reason?: string | null
           score?: number
           status?: string
+          tags?: string[]
           user_id?: string
           verified_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "contacts_company_fk"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "contacts_list_id_fkey"
             columns: ["list_id"]
@@ -115,6 +292,102 @@ export type Database = {
         }
         Relationships: []
       }
+      deals: {
+        Row: {
+          company_id: string | null
+          contact_id: string | null
+          created_at: string
+          currency: string
+          expected_close: string | null
+          id: string
+          stage: string
+          title: string
+          user_id: string
+          value: number
+        }
+        Insert: {
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          currency?: string
+          expected_close?: string | null
+          id?: string
+          stage?: string
+          title: string
+          user_id: string
+          value?: number
+        }
+        Update: {
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          currency?: string
+          expected_close?: string | null
+          id?: string
+          stage?: string
+          title?: string
+          user_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deals_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deals_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      domain_checks: {
+        Row: {
+          checked_at: string
+          dkim: boolean
+          dmarc: boolean
+          dmarc_policy: string | null
+          domain: string
+          id: string
+          mx: boolean
+          score: number
+          spf: boolean
+          spf_record: string | null
+          user_id: string
+        }
+        Insert: {
+          checked_at?: string
+          dkim?: boolean
+          dmarc?: boolean
+          dmarc_policy?: string | null
+          domain: string
+          id?: string
+          mx?: boolean
+          score?: number
+          spf?: boolean
+          spf_record?: string | null
+          user_id: string
+        }
+        Update: {
+          checked_at?: string
+          dkim?: boolean
+          dmarc?: boolean
+          dmarc_policy?: string | null
+          domain?: string
+          id?: string
+          mx?: boolean
+          score?: number
+          spf?: boolean
+          spf_record?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -145,6 +418,74 @@ export type Database = {
           full_name?: string | null
           id?: string
           locale?: string
+        }
+        Relationships: []
+      }
+      sequence_steps: {
+        Row: {
+          body: string | null
+          channel: string
+          created_at: string
+          delay_days: number
+          id: string
+          sequence_id: string
+          step_order: number
+          subject: string | null
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          channel?: string
+          created_at?: string
+          delay_days?: number
+          id?: string
+          sequence_id: string
+          step_order?: number
+          subject?: string | null
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          channel?: string
+          created_at?: string
+          delay_days?: number
+          id?: string
+          sequence_id?: string
+          step_order?: number
+          subject?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sequence_steps_sequence_id_fkey"
+            columns: ["sequence_id"]
+            isOneToOne: false
+            referencedRelation: "sequences"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sequences: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          status?: string
+          user_id?: string
         }
         Relationships: []
       }

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { AppShell } from "@/components/AppShell";
 import { toast } from "sonner";
 import { useI18n, reasonKey } from "@/lib/i18n";
 
@@ -96,28 +96,8 @@ function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-surface">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-          <span className="text-lg font-semibold tracking-tight">{t("brand")}</span>
-          <div className="flex items-center gap-3">
-            <Badge variant="outline" className="border-primary/30 bg-accent text-accent-foreground">
-              {t("dash_unlimited")}
-            </Badge>
-            <button
-              onClick={() => setLocale(locale === "fr" ? "en" : "fr")}
-              className="rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground"
-            >
-              {locale === "fr" ? "EN" : "FR"}
-            </button>
-            <Button variant="ghost" size="sm" onClick={signOut}>
-              {t("signout")}
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+    <AppShell>
+      <>
         <div className="grid gap-4 sm:grid-cols-4">
           {[
             { label: t("stat_total"), value: stats.total },
@@ -215,7 +195,7 @@ function Dashboard() {
             )}
           </CardContent>
         </Card>
-      </main>
-    </div>
+      </>
+    </AppShell>
   );
 }
