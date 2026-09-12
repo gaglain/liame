@@ -68,19 +68,93 @@ export type Database = {
           },
         ]
       }
+      campaign_recipients: {
+        Row: {
+          campaign_id: string
+          clicked_at: string | null
+          contact_id: string | null
+          created_at: string
+          email: string
+          error: string | null
+          id: string
+          opened_at: string | null
+          scheduled_for: string
+          send_day: string
+          sent_at: string | null
+          status: string
+          user_id: string
+          variant: string
+        }
+        Insert: {
+          campaign_id: string
+          clicked_at?: string | null
+          contact_id?: string | null
+          created_at?: string
+          email: string
+          error?: string | null
+          id?: string
+          opened_at?: string | null
+          scheduled_for?: string
+          send_day?: string
+          sent_at?: string | null
+          status?: string
+          user_id: string
+          variant?: string
+        }
+        Update: {
+          campaign_id?: string
+          clicked_at?: string | null
+          contact_id?: string | null
+          created_at?: string
+          email?: string
+          error?: string | null
+          id?: string
+          opened_at?: string | null
+          scheduled_for?: string
+          send_day?: string
+          sent_at?: string | null
+          status?: string
+          user_id?: string
+          variant?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_recipients_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_recipients_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaigns: {
         Row: {
+          attachments: Json
           body: string
           bounces: number
           clicks: number
           created_at: string
+          daily_limit: number
+          design: Json
+          editor_mode: string
+          from_name: string | null
+          html_body: string | null
           id: string
           list_id: string | null
           name: string
           opens: number
           preheader: string | null
           recipients_count: number
+          reply_to: string | null
           scheduled_at: string | null
+          sending_domain_id: string | null
           sent_at: string | null
           status: string
           subject: string
@@ -89,17 +163,25 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          attachments?: Json
           body: string
           bounces?: number
           clicks?: number
           created_at?: string
+          daily_limit?: number
+          design?: Json
+          editor_mode?: string
+          from_name?: string | null
+          html_body?: string | null
           id?: string
           list_id?: string | null
           name: string
           opens?: number
           preheader?: string | null
           recipients_count?: number
+          reply_to?: string | null
           scheduled_at?: string | null
+          sending_domain_id?: string | null
           sent_at?: string | null
           status?: string
           subject: string
@@ -108,17 +190,25 @@ export type Database = {
           user_id: string
         }
         Update: {
+          attachments?: Json
           body?: string
           bounces?: number
           clicks?: number
           created_at?: string
+          daily_limit?: number
+          design?: Json
+          editor_mode?: string
+          from_name?: string | null
+          html_body?: string | null
           id?: string
           list_id?: string | null
           name?: string
           opens?: number
           preheader?: string | null
           recipients_count?: number
+          reply_to?: string | null
           scheduled_at?: string | null
+          sending_domain_id?: string | null
           sent_at?: string | null
           status?: string
           subject?: string
@@ -418,6 +508,63 @@ export type Database = {
           full_name?: string | null
           id?: string
           locale?: string
+        }
+        Relationships: []
+      }
+      sending_domains: {
+        Row: {
+          created_at: string
+          dkim: boolean
+          dkim_public_key: string | null
+          dkim_selector: string
+          dmarc: boolean
+          dmarc_value: string
+          domain: string
+          from_email: string | null
+          id: string
+          mx: boolean
+          score: number
+          spf: boolean
+          spf_value: string
+          tracking_cname: string | null
+          user_id: string
+          verified_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          dkim?: boolean
+          dkim_public_key?: string | null
+          dkim_selector?: string
+          dmarc?: boolean
+          dmarc_value?: string
+          domain: string
+          from_email?: string | null
+          id?: string
+          mx?: boolean
+          score?: number
+          spf?: boolean
+          spf_value?: string
+          tracking_cname?: string | null
+          user_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          dkim?: boolean
+          dkim_public_key?: string | null
+          dkim_selector?: string
+          dmarc?: boolean
+          dmarc_value?: string
+          domain?: string
+          from_email?: string | null
+          id?: string
+          mx?: boolean
+          score?: number
+          spf?: boolean
+          spf_value?: string
+          tracking_cname?: string | null
+          user_id?: string
+          verified_at?: string | null
         }
         Relationships: []
       }

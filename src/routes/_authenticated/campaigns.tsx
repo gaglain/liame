@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -6,14 +6,18 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
+import { VisualBuilder } from "@/components/email/VisualBuilder";
+import { ClassicEditor } from "@/components/email/ClassicEditor";
+import { Attachments, type Attachment } from "@/components/email/Attachments";
+import { blocksToHtml, blocksToText, type EmailBlock } from "@/components/email/blocks";
 import {
   deleteCampaign,
   getCampaigns,
-  queueCampaign,
+  pauseCampaign,
   saveCampaign,
+  scheduleCampaign,
 } from "@/lib/campaigns.functions";
 
 export const Route = createFileRoute("/_authenticated/campaigns")({
@@ -23,10 +27,13 @@ export const Route = createFileRoute("/_authenticated/campaigns")({
       {
         name: "description",
         content:
-          "Créez vos campagnes email : objet, A/B testing, préheader, planification et envoi par lots de 1 000 destinataires.",
+          "Créez vos campagnes avec un éditeur visuel drag-and-drop ou un éditeur classique, ajoutez des pièces jointes et limitez l'envoi à X emails par jour.",
       },
       { property: "og:title", content: "Campagnes email — Inboxly" },
-      { property: "og:description", content: "Créateur de campagnes email avec A/B testing et planification." },
+      {
+        property: "og:description",
+        content: "Éditeur visuel, pièces jointes, planification et quota d'envoi journalier.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -34,29 +41,41 @@ export const Route = createFileRoute("/_authenticated/campaigns")({
   component: Campaigns,
 });
 
+type Mode = "visual" | "classic";
+
 function Campaigns() {
   const { t, locale } = useI18n();
+  const fr = locale === "fr";
   const queryClient = useQueryClient();
   const fetchCampaigns = useServerFn(getCampaigns);
   const save = useServerFn(saveCampaign);
-  const queue = useServerFn(queueCampaign);
+  const schedule = useServerFn(scheduleCampaign);
+  const pause = useServerFn(pauseCampaign);
   const remove = useServerFn(deleteCampaign);
 
+  const [mode, setMode] = useState<Mode>("visual");
+  const [blocks, setBlocks] = useState<EmailBlock[]>([]);
+  const [classicHtml, setClassicHtml] = useState("");
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [form, setForm] = useState({
     name: "",
     subject: "",
     subjectB: "",
     preheader: "",
-    body: "",
+    fromName: "",
+    replyTo: "",
     listId: "",
     scheduledAt: "",
+    dailyLimit: "100",
   });
 
   const { data } = useQuery({ queryKey: ["campaigns"], queryFn: () => fetchCampaigns() });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["campaigns"] });
-  const onError = (error: unknown) =>
-    toast.error(error instanceof Error ? error.message : "Error");
+  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "Error");
+
+  const html = mode === "visual" ? blocksToHtml(blocks, form.preheader) : classicHtml;
+  const plain = mode === "visual" ? blocksToText(blocks) : classicHtml.replace(/<[^>]+>/g, " ").trim();
 
   const saveMutation = useMutation({
     mutationFn: () =>
@@ -64,31 +83,58 @@ function Campaigns() {
         data: {
           name: form.name.trim(),
           subject: form.subject.trim(),
-          body: form.body.trim(),
+          body: plain || form.subject.trim(),
+          htmlBody: html,
+          editorMode: mode === "visual" ? ("visual" as const) : ("classic" as const),
+          design: mode === "visual" ? (blocks as unknown as Record<string, unknown>[]) : [],
+          attachments,
+          dailyLimit: Math.max(1, Number(form.dailyLimit) || 100),
           ...(form.subjectB.trim() ? { subjectB: form.subjectB.trim() } : {}),
           ...(form.preheader.trim() ? { preheader: form.preheader.trim() } : {}),
+          ...(form.fromName.trim() ? { fromName: form.fromName.trim() } : {}),
+          ...(form.replyTo.trim() ? { replyTo: form.replyTo.trim() } : {}),
           ...(form.listId ? { listId: form.listId } : {}),
           ...(form.scheduledAt ? { scheduledAt: form.scheduledAt } : {}),
         },
       }),
     onSuccess: () => {
-      setForm({ name: "", subject: "", subjectB: "", preheader: "", body: "", listId: "", scheduledAt: "" });
+      setForm({
+        name: "",
+        subject: "",
+        subjectB: "",
+        preheader: "",
+        fromName: "",
+        replyTo: "",
+        listId: "",
+        scheduledAt: "",
+        dailyLimit: form.dailyLimit,
+      });
+      setBlocks([]);
+      setClassicHtml("");
+      setAttachments([]);
       toast.success(t("camp_saved"));
       invalidate();
     },
     onError,
   });
 
-  const queueMutation = useMutation({
-    mutationFn: (id: string) => queue({ data: { id } }),
+  const scheduleMutation = useMutation({
+    mutationFn: (vars: { id: string; dailyLimit: number }) =>
+      schedule({ data: { id: vars.id, dailyLimit: vars.dailyLimit } }),
     onSuccess: (result) => {
       toast.success(
-        locale === "fr"
-          ? `${result.recipients} destinataire(s) en file, ${result.batches} lot(s) de 1 000`
-          : `${result.recipients} recipient(s) queued in ${result.batches} batch(es) of 1,000`,
+        fr
+          ? `${result.recipients} destinataires planifiés · ${result.dailyLimit}/jour sur ${result.days} jour(s), fin le ${result.lastDay}`
+          : `${result.recipients} recipients scheduled · ${result.dailyLimit}/day over ${result.days} day(s), ends ${result.lastDay}`,
       );
       invalidate();
     },
+    onError,
+  });
+
+  const pauseMutation = useMutation({
+    mutationFn: (id: string) => pause({ data: { id } }),
+    onSuccess: invalidate,
     onError,
   });
 
@@ -106,9 +152,13 @@ function Campaigns() {
       <Card style={{ boxShadow: "var(--shadow-card)" }}>
         <CardHeader>
           <CardTitle>{t("camp_new")}</CardTitle>
-          <p className="text-sm text-muted-foreground">{t("camp_sub")}</p>
+          <p className="text-sm text-muted-foreground">
+            {fr
+              ? "Composez avec l'éditeur visuel ou l'éditeur classique, ajoutez vos pièces jointes et fixez un quota d'envoi journalier."
+              : "Compose with the visual or classic editor, add attachments and set a daily sending quota."}
+          </p>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               placeholder={t("camp_name")}
@@ -130,6 +180,16 @@ function Campaigns() {
               value={form.subjectB}
               onChange={(e) => setForm({ ...form, subjectB: e.target.value })}
             />
+            <Input
+              placeholder={fr ? "Nom de l'expéditeur" : "Sender name"}
+              value={form.fromName}
+              onChange={(e) => setForm({ ...form, fromName: e.target.value })}
+            />
+            <Input
+              placeholder={fr ? "Répondre à (email)" : "Reply-to (email)"}
+              value={form.replyTo}
+              onChange={(e) => setForm({ ...form, replyTo: e.target.value })}
+            />
             <select
               className="h-10 rounded-md border border-input bg-background px-3 text-sm"
               value={form.listId}
@@ -147,19 +207,38 @@ function Campaigns() {
               value={form.scheduledAt}
               onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })}
             />
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              {fr ? "Maximum par jour" : "Max per day"}
+              <Input
+                type="number"
+                min={1}
+                className="w-28"
+                value={form.dailyLimit}
+                onChange={(e) => setForm({ ...form, dailyLimit: e.target.value })}
+              />
+            </label>
           </div>
-          <Textarea
-            rows={8}
-            placeholder={t("camp_body")}
-            value={form.body}
-            onChange={(e) => setForm({ ...form, body: e.target.value })}
-          />
+
+          <div className="flex gap-2">
+            <Button size="sm" variant={mode === "visual" ? "default" : "outline"} onClick={() => setMode("visual")}>
+              {fr ? "Éditeur visuel" : "Visual builder"}
+            </Button>
+            <Button size="sm" variant={mode === "classic" ? "default" : "outline"} onClick={() => setMode("classic")}>
+              {fr ? "Éditeur classique" : "Classic editor"}
+            </Button>
+          </div>
+
+          {mode === "visual" ? (
+            <VisualBuilder blocks={blocks} onChange={setBlocks} preheader={form.preheader} locale={locale} />
+          ) : (
+            <ClassicEditor html={classicHtml} onChange={setClassicHtml} locale={locale} />
+          )}
+
+          <Attachments items={attachments} onChange={setAttachments} locale={locale} />
+
           <Button
             disabled={
-              saveMutation.isPending ||
-              !form.name.trim() ||
-              !form.subject.trim() ||
-              !form.body.trim()
+              saveMutation.isPending || !form.name.trim() || !form.subject.trim() || (!plain && blocks.length === 0)
             }
             onClick={() => saveMutation.mutate()}
           >
@@ -187,17 +266,33 @@ function Campaigns() {
                     <p className="truncate text-sm text-muted-foreground">{c.subject}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {t(`camp_status_${c.status}`)} · {c.recipients_count} {t("camp_recipients")} ·{" "}
-                      {c.opens} {t("camp_opens")} · {c.clicks} {t("camp_clicks")}
+                      {c.daily_limit}/{fr ? "jour" : "day"} · {c.opens} {t("camp_opens")} · {c.clicks}{" "}
+                      {t("camp_clicks")}
+                      {c.attachments && Array.isArray(c.attachments) && c.attachments.length > 0
+                        ? ` · ${c.attachments.length} ${fr ? "pièce(s) jointe(s)" : "attachment(s)"}`
+                        : ""}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
-                      disabled={queueMutation.isPending || c.status === "queued"}
-                      onClick={() => queueMutation.mutate(c.id)}
+                      disabled={scheduleMutation.isPending}
+                      onClick={() =>
+                        scheduleMutation.mutate({ id: c.id, dailyLimit: c.daily_limit || 100 })
+                      }
                     >
-                      {t("camp_queue")}
+                      {fr ? "Planifier l'envoi" : "Schedule sending"}
                     </Button>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link to="/campaign/$id" params={{ id: c.id }}>
+                        {fr ? "Résultats" : "Results"}
+                      </Link>
+                    </Button>
+                    {c.status === "scheduled" && (
+                      <Button size="sm" variant="outline" onClick={() => pauseMutation.mutate(c.id)}>
+                        {fr ? "Mettre en pause" : "Pause"}
+                      </Button>
+                    )}
                     <Button size="sm" variant="ghost" onClick={() => deleteMutation.mutate(c.id)}>
                       {t("delete")}
                     </Button>

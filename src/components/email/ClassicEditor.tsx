@@ -1,0 +1,107 @@
+import { useEffect, useRef } from "react";
+
+const TOOLS = [
+  { cmd: "bold", label: "B", className: "font-bold" },
+  { cmd: "italic", label: "I", className: "italic" },
+  { cmd: "underline", label: "U", className: "underline" },
+  { cmd: "insertUnorderedList", label: "• —" },
+  { cmd: "insertOrderedList", label: "1." },
+  { cmd: "justifyLeft", label: "⯇" },
+  { cmd: "justifyCenter", label: "≡" },
+  { cmd: "justifyRight", label: "⯈" },
+] as const;
+
+export function ClassicEditor({
+  html,
+  onChange,
+  locale,
+}: {
+  html: string;
+  onChange: (html: string) => void;
+  locale: "fr" | "en";
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const fr = locale === "fr";
+
+  useEffect(() => {
+    if (ref.current && ref.current.innerHTML !== html) ref.current.innerHTML = html;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const run = (cmd: string, value?: string) => {
+    ref.current?.focus();
+    document.execCommand(cmd, false, value);
+    if (ref.current) onChange(ref.current.innerHTML);
+  };
+
+  return (
+    <div className="rounded-lg border border-border">
+      <div className="flex flex-wrap items-center gap-1 border-b border-border bg-surface p-2">
+        {TOOLS.map((tool) => (
+          <button
+            key={tool.cmd}
+            type="button"
+            onClick={() => run(tool.cmd)}
+            className={`h-8 min-w-8 rounded-md border border-border bg-card px-2 text-sm ${"className" in tool ? (tool.className ?? "") : ""}`}
+          >
+            {tool.label}
+          </button>
+        ))}
+        <select
+          className="h-8 rounded-md border border-border bg-card px-2 text-sm"
+          onChange={(e) => run("formatBlock", e.target.value)}
+          defaultValue=""
+        >
+          <option value="">{fr ? "Style" : "Style"}</option>
+          <option value="H1">Titre 1</option>
+          <option value="H2">Titre 2</option>
+          <option value="P">{fr ? "Paragraphe" : "Paragraph"}</option>
+          <option value="BLOCKQUOTE">{fr ? "Citation" : "Quote"}</option>
+        </select>
+        <input
+          type="color"
+          className="h-8 w-10 rounded-md border border-border bg-card"
+          onChange={(e) => run("foreColor", e.target.value)}
+          aria-label={fr ? "Couleur du texte" : "Text color"}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            const url = window.prompt(fr ? "Adresse du lien" : "Link URL", "https://");
+            if (url) run("createLink", url);
+          }}
+          className="h-8 rounded-md border border-border bg-card px-2 text-sm"
+        >
+          {fr ? "Lien" : "Link"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const url = window.prompt(fr ? "Adresse de l'image" : "Image URL", "https://");
+            if (url) run("insertImage", url);
+          }}
+          className="h-8 rounded-md border border-border bg-card px-2 text-sm"
+        >
+          {fr ? "Image" : "Image"}
+        </button>
+        <button
+          type="button"
+          onClick={() => run("insertHTML", "{{first_name}}")}
+          className="h-8 rounded-md border border-border bg-card px-2 text-sm"
+        >
+          {fr ? "Prénom" : "First name"}
+        </button>
+        <button type="button" onClick={() => run("removeFormat")} className="h-8 rounded-md border border-border bg-card px-2 text-sm">
+          {fr ? "Effacer style" : "Clear"}
+        </button>
+      </div>
+      <div
+        ref={ref}
+        contentEditable
+        suppressContentEditableWarning
+        onInput={(e) => onChange((e.target as HTMLDivElement).innerHTML)}
+        className="min-h-[260px] max-w-none px-4 py-3 text-sm leading-relaxed outline-none [&_h1]:mb-2 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-semibold [&_a]:text-primary [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+      />
+    </div>
+  );
+}

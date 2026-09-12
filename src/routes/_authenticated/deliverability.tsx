@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
 import { checkDomain, getDomainChecks } from "@/lib/deliverability.functions";
+import { SendingDomains } from "@/components/email/SendingDomains";
 
 export const Route = createFileRoute("/_authenticated/deliverability")({
   head: () => ({
@@ -51,6 +52,8 @@ function Deliverability() {
 
   return (
     <AppShell>
+      <SendingDomains />
+
       <Card style={{ boxShadow: "var(--shadow-card)" }}>
         <CardHeader>
           <CardTitle>{t("del_title")}</CardTitle>
