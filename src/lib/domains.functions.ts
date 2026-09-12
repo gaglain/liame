@@ -98,15 +98,9 @@ async function checkIpBlocklists(ips: string[]) {
   return listed;
 }
 
-async function checkDomainBlocklists(domain: string) {
-  const listed: string[] = [];
-  await Promise.all(
-    DOMAIN_BLOCKLISTS.map(async (zone) => {
-      const answers = await resolve(`${domain}.${zone}`, "A");
-      if (answers.some((a) => a.startsWith("127."))) listed.push(zone);
-    }),
-  );
-  return listed;
+/** No usable public domain-level blocklist: Spamhaus DBL/SURBL refuse public resolvers. */
+async function checkDomainBlocklists(_domain: string): Promise<string[]> {
+  return [];
 }
 
 async function runDomainCheck(
