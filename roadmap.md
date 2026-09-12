@@ -13,6 +13,7 @@
 - Analytics: qualité des bases + engagement des campagnes
 - Navigation unifiée bilingue FR/EN, design clair corporate
 - Menu latéral responsive avec sous-menus, mode compact et panneau mobile
+- Page Envois : journal de chaque email (destinataire, heures, statut, ouverture/clic), filtres, tri, export CSV, lien de suivi
 
 ## À venir
 - Envoi réel des emails (SMTP/API) + suivi ouvertures/clics en temps réel
