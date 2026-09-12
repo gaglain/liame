@@ -100,6 +100,16 @@ const dict: Dict = {
   nav_ai: { fr: "Agent IA", en: "AI agent" },
   nav_analytics: { fr: "Analytics", en: "Analytics" },
   nav_settings: { fr: "Paramètres", en: "Settings" },
+  nav_main: { fr: "Navigation principale", en: "Main navigation" },
+  nav_group_marketing: { fr: "Marketing", en: "Marketing" },
+  nav_group_contacts: { fr: "Contacts", en: "Contacts" },
+  nav_group_deliverability: { fr: "Délivrabilité", en: "Deliverability" },
+  nav_group_analysis: { fr: "Analyse", en: "Analysis" },
+  nav_group_configuration: { fr: "Configuration", en: "Configuration" },
+  nav_open: { fr: "Ouvrir le menu", en: "Open menu" },
+  nav_close: { fr: "Fermer le menu", en: "Close menu" },
+  nav_collapse: { fr: "Réduire le menu", en: "Collapse menu" },
+  nav_expand: { fr: "Développer le menu", en: "Expand menu" },
 
   // Common
   create: { fr: "Créer", en: "Create" },

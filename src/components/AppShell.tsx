@@ -1,28 +1,164 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import {
+  BarChart3,
+  Bot,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ContactRound,
+  Gauge,
+  ListChecks,
+  MailCheck,
+  Menu,
+  Megaphone,
+  Send,
+  Settings,
+  ShieldCheck,
+  UsersRound,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
-const links = [
-  { to: "/overview", key: "nav_overview" },
-  { to: "/dashboard", key: "nav_verifier" },
-  { to: "/campaigns", key: "nav_campaigns" },
-  { to: "/sequences", key: "nav_sequences" },
-  { to: "/crm", key: "nav_crm" },
-  { to: "/deliverability", key: "nav_deliverability" },
-  { to: "/authentication", key: "nav_authentication" },
-  { to: "/ai", key: "nav_ai" },
-  { to: "/analytics", key: "nav_analytics" },
-  { to: "/settings", key: "nav_settings" },
-] as const;
+type AppPath =
+  | "/overview"
+  | "/dashboard"
+  | "/campaigns"
+  | "/sequences"
+  | "/crm"
+  | "/deliverability"
+  | "/authentication"
+  | "/ai"
+  | "/analytics"
+  | "/settings";
+
+type NavItem = { to: AppPath; key: string; icon: LucideIcon };
+type NavGroup = { key: string; icon: LucideIcon; items: NavItem[] };
+
+const overview: NavItem = { to: "/overview", key: "nav_overview", icon: Gauge };
+
+const groups: NavGroup[] = [
+  {
+    key: "nav_group_marketing",
+    icon: Megaphone,
+    items: [
+      { to: "/campaigns", key: "nav_campaigns", icon: Send },
+      { to: "/sequences", key: "nav_sequences", icon: ListChecks },
+      { to: "/ai", key: "nav_ai", icon: Bot },
+    ],
+  },
+  {
+    key: "nav_group_contacts",
+    icon: UsersRound,
+    items: [
+      { to: "/dashboard", key: "nav_verifier", icon: MailCheck },
+      { to: "/crm", key: "nav_crm", icon: ContactRound },
+    ],
+  },
+  {
+    key: "nav_group_deliverability",
+    icon: ShieldCheck,
+    items: [
+      { to: "/deliverability", key: "nav_deliverability", icon: ShieldCheck },
+      { to: "/authentication", key: "nav_authentication", icon: MailCheck },
+    ],
+  },
+  {
+    key: "nav_group_analysis",
+    icon: BarChart3,
+    items: [{ to: "/analytics", key: "nav_analytics", icon: BarChart3 }],
+  },
+  {
+    key: "nav_group_configuration",
+    icon: Settings,
+    items: [{ to: "/settings", key: "nav_settings", icon: Settings }],
+  },
+];
+
+function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const { t } = useI18n();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(groups.map((group) => [group.key, group.items.some((item) => item.to === pathname)])),
+  );
+
+  const navLink = (item: NavItem, nested = false) => {
+    const Icon = item.icon;
+    const active = pathname === item.to;
+    return (
+      <Link
+        key={item.to}
+        to={item.to}
+        onClick={onNavigate}
+        title={collapsed ? t(item.key) : undefined}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex h-10 min-w-0 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
+          nested && !collapsed && "ml-3 border-l border-sidebar-border pl-4",
+          active
+            ? "bg-sidebar-accent text-sidebar-primary"
+            : "text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
+          collapsed && "justify-center px-0",
+        )}
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+        {!collapsed && <span className="truncate">{t(item.key)}</span>}
+      </Link>
+    );
+  };
+
+  return (
+    <nav aria-label={t("nav_main")} className="space-y-1 px-3 py-4">
+      {navLink(overview)}
+      {groups.map((group) => {
+        const GroupIcon = group.icon;
+        const containsActive = group.items.some((item) => item.to === pathname);
+        const isOpen = openGroups[group.key] || containsActive;
+
+        if (collapsed) {
+          return (
+            <div key={group.key} className="space-y-1 border-t border-sidebar-border pt-1">
+              {group.items.map((item) => navLink(item))}
+            </div>
+          );
+        }
+
+        return (
+          <div key={group.key}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setOpenGroups((current) => ({ ...current, [group.key]: !isOpen }))}
+              className={cn(
+                "h-10 w-full justify-start gap-3 px-3 text-muted-foreground hover:text-sidebar-foreground",
+                containsActive && "text-sidebar-foreground",
+              )}
+              aria-expanded={isOpen}
+            >
+              <GroupIcon className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate text-left">{t(group.key)}</span>
+              <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")} />
+            </Button>
+            {isOpen && <div className="space-y-1 pb-1">{group.items.map((item) => navLink(item, true))}</div>}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t, locale, setLocale } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const signOut = async () => {
     await supabase.auth.signOut();
@@ -31,44 +167,103 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-surface">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-          <div className="flex items-center gap-2">
-            <span className="text-lg font-semibold tracking-tight">{t("brand")}</span>
+    <div className="min-h-screen bg-surface lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-screen border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex lg:flex-col",
+          collapsed ? "w-16" : "w-64",
+        )}
+      >
+        <div className="grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-sidebar-border px-3">
+          <Link to="/overview" className="flex min-w-0 items-center gap-2 overflow-hidden">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">I</span>
+            {!collapsed && <span className="truncate text-lg font-semibold">{t("brand")}</span>}
+          </Link>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setCollapsed((value) => !value)}
+            aria-label={collapsed ? t("nav_expand") : t("nav_collapse")}
+            title={collapsed ? t("nav_expand") : t("nav_collapse")}
+          >
+            {collapsed ? <ChevronRight /> : <ChevronLeft />}
+          </Button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <Navigation collapsed={collapsed} />
+        </div>
+        {!collapsed && (
+          <div className="border-t border-sidebar-border p-4">
             <Badge variant="outline" className="border-primary/30 bg-accent text-accent-foreground">
               {t("dash_unlimited")}
             </Badge>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setLocale(locale === "fr" ? "en" : "fr")}
-              className="rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground"
-            >
-              {locale === "fr" ? "EN" : "FR"}
-            </button>
-            <Button variant="ghost" size="sm" onClick={signOut}>
-              {t("signout")}
-            </Button>
+        )}
+      </aside>
+
+      <div className="min-w-0">
+        <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur">
+          <div className="grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="shrink-0 lg:hidden"
+                onClick={() => setMobileOpen(true)}
+                aria-label={t("nav_open")}
+              >
+                <Menu />
+              </Button>
+              <span className="truncate font-semibold lg:hidden">{t("brand")}</span>
+              <Badge variant="outline" className="hidden border-primary/30 bg-accent text-accent-foreground sm:inline-flex lg:hidden">
+                {t("dash_unlimited")}
+              </Badge>
+            </div>
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              <Button variant="outline" size="sm" onClick={() => setLocale(locale === "fr" ? "en" : "fr")}>
+                {locale === "fr" ? "EN" : "FR"}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={signOut}>
+                {t("signout")}
+              </Button>
+            </div>
           </div>
-        </div>
-        <nav className="mx-auto max-w-6xl overflow-x-auto px-4">
-          <ul className="flex gap-1 pb-2 text-sm">
-            {links.map((link) => (
-              <li key={link.to}>
-                <Link
-                  to={link.to}
-                  className="block whitespace-nowrap rounded-md px-3 py-2 font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
-                  activeProps={{ className: "block whitespace-nowrap rounded-md px-3 py-2 font-medium bg-accent text-primary" }}
-                >
-                  {t(link.key)}
+        </header>
+
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <button
+              type="button"
+              className="absolute inset-0 bg-foreground/35"
+              onClick={() => setMobileOpen(false)}
+              aria-label={t("nav_close")}
+            />
+            <aside className="relative flex h-full w-[min(20rem,88vw)] flex-col border-r border-sidebar-border bg-sidebar shadow-xl">
+              <div className="grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border px-4">
+                <Link to="/overview" onClick={() => setMobileOpen(false)} className="flex min-w-0 items-center gap-2">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">I</span>
+                  <span className="truncate text-lg font-semibold">{t("brand")}</span>
                 </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </header>
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">{children}</main>
+                <Button type="button" variant="ghost" size="icon" onClick={() => setMobileOpen(false)} aria-label={t("nav_close")}>
+                  <X />
+                </Button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <Navigation collapsed={false} onNavigate={() => setMobileOpen(false)} />
+              </div>
+              <div className="border-t border-sidebar-border p-4">
+                <Badge variant="outline" className="border-primary/30 bg-accent text-accent-foreground">
+                  {t("dash_unlimited")}
+                </Badge>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      </div>
     </div>
   );
 }
