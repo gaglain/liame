@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import {
+  SPF_INCLUDES,
   addSendingDomain,
   deleteSendingDomain,
   getDomainReputation,
@@ -18,6 +19,18 @@ import {
   verifyAllSendingDomains,
   verifySendingDomain,
 } from "@/lib/domains.functions";
+
+const PROVIDERS = [
+  { value: "brevo", label: "Brevo" },
+  { value: "resend", label: "Resend / Amazon SES" },
+  { value: "sendgrid", label: "SendGrid" },
+  { value: "mailgun", label: "Mailgun" },
+  { value: "mailjet", label: "Mailjet" },
+  { value: "google", label: "Google Workspace" },
+  { value: "microsoft", label: "Microsoft 365" },
+  { value: "smtp", label: "SMTP / autre" },
+] as const;
+type ProviderKey = (typeof PROVIDERS)[number]["value"];
 
 export const Route = createFileRoute("/_authenticated/authentication")({
   head: () => ({
