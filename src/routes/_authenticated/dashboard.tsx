@@ -54,6 +54,7 @@ function Dashboard() {
   const runVerify = useServerFn(verifyEmails);
   const runImport = useServerFn(importToCrm);
   const runPurge = useServerFn(purgeContacts);
+  const runPurgeAll = useServerFn(purgeAllContacts);
   const [emails, setEmails] = useState("");
   const [listName, setListName] = useState("");
   const [cats, setCats] = useState<Record<"valid" | "risky" | "invalid" | "unknown", boolean>>({
@@ -114,6 +115,20 @@ function Dashboard() {
     onSuccess: (result) => {
       toast.success(
         locale === "fr" ? `${result.deleted} adresse(s) supprimée(s)` : `${result.deleted} address(es) deleted`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["workspace"] });
+      queryClient.invalidateQueries({ queryKey: ["crm"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Error"),
+  });
+
+  const purgeAllMutation = useMutation({
+    mutationFn: () => runPurgeAll({ data: { confirm: true as const, keepCrm: false } }),
+    onSuccess: (result) => {
+      toast.success(
+        locale === "fr"
+          ? `Vérificateur vidé — ${result.deleted} adresse(s) supprimée(s)`
+          : `Verifier emptied — ${result.deleted} address(es) deleted`,
       );
       queryClient.invalidateQueries({ queryKey: ["workspace"] });
       queryClient.invalidateQueries({ queryKey: ["crm"] });
