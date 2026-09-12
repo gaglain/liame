@@ -182,11 +182,12 @@ export const updateDomainPolicy = createServerFn({ method: "POST" })
     if (rowError) throw new Error(rowError.message);
     if (!row) throw new Error("not_found");
 
-    const update: Record<string, string> = {
+    const update = {
       spf_value: `v=spf1 include:_spf.inboxly.email ${data.spfMode === "fail" ? "-all" : "~all"}`,
       dmarc_value: `v=DMARC1; p=${data.policy}; rua=mailto:dmarc@${row.domain}; pct=100; adkim=r; aspf=r`,
+      ...(data.fromEmail ? { from_email: data.fromEmail } : {}),
     };
-    if (data.fromEmail) update['from_email'] = data.fromEmail;
+
 
     const { error } = await supabase
       .from("sending_domains")
