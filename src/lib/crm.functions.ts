@@ -52,9 +52,14 @@ export const createCompany = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => CompanyInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
-      .from("companies")
-      .insert({ ...data, user_id: context.userId });
+    const { error } = await context.supabase.from("companies").insert({
+      user_id: context.userId,
+      name: data.name,
+      domain: data.domain ?? null,
+      industry: data.industry ?? null,
+      size: data.size ?? null,
+      notes: data.notes ?? null,
+    });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
