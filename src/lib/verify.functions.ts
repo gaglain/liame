@@ -173,25 +173,75 @@ export const getWorkspace = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
 
-    const [{ data: profile }, { data: contacts }] = await Promise.all([
+    const [{ data: profile }, { data: contacts }, { data: lists }] = await Promise.all([
       supabase.from("profiles").select("email, full_name, company, credits").eq("id", userId).maybeSingle(),
       supabase
         .from("contacts")
-        .select("id, email, status, score, reason, verified_at")
+        .select("id, email, status, score, reason, verified_at, in_crm, list_id")
         .eq("user_id", userId)
         .order("verified_at", { ascending: false })
         .limit(5000),
+      supabase
+        .from("contact_lists")
+        .select("id, name")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false }),
     ]);
 
     const list = contacts ?? [];
     return {
       profile: profile ?? null,
       contacts: list,
+      lists: lists ?? [],
       stats: {
         total: list.length,
         valid: list.filter((c) => c.status === "valid").length,
         risky: list.filter((c) => c.status === "risky").length,
         invalid: list.filter((c) => c.status === "invalid").length,
+        inCrm: list.filter((c) => c.in_crm).length,
       },
     };
+  });
+
+const SelectionInput = z.object({
+  statuses: z.array(z.enum(["valid", "risky", "invalid", "unknown"])).min(1),
+  listId: z.string().uuid().optional(),
+});
+
+/** Push only the chosen quality categories into the CRM. */
+export const importToCrm = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => SelectionInput.parse(input))
+  .handler(async ({ data, context }) => {
+    let query = context.supabase
+      .from("contacts")
+      .update({ in_crm: true })
+      .eq("user_id", context.userId)
+      .eq("in_crm", false)
+      .in("status", data.statuses);
+    if (data.listId) query = query.eq("list_id", data.listId);
+
+    const { data: updated, error } = await query.select("id");
+    if (error) throw new Error(error.message);
+    return { imported: updated?.length ?? 0 };
+  });
+
+/** Bulk clean of verification results (optionally sparing contacts already in the CRM). */
+export const purgeContacts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    SelectionInput.extend({ keepCrm: z.boolean().default(true) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    let query = context.supabase
+      .from("contacts")
+      .delete()
+      .eq("user_id", context.userId)
+      .in("status", data.statuses);
+    if (data.keepCrm) query = query.eq("in_crm", false);
+    if (data.listId) query = query.eq("list_id", data.listId);
+
+    const { data: deleted, error } = await query.select("id");
+    if (error) throw new Error(error.message);
+    return { deleted: deleted?.length ?? 0 };
   });
