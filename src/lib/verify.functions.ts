@@ -246,3 +246,17 @@ export const purgeContacts = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { deleted: deleted?.length ?? 0 };
   });
+
+/** Wipe every verification result of the account in one go. */
+export const purgeAllContacts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ confirm: z.literal(true), keepCrm: z.boolean().default(false) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    let query = context.supabase.from("contacts").delete().eq("user_id", context.userId);
+    if (data.keepCrm) query = query.eq("in_crm", false);
+    const { data: deleted, error } = await query.select("id");
+    if (error) throw new Error(error.message);
+    return { deleted: deleted?.length ?? 0 };
+  });
