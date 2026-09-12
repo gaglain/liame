@@ -21,3 +21,12 @@
 - Nettoyage automatique mensuel des bases
 - API publique + webhooks
 - Synchronisation HubSpot / Salesforce
+
+## Ajouts (envoi throttlé, builder, pièces jointes, résultats)
+- [x] Quota d'envoi journalier par campagne (ex. 100/jour) avec file destinataire répartie sur plusieurs jours
+- [x] Éditeur visuel drag-and-drop (titre, texte, image, bouton, séparateur, espace, réseaux) + export HTML email
+- [x] Éditeur classique (gras, italique, listes, alignement, couleurs, liens, images, variable prénom)
+- [x] Pièces jointes (stockage privé, 10 Mo max)
+- [x] Authentification domaine : génération clé DKIM + enregistrements SPF/DKIM/DMARC/tracking et vérification DNS
+- [x] Page résultats de campagne : filtres statut, recherche, tri, export CSV, enregistrement du segment en liste
+- [ ] Envoi SMTP réel + tracking ouvertures/clics (nécessite un fournisseur d'envoi)
