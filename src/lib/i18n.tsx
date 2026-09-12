@@ -6,6 +6,27 @@ type Dict = Record<string, { fr: string; en: string }>;
 
 const dict: Dict = {
   brand: { fr: "Inboxly", en: "Inboxly" },
+  brand_title: { fr: "Nom, logo et favicon de l'app", en: "App name, logo and favicon" },
+  brand_sub: {
+    fr: "Renommez l'application, importez votre logo et votre favicon, puis installez-la sur mobile ou ordinateur.",
+    en: "Rename the app, upload your logo and favicon, then install it on mobile or desktop.",
+  },
+  brand_name: { fr: "Nom de l'application", en: "App name" },
+  brand_short: { fr: "Nom court (icône)", en: "Short name (icon)" },
+  brand_logo: { fr: "Logo", en: "Logo" },
+  brand_favicon: { fr: "Favicon", en: "Favicon" },
+  brand_color: { fr: "Couleur principale", en: "Theme color" },
+  brand_remove: { fr: "Retirer", en: "Remove" },
+  brand_save: { fr: "Enregistrer la marque", en: "Save branding" },
+  brand_saving: { fr: "Enregistrement…", en: "Saving…" },
+  brand_saved: { fr: "Marque mise à jour", en: "Branding updated" },
+  brand_image_only: { fr: "Choisissez un fichier image.", en: "Please choose an image file." },
+  brand_image_error: { fr: "Image illisible.", en: "Could not read this image." },
+  brand_too_big: { fr: "Image trop lourde, essayez une image plus petite.", en: "Image too large, try a smaller one." },
+  brand_pwa_hint: {
+    fr: "Version installable : ouvrez l'app dans le navigateur puis « Ajouter à l'écran d'accueil » (mobile) ou « Installer » (ordinateur).",
+    en: "Installable version: open the app in your browser then “Add to Home Screen” (mobile) or “Install” (desktop).",
+  },
   nav_features: { fr: "Fonctionnalités", en: "Features" },
   nav_pricing: { fr: "Crédits", en: "Credits" },
   nav_login: { fr: "Connexion", en: "Sign in" },

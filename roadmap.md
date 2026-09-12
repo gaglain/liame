@@ -46,3 +46,5 @@
 - Connexions sortantes (Orfeo ou URL libre) : test + import des contacts dans une nouvelle liste.
 - Clés API entrantes + endpoint public GET/POST /api/public/v1/contacts (x-api-key).
 - Reste : automatisation périodique des imports, envoi réel via la boîte choisie.
+
+- Marque de l app : nom, logo, favicon, couleur (Paramètres) + version installable (manifest, icônes 192/512, apple-touch-icon).

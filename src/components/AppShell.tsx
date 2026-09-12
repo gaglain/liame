@@ -25,6 +25,25 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { BrandingEffects, useBranding } from "@/lib/branding";
+import type { Branding } from "@/lib/branding.functions";
+
+function BrandMark({ branding }: { branding: Branding }) {
+  if (branding.logoDataUrl) {
+    return (
+      <img
+        src={branding.logoDataUrl}
+        alt={branding.appName}
+        className="h-9 w-9 shrink-0 rounded-md object-contain"
+      />
+    );
+  }
+  return (
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
+      {(branding.appName || "A").slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
 
 type AppPath =
   | "/overview"
@@ -157,6 +176,7 @@ function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t, locale, setLocale } = useI18n();
+  const branding = useBranding();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [collapsed, setCollapsed] = useState(false);
@@ -170,6 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-surface lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
+      <BrandingEffects />
       <aside
         className={cn(
           "sticky top-0 hidden h-screen border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex lg:flex-col",
@@ -178,8 +199,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <div className="grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-sidebar-border px-3">
           <Link to="/overview" className="flex min-w-0 items-center gap-2 overflow-hidden">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">I</span>
-            {!collapsed && <span className="truncate text-lg font-semibold">{t("brand")}</span>}
+            <BrandMark branding={branding} />
+            {!collapsed && <span className="truncate text-lg font-semibold">{branding.appName}</span>}
           </Link>
           <Button
             type="button"
@@ -218,7 +239,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Menu />
               </Button>
-              <span className="truncate font-semibold lg:hidden">{t("brand")}</span>
+              <span className="truncate font-semibold lg:hidden">{branding.appName}</span>
               <Badge variant="outline" className="hidden border-primary/30 bg-accent text-accent-foreground sm:inline-flex lg:hidden">
                 {t("dash_unlimited")}
               </Badge>
@@ -245,8 +266,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <aside className="relative flex h-full w-[min(20rem,88vw)] flex-col border-r border-sidebar-border bg-sidebar shadow-xl">
               <div className="grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border px-4">
                 <Link to="/overview" onClick={() => setMobileOpen(false)} className="flex min-w-0 items-center gap-2">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">I</span>
-                  <span className="truncate text-lg font-semibold">{t("brand")}</span>
+                  <BrandMark branding={branding} />
+                  <span className="truncate text-lg font-semibold">{branding.appName}</span>
                 </Link>
                 <Button type="button" variant="ghost" size="icon" onClick={() => setMobileOpen(false)} aria-label={t("nav_close")}>
                   <X />

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { MailboxesCard } from "@/components/email/MailboxesCard";
 import { IntegrationsCard } from "@/components/email/IntegrationsCard";
+import { BrandingCard } from "@/components/BrandingCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -140,6 +141,7 @@ function Settings() {
 
   return (
     <AppShell>
+      <BrandingCard />
       <MailboxesCard locale={locale} />
 
       <IntegrationsCard locale={locale} />
