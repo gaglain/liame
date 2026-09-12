@@ -200,6 +200,19 @@ function AuthenticationPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-3 sm:flex-row">
           <Input placeholder="exemple.com" value={domain} onChange={(e) => setDomain(e.target.value)} />
+          <select
+            className="rounded-md border border-border bg-card px-2 py-2 text-sm"
+            value={provider}
+            onChange={(e) => setProvider(e.target.value as ProviderKey)}
+            aria-label={fr ? "Service d'envoi" : "Sending service"}
+          >
+            {PROVIDERS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+                {SPF_INCLUDES[p.value] ? ` — include:${SPF_INCLUDES[p.value]}` : ""}
+              </option>
+            ))}
+          </select>
           <Button
             variant="outline"
             disabled={addMutation.isPending || domain.trim().length < 3}
