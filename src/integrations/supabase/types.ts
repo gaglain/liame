@@ -646,41 +646,68 @@ export type Database = {
       }
       domain_checks: {
         Row: {
+          auth_score: number
+          blacklisted_count: number
+          blacklists: Json
+          bounce_rate: number
           checked_at: string
+          complaint_rate: number
           dkim: boolean
+          dkim_key_bits: number
           dmarc: boolean
           dmarc_policy: string | null
           domain: string
           id: string
           mx: boolean
+          mx_hosts: Json
           score: number
           spf: boolean
+          spf_include_found: boolean
+          spf_lookups: number
           spf_record: string | null
           user_id: string
         }
         Insert: {
+          auth_score?: number
+          blacklisted_count?: number
+          blacklists?: Json
+          bounce_rate?: number
           checked_at?: string
+          complaint_rate?: number
           dkim?: boolean
+          dkim_key_bits?: number
           dmarc?: boolean
           dmarc_policy?: string | null
           domain: string
           id?: string
           mx?: boolean
+          mx_hosts?: Json
           score?: number
           spf?: boolean
+          spf_include_found?: boolean
+          spf_lookups?: number
           spf_record?: string | null
           user_id: string
         }
         Update: {
+          auth_score?: number
+          blacklisted_count?: number
+          blacklists?: Json
+          bounce_rate?: number
           checked_at?: string
+          complaint_rate?: number
           dkim?: boolean
+          dkim_key_bits?: number
           dmarc?: boolean
           dmarc_policy?: string | null
           domain?: string
           id?: string
           mx?: boolean
+          mx_hosts?: Json
           score?: number
           spf?: boolean
+          spf_include_found?: boolean
+          spf_lookups?: number
           spf_record?: string | null
           user_id?: string
         }
@@ -943,8 +970,13 @@ export type Database = {
       }
       sending_domains: {
         Row: {
+          blacklisted_count: number
+          blacklists: Json
+          bounce_rate: number
+          complaint_rate: number
           created_at: string
           dkim: boolean
+          dkim_key_bits: number
           dkim_public_key: string | null
           dkim_selector: string
           dmarc: boolean
@@ -952,17 +984,28 @@ export type Database = {
           domain: string
           from_email: string | null
           id: string
+          last_error: string | null
           mx: boolean
+          mx_hosts: Json
+          resolved_ips: Json
           score: number
           spf: boolean
+          spf_include: string
+          spf_include_found: boolean
+          spf_lookups: number
           spf_value: string
           tracking_cname: string | null
           user_id: string
           verified_at: string | null
         }
         Insert: {
+          blacklisted_count?: number
+          blacklists?: Json
+          bounce_rate?: number
+          complaint_rate?: number
           created_at?: string
           dkim?: boolean
+          dkim_key_bits?: number
           dkim_public_key?: string | null
           dkim_selector?: string
           dmarc?: boolean
@@ -970,17 +1013,28 @@ export type Database = {
           domain: string
           from_email?: string | null
           id?: string
+          last_error?: string | null
           mx?: boolean
+          mx_hosts?: Json
+          resolved_ips?: Json
           score?: number
           spf?: boolean
+          spf_include?: string
+          spf_include_found?: boolean
+          spf_lookups?: number
           spf_value?: string
           tracking_cname?: string | null
           user_id: string
           verified_at?: string | null
         }
         Update: {
+          blacklisted_count?: number
+          blacklists?: Json
+          bounce_rate?: number
+          complaint_rate?: number
           created_at?: string
           dkim?: boolean
+          dkim_key_bits?: number
           dkim_public_key?: string | null
           dkim_selector?: string
           dmarc?: boolean
@@ -988,9 +1042,15 @@ export type Database = {
           domain?: string
           from_email?: string | null
           id?: string
+          last_error?: string | null
           mx?: boolean
+          mx_hosts?: Json
+          resolved_ips?: Json
           score?: number
           spf?: boolean
+          spf_include?: string
+          spf_include_found?: boolean
+          spf_lookups?: number
           spf_value?: string
           tracking_cname?: string | null
           user_id?: string

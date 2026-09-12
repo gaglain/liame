@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import {
+  SPF_INCLUDES,
   addSendingDomain,
   deleteSendingDomain,
   getDomainReputation,
@@ -18,6 +19,18 @@ import {
   verifyAllSendingDomains,
   verifySendingDomain,
 } from "@/lib/domains.functions";
+
+const PROVIDERS = [
+  { value: "brevo", label: "Brevo" },
+  { value: "resend", label: "Resend / Amazon SES" },
+  { value: "sendgrid", label: "SendGrid" },
+  { value: "mailgun", label: "Mailgun" },
+  { value: "mailjet", label: "Mailjet" },
+  { value: "google", label: "Google Workspace" },
+  { value: "microsoft", label: "Microsoft 365" },
+  { value: "smtp", label: "SMTP / autre" },
+] as const;
+type ProviderKey = (typeof PROVIDERS)[number]["value"];
 
 export const Route = createFileRoute("/_authenticated/authentication")({
   head: () => ({
@@ -90,7 +103,8 @@ function AuthenticationPage() {
   const remove = useServerFn(deleteSendingDomain);
 
   const [domain, setDomain] = useState("");
-  const [policies, setPolicies] = useState<Record<string, { policy: string; spfMode: string }>>({});
+  const [provider, setProvider] = useState<ProviderKey>("brevo");
+  const [policies, setPolicies] = useState<Record<string, { policy: string; spfMode: string; include: string }>>({});
 
   const { data } = useQuery({ queryKey: ["sending-domains"], queryFn: () => fetchDomains() });
   const { data: reputation } = useQuery({ queryKey: ["domain-reputation"], queryFn: () => fetchReputation() });
@@ -102,10 +116,14 @@ function AuthenticationPage() {
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "Error");
 
   const addMutation = useMutation({
-    mutationFn: () => add({ data: { domain: domain.trim() } }),
-    onSuccess: () => {
+    mutationFn: () => add({ data: { domain: domain.trim(), provider } }),
+    onSuccess: (r) => {
       setDomain("");
-      toast.success(fr ? "Domaine ajouté, clé DKIM générée." : "Domain added, DKIM key generated.");
+      toast.success(
+        fr
+          ? `${r.domain} ajouté — DNS vérifié en direct : ${r.result.score}/100`
+          : `${r.domain} added — live DNS check: ${r.result.score}/100`,
+      );
       invalidate();
     },
     onError,
@@ -132,7 +150,12 @@ function AuthenticationPage() {
   });
 
   const policyMutation = useMutation({
-    mutationFn: (vars: { id: string; policy: "none" | "quarantine" | "reject"; spfMode: "softfail" | "fail" }) =>
+    mutationFn: (vars: {
+      id: string;
+      policy: "none" | "quarantine" | "reject";
+      spfMode: "softfail" | "fail";
+      spfInclude?: string;
+    }) =>
       savePolicy({ data: vars }),
     onSuccess: () => {
       toast.success(fr ? "Enregistrements régénérés." : "Records regenerated.");
@@ -186,6 +209,19 @@ function AuthenticationPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-3 sm:flex-row">
           <Input placeholder="exemple.com" value={domain} onChange={(e) => setDomain(e.target.value)} />
+          <select
+            className="rounded-md border border-border bg-card px-2 py-2 text-sm"
+            value={provider}
+            onChange={(e) => setProvider(e.target.value as ProviderKey)}
+            aria-label={fr ? "Service d'envoi" : "Sending service"}
+          >
+            {PROVIDERS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+                {SPF_INCLUDES[p.value] ? ` — include:${SPF_INCLUDES[p.value]}` : ""}
+              </option>
+            ))}
+          </select>
           <Button
             variant="outline"
             disabled={addMutation.isPending || domain.trim().length < 3}
@@ -210,6 +246,7 @@ function AuthenticationPage() {
         const current = policies[d.id] ?? {
           policy: d.dmarc_value.match(/p=(none|quarantine|reject)/i)?.[1]?.toLowerCase() ?? "quarantine",
           spfMode: d.spf_value.includes("-all") ? "fail" : "softfail",
+          include: d.spf_include ?? "",
         };
         return (
           <Card key={d.id} style={{ boxShadow: "var(--shadow-card)" }}>
@@ -261,7 +298,65 @@ function AuthenticationPage() {
                     {lbl} {ok ? "✓" : "✕"}
                   </span>
                 ))}
+                <span
+                  className={`rounded-full border px-2 py-0.5 ${
+                    d.blacklisted_count > 0
+                      ? "border-destructive/30 bg-destructive/10 text-destructive"
+                      : "border-success/30 bg-success/10 text-success"
+                  }`}
+                >
+                  {fr ? "Blocklists" : "Blocklists"} {d.blacklisted_count > 0 ? `${d.blacklisted_count} ✕` : "✓"}
+                </span>
               </div>
+
+              <div className="grid gap-2 rounded-lg border border-border bg-surface p-3 text-xs sm:grid-cols-2">
+                <p>
+                  <span className="text-muted-foreground">{fr ? "Serveurs MX trouvés" : "MX hosts found"} : </span>
+                  {((d.mx_hosts ?? []) as string[]).join(", ") || (fr ? "aucun" : "none")}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">{fr ? "IP résolues" : "Resolved IPs"} : </span>
+                  {((d.resolved_ips ?? []) as string[]).join(", ") || (fr ? "aucune" : "none")}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">
+                    {fr ? "include SPF publié" : "SPF include published"} :{" "}
+                  </span>
+                  {d.spf_include
+                    ? d.spf_include_found
+                      ? `include:${d.spf_include} ✓`
+                      : `include:${d.spf_include} ${fr ? "absent" : "missing"} ✕`
+                    : fr
+                      ? "non défini"
+                      : "not set"}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">{fr ? "Requêtes SPF" : "SPF lookups"} : </span>
+                  {d.spf_lookups}/10 {d.spf_lookups > 10 ? "✕" : "✓"}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">{fr ? "Clé DKIM publiée" : "Published DKIM key"} : </span>
+                  {d.dkim_key_bits > 0 ? `${d.dkim_key_bits} bits` : fr ? "introuvable" : "not found"}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">{fr ? "Taux de rebond réel" : "Real bounce rate"} : </span>
+                  {Number(d.bounce_rate).toFixed(2)}% · {fr ? "plaintes" : "complaints"}{" "}
+                  {Number(d.complaint_rate).toFixed(2)}%
+                </p>
+                {((d.blacklists ?? []) as string[]).length > 0 && (
+                  <p className="sm:col-span-2 text-destructive">
+                    {fr ? "Listé sur" : "Listed on"} : {((d.blacklists ?? []) as string[]).join(", ")}
+                  </p>
+                )}
+                {d.last_error && (
+                  <p className="sm:col-span-2 text-destructive">
+                    {fr
+                      ? "Aucun enregistrement DNS trouvé pour ce domaine — vérifiez qu'il existe et que les enregistrements sont publiés."
+                      : "No DNS records found for this domain — check it exists and the records are published."}
+                  </p>
+                )}
+              </div>
+
 
               <div className="grid gap-2">
                 <RecordRow type="TXT" host={d.domain} value={d.spf_value} />
@@ -302,6 +397,17 @@ function AuthenticationPage() {
                     <option value="fail">-all (fail)</option>
                   </select>
                 </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  {fr ? "include SPF du service d'envoi" : "Sending service SPF include"}
+                  <Input
+                    className="h-9 w-56 text-sm"
+                    placeholder="spf.brevo.com"
+                    value={current.include}
+                    onChange={(e) =>
+                      setPolicies((p) => ({ ...p, [d.id]: { ...current, include: e.target.value } }))
+                    }
+                  />
+                </label>
                 <Button
                   size="sm"
                   variant="outline"
@@ -311,6 +417,7 @@ function AuthenticationPage() {
                       id: d.id,
                       policy: current.policy as "none" | "quarantine" | "reject",
                       spfMode: current.spfMode as "softfail" | "fail",
+                      spfInclude: current.include,
                     })
                   }
                 >
@@ -347,6 +454,16 @@ function AuthenticationPage() {
                     <p className="font-medium">{r.domain}</p>
                     <p className="text-xs text-muted-foreground">
                       {r.checks} {fr ? "vérifications" : "checks"} · {new Date(r.checkedAt).toLocaleString(locale)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {fr ? "Authentification" : "Authentication"} {r.authScore}/60 ·{" "}
+                      {r.blacklisted > 0
+                        ? `${fr ? "listé sur" : "listed on"} ${r.blacklists.join(", ")}`
+                        : fr
+                          ? "aucune blocklist"
+                          : "no blocklist"}{" "}
+                      · {fr ? "rebonds" : "bounces"} {r.bounceRate.toFixed(2)}% · {fr ? "plaintes" : "complaints"}{" "}
+                      {r.complaintRate.toFixed(2)}%
                     </p>
                   </div>
                   <Sparkline points={r.points} />
