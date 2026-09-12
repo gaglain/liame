@@ -58,12 +58,14 @@ const operators = [
 ] as const;
 
 function Sequences() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const fr = locale === "fr";
   const queryClient = useQueryClient();
   const fetchSequences = useServerFn(getSequences);
   const create = useServerFn(createSequence);
   const addStep = useServerFn(addSequenceStep);
   const setStatus = useServerFn(setSequenceStatus);
+  const removeStep = useServerFn(deleteSequenceStep);
 
   const [name, setName] = useState("");
   const [step, setStep] = useState({
@@ -73,6 +75,8 @@ function Sequences() {
     subject: "",
     body: "",
   });
+  const [logic, setLogic] = useState<"and" | "or">("and");
+  const [conditions, setConditions] = useState<SequenceCondition[]>([]);
 
   const { data } = useQuery({ queryKey: ["sequences"], queryFn: () => fetchSequences() });
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["sequences"] });
