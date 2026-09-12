@@ -65,9 +65,10 @@ export function BrandingEffects() {
 
   useEffect(() => {
     const name = branding.appName;
-    const [head, ...rest] = document.title.split("—");
-    if (rest.length > 0) document.title = `${rest.join("—").trim()} — ${name}`;
-    else document.title = `${head.trim().length > 0 ? head.trim() : name}`;
+    const parts = document.title.split("—");
+    const head = (parts[0] ?? "").trim();
+    if (parts.length > 1) document.title = `${parts.slice(0, -1).join("—").trim()} — ${name}`;
+    else document.title = head.length > 0 ? head : name;
 
     const icon = branding.faviconDataUrl ?? branding.logoDataUrl;
     if (icon) {
