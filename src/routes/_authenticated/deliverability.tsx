@@ -52,6 +52,8 @@ function Deliverability() {
 
   return (
     <AppShell>
+      <SendingDomains />
+
       <Card style={{ boxShadow: "var(--shadow-card)" }}>
         <CardHeader>
           <CardTitle>{t("del_title")}</CardTitle>
