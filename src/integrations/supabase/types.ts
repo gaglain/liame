@@ -68,6 +68,90 @@ export type Database = {
           },
         ]
       }
+      api_connections: {
+        Row: {
+          auth_header: string
+          auth_scheme: string
+          base_url: string
+          contacts_path: string
+          created_at: string
+          id: string
+          imported_count: number
+          label: string
+          last_error: string | null
+          last_sync_at: string | null
+          provider: string
+          secret_ciphertext: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          auth_header?: string
+          auth_scheme?: string
+          base_url: string
+          contacts_path?: string
+          created_at?: string
+          id?: string
+          imported_count?: number
+          label?: string
+          last_error?: string | null
+          last_sync_at?: string | null
+          provider?: string
+          secret_ciphertext?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          auth_header?: string
+          auth_scheme?: string
+          base_url?: string
+          contacts_path?: string
+          created_at?: string
+          id?: string
+          imported_count?: number
+          label?: string
+          last_error?: string | null
+          last_sync_at?: string | null
+          provider?: string
+          secret_ciphertext?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      api_keys: {
+        Row: {
+          created_at: string
+          id: string
+          key_hash: string
+          key_prefix: string
+          label: string
+          last_used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key_hash: string
+          key_prefix: string
+          label?: string
+          last_used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key_hash?: string
+          key_prefix?: string
+          label?: string
+          last_used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       campaign_recipients: {
         Row: {
           campaign_id: string
