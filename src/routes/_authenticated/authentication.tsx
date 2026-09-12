@@ -289,7 +289,65 @@ function AuthenticationPage() {
                     {lbl} {ok ? "✓" : "✕"}
                   </span>
                 ))}
+                <span
+                  className={`rounded-full border px-2 py-0.5 ${
+                    d.blacklisted_count > 0
+                      ? "border-destructive/30 bg-destructive/10 text-destructive"
+                      : "border-success/30 bg-success/10 text-success"
+                  }`}
+                >
+                  {fr ? "Blocklists" : "Blocklists"} {d.blacklisted_count > 0 ? `${d.blacklisted_count} ✕` : "✓"}
+                </span>
               </div>
+
+              <div className="grid gap-2 rounded-lg border border-border bg-surface p-3 text-xs sm:grid-cols-2">
+                <p>
+                  <span className="text-muted-foreground">{fr ? "Serveurs MX trouvés" : "MX hosts found"} : </span>
+                  {((d.mx_hosts ?? []) as string[]).join(", ") || (fr ? "aucun" : "none")}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">{fr ? "IP résolues" : "Resolved IPs"} : </span>
+                  {((d.resolved_ips ?? []) as string[]).join(", ") || (fr ? "aucune" : "none")}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">
+                    {fr ? "include SPF publié" : "SPF include published"} :{" "}
+                  </span>
+                  {d.spf_include
+                    ? d.spf_include_found
+                      ? `include:${d.spf_include} ✓`
+                      : `include:${d.spf_include} ${fr ? "absent" : "missing"} ✕`
+                    : fr
+                      ? "non défini"
+                      : "not set"}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">{fr ? "Requêtes SPF" : "SPF lookups"} : </span>
+                  {d.spf_lookups}/10 {d.spf_lookups > 10 ? "✕" : "✓"}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">{fr ? "Clé DKIM publiée" : "Published DKIM key"} : </span>
+                  {d.dkim_key_bits > 0 ? `${d.dkim_key_bits} bits` : fr ? "introuvable" : "not found"}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">{fr ? "Taux de rebond réel" : "Real bounce rate"} : </span>
+                  {Number(d.bounce_rate).toFixed(2)}% · {fr ? "plaintes" : "complaints"}{" "}
+                  {Number(d.complaint_rate).toFixed(2)}%
+                </p>
+                {((d.blacklists ?? []) as string[]).length > 0 && (
+                  <p className="sm:col-span-2 text-destructive">
+                    {fr ? "Listé sur" : "Listed on"} : {((d.blacklists ?? []) as string[]).join(", ")}
+                  </p>
+                )}
+                {d.last_error && (
+                  <p className="sm:col-span-2 text-destructive">
+                    {fr
+                      ? "Aucun enregistrement DNS trouvé pour ce domaine — vérifiez qu'il existe et que les enregistrements sont publiés."
+                      : "No DNS records found for this domain — check it exists and the records are published."}
+                  </p>
+                )}
+              </div>
+
 
               <div className="grid gap-2">
                 <RecordRow type="TXT" host={d.domain} value={d.spf_value} />
