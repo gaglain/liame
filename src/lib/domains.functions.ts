@@ -128,7 +128,11 @@ async function runDomainCheck(
 
   const spfRecord = txtRecords.find((r) => r.toLowerCase().startsWith("v=spf1")) ?? null;
   const dmarcRecord = dmarcRecords.find((r) => r.toLowerCase().startsWith("v=dmarc1")) ?? null;
-  const dkimRecord = dkimRecords.find((r) => r.toLowerCase().includes("v=dkim1") || r.includes("p=")) ?? null;
+  // A valid published DKIM record carries a real base64 public key, not just any TXT with "p=".
+  const dkimRecord =
+    dkimRecords.find((r) => /p=[A-Za-z0-9+/=]{80,}/.test(r) && r.toLowerCase().includes("k=rsa|v=dkim1".slice(0, 0) + "")) ??
+    dkimRecords.find((r) => /p=[A-Za-z0-9+/=]{80,}/.test(r)) ??
+    null;
   const policy = dmarcRecord?.match(/p=(none|quarantine|reject)/i)?.[1]?.toLowerCase() ?? null;
   const rua = Boolean(dmarcRecord?.match(/rua=mailto:/i));
 
