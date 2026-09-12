@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/overview")({
   component: OverviewPage,
 });
 
-function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string | undefined }) {
   return (
     <div className="rounded-lg border border-border bg-card p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
@@ -60,7 +60,7 @@ function OverviewPage() {
           {fr ? "Contacts & vérification" : "Contacts & verification"}
         </h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label={fr ? "Contacts vérifiés" : "Verified contacts"} value={fmt(contacts?.total ?? 0)} hint={`${contacts?.lists ?? data?.lists ?? 0} ${fr ? "listes" : "lists"}`} />
+          <Stat label={fr ? "Contacts vérifiés" : "Verified contacts"} value={fmt(contacts?.total ?? 0)} hint={`${data?.lists ?? 0} ${fr ? "listes" : "lists"}`} />
           <Stat label={fr ? "Valides" : "Valid"} value={fmt(contacts?.valid ?? 0)} hint={contacts?.total ? `${Math.round(((contacts?.valid ?? 0) / contacts.total) * 100)}%` : undefined} />
           <Stat label={fr ? "Risqués" : "Risky"} value={fmt(contacts?.risky ?? 0)} />
           <Stat label={fr ? "Invalides / inconnus" : "Invalid / unknown"} value={fmt((contacts?.invalid ?? 0) + (contacts?.unknown ?? 0))} />
