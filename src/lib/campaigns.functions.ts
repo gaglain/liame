@@ -6,18 +6,24 @@ export const getCampaigns = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const [{ data: campaigns }, { data: lists }, { data: domains }] = await Promise.all([
+    const [{ data: campaigns }, { data: lists }, { data: domains }, { data: sequences }] = await Promise.all([
       supabase
         .from("campaigns")
         .select(
-          "id, name, subject, subject_b, body, html_body, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, sending_domain_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
+          "id, name, subject, subject_b, body, html_body, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, send_hour, sequence_id, sequence_delay_days, sending_domain_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
         )
         .eq("user_id", userId)
         .order("created_at", { ascending: false }),
       supabase.from("contact_lists").select("id, name").eq("user_id", userId).order("created_at", { ascending: false }),
       supabase.from("sending_domains").select("id, domain, from_email, score").eq("user_id", userId),
+      supabase.from("sequences").select("id, name, status").eq("user_id", userId).order("created_at", { ascending: false }),
     ]);
-    return { campaigns: campaigns ?? [], lists: lists ?? [], domains: domains ?? [] };
+    return {
+      campaigns: campaigns ?? [],
+      lists: lists ?? [],
+      domains: domains ?? [],
+      sequences: sequences ?? [],
+    };
   });
 
 const AttachmentSchema = z.object({
