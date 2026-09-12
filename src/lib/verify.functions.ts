@@ -107,7 +107,7 @@ async function verifyOne(raw: string, cache: Map<string, boolean>): Promise<Resu
 }
 
 const Input = z.object({
-  emails: z.string().min(1).max(60000),
+  emails: z.string().min(1).max(8000000),
   listName: z.string().trim().max(80).optional(),
 });
 
@@ -124,7 +124,7 @@ export const verifyEmails = createServerFn({ method: "POST" })
           .map((e) => e.trim().toLowerCase())
           .filter(Boolean),
       ),
-    ).slice(0, 1000);
+    );
 
     if (emails.length === 0) return { verified: 0 };
 
@@ -141,7 +141,7 @@ export const verifyEmails = createServerFn({ method: "POST" })
 
     const cache = new Map<string, boolean>();
     const results: Result[] = [];
-    const size = 20;
+    const size = 40;
     for (let i = 0; i < emails.length; i += size) {
       const chunk = emails.slice(i, i + size);
       results.push(...(await Promise.all(chunk.map((e) => verifyOne(e, cache)))));
