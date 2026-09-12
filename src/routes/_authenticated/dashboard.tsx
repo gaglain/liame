@@ -46,8 +46,17 @@ function Dashboard() {
   const queryClient = useQueryClient();
   const fetchWorkspace = useServerFn(getWorkspace);
   const runVerify = useServerFn(verifyEmails);
+  const runImport = useServerFn(importToCrm);
+  const runPurge = useServerFn(purgeContacts);
   const [emails, setEmails] = useState("");
   const [listName, setListName] = useState("");
+  const [cats, setCats] = useState<Record<"valid" | "risky" | "invalid" | "unknown", boolean>>({
+    valid: true,
+    risky: false,
+    invalid: false,
+    unknown: false,
+  });
+  const [scopeList, setScopeList] = useState("");
 
   const { data } = useQuery({
     queryKey: ["workspace"],
@@ -72,8 +81,43 @@ function Dashboard() {
     },
   });
 
+  const selectedCats = (Object.keys(cats) as ("valid" | "risky" | "invalid" | "unknown")[]).filter(
+    (k) => cats[k],
+  );
+
+  const importMutation = useMutation({
+    mutationFn: () =>
+      runImport({ data: { statuses: selectedCats, ...(scopeList ? { listId: scopeList } : {}) } }),
+    onSuccess: (result) => {
+      toast.success(
+        locale === "fr"
+          ? `${result.imported} contact(s) importé(s) dans le CRM`
+          : `${result.imported} contact(s) imported into the CRM`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["workspace"] });
+      queryClient.invalidateQueries({ queryKey: ["crm"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Error"),
+  });
+
+  const purgeMutation = useMutation({
+    mutationFn: (keepCrm: boolean) =>
+      runPurge({
+        data: { statuses: selectedCats, keepCrm, ...(scopeList ? { listId: scopeList } : {}) },
+      }),
+    onSuccess: (result) => {
+      toast.success(
+        locale === "fr" ? `${result.deleted} adresse(s) supprimée(s)` : `${result.deleted} address(es) deleted`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["workspace"] });
+      queryClient.invalidateQueries({ queryKey: ["crm"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Error"),
+  });
+
   const contacts = data?.contacts ?? [];
-  const stats = data?.stats ?? { total: 0, valid: 0, risky: 0, invalid: 0 };
+  const lists = data?.lists ?? [];
+  const stats = data?.stats ?? { total: 0, valid: 0, risky: 0, invalid: 0, inCrm: 0 };
 
   const exportCsv = () => {
     const rows = [
