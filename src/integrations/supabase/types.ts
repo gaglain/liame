@@ -152,6 +152,7 @@ export type Database = {
           html_body_b: string | null
           id: string
           list_id: string | null
+          mailbox_id: string | null
           name: string
           opens: number
           preheader: string | null
@@ -188,6 +189,7 @@ export type Database = {
           html_body_b?: string | null
           id?: string
           list_id?: string | null
+          mailbox_id?: string | null
           name: string
           opens?: number
           preheader?: string | null
@@ -224,6 +226,7 @@ export type Database = {
           html_body_b?: string | null
           id?: string
           list_id?: string | null
+          mailbox_id?: string | null
           name?: string
           opens?: number
           preheader?: string | null
@@ -249,6 +252,13 @@ export type Database = {
             columns: ["list_id"]
             isOneToOne: false
             referencedRelation: "contact_lists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaigns_mailbox_id_fkey"
+            columns: ["mailbox_id"]
+            isOneToOne: false
+            referencedRelation: "mailboxes"
             referencedColumns: ["id"]
           },
           {
@@ -608,6 +618,63 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      mailboxes: {
+        Row: {
+          created_at: string
+          from_email: string
+          from_name: string
+          id: string
+          is_default: boolean
+          label: string
+          last_checked_at: string | null
+          last_error: string | null
+          provider: string
+          secret_ciphertext: string | null
+          smtp_host: string | null
+          smtp_port: number | null
+          smtp_secure: boolean
+          smtp_user: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          from_email: string
+          from_name?: string
+          id?: string
+          is_default?: boolean
+          label?: string
+          last_checked_at?: string | null
+          last_error?: string | null
+          provider?: string
+          secret_ciphertext?: string | null
+          smtp_host?: string | null
+          smtp_port?: number | null
+          smtp_secure?: boolean
+          smtp_user?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          from_email?: string
+          from_name?: string
+          id?: string
+          is_default?: boolean
+          label?: string
+          last_checked_at?: string | null
+          last_error?: string | null
+          provider?: string
+          secret_ciphertext?: string | null
+          smtp_host?: string | null
+          smtp_port?: number | null
+          smtp_secure?: boolean
+          smtp_user?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       media_assets: {
         Row: {

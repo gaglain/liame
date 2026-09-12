@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { ImagePicker } from "./ImagePicker";
 
 const TOOLS = [
   { cmd: "bold", label: "B", className: "font-bold" },
@@ -74,16 +75,11 @@ export function ClassicEditor({
         >
           {fr ? "Lien" : "Link"}
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            const url = window.prompt(fr ? "Adresse de l'image" : "Image URL", "https://");
-            if (url) run("insertImage", url);
-          }}
-          className="h-8 rounded-md border border-border bg-card px-2 text-sm"
-        >
-          {fr ? "Image" : "Image"}
-        </button>
+        <ImagePicker
+          locale={locale}
+          label={fr ? "Image" : "Image"}
+          onSelect={(url) => run("insertImage", url)}
+        />
         <button
           type="button"
           onClick={() => run("insertHTML", "{{first_name}}")}
