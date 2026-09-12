@@ -123,10 +123,50 @@ function Dashboard() {
             <Textarea
               rows={7}
               value={emails}
-              maxLength={60000}
               placeholder={"jean@exemple.com\nmarie@exemple.fr"}
               onChange={(e) => setEmails(e.target.value)}
             />
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm hover:border-primary hover:text-primary">
+                <input
+                  type="file"
+                  accept=".csv,.txt,text/csv,text/plain"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    const text = await file.text();
+                    const found = Array.from(
+                      new Set(
+                        (text.match(/[^\s,;"']+@[^\s,;"']+\.[^\s,;"']+/g) ?? []).map((v) =>
+                          v.trim().toLowerCase().replace(/[.,;:]+$/, ""),
+                        ),
+                      ),
+                    );
+                    if (found.length === 0) {
+                      toast.error(
+                        locale === "fr" ? "Aucune adresse trouvée dans le fichier" : "No address found in this file",
+                      );
+                      return;
+                    }
+                    setEmails((prev) => (prev.trim() ? `${prev.trim()}\n${found.join("\n")}` : found.join("\n")));
+                    if (!listName.trim()) setListName(file.name.replace(/\.[^.]+$/, "").slice(0, 80));
+                    toast.success(
+                      locale === "fr"
+                        ? `${found.length} adresse(s) importée(s)`
+                        : `${found.length} address(es) imported`,
+                    );
+                  }}
+                />
+                {locale === "fr" ? "Importer un CSV" : "Import a CSV"}
+              </label>
+              <span className="text-xs text-muted-foreground">
+                {locale === "fr"
+                  ? `${emails.split(/[\s,;]+/).filter(Boolean).length} adresse(s) prêtes · aucune limite`
+                  : `${emails.split(/[\s,;]+/).filter(Boolean).length} address(es) ready · no limit`}
+              </span>
+            </div>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Input
                 value={listName}
