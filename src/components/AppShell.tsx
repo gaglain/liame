@@ -14,6 +14,7 @@ const links = [
   { to: "/deliverability", key: "nav_deliverability" },
   { to: "/ai", key: "nav_ai" },
   { to: "/analytics", key: "nav_analytics" },
+  { to: "/settings", key: "nav_settings" },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {

@@ -97,6 +97,7 @@ const dict: Dict = {
   nav_deliverability: { fr: "Délivrabilité", en: "Deliverability" },
   nav_ai: { fr: "Agent IA", en: "AI agent" },
   nav_analytics: { fr: "Analytics", en: "Analytics" },
+  nav_settings: { fr: "Paramètres", en: "Settings" },
 
   // Common
   create: { fr: "Créer", en: "Create" },
