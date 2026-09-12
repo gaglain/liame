@@ -1,0 +1,344 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { AppShell } from "@/components/AppShell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useI18n } from "@/lib/i18n";
+import {
+  createActivity,
+  createCompany,
+  createDeal,
+  getCrm,
+  toggleActivity,
+  updateDealStage,
+} from "@/lib/crm.functions";
+
+export const Route = createFileRoute("/_authenticated/crm")({
+  head: () => ({
+    meta: [
+      { title: "CRM contacts, entreprises et deals — Inboxly" },
+      {
+        name: "description",
+        content:
+          "Gérez vos entreprises, vos contacts, votre pipeline de deals et vos activités commerciales dans un CRM intégré.",
+      },
+      { property: "og:title", content: "CRM contacts, entreprises et deals — Inboxly" },
+      { property: "og:description", content: "CRM intégré : entreprises, contacts, pipeline de deals et activités." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Crm,
+});
+
+const stages = ["new", "qualified", "proposal", "won", "lost"] as const;
+type Stage = (typeof stages)[number];
+const activityTypes = ["note", "call", "email", "task", "meeting"] as const;
+
+function Crm() {
+  const { t, locale } = useI18n();
+  const queryClient = useQueryClient();
+  const fetchCrm = useServerFn(getCrm);
+  const addCompany = useServerFn(createCompany);
+  const addDeal = useServerFn(createDeal);
+  const moveDeal = useServerFn(updateDealStage);
+  const addActivity = useServerFn(createActivity);
+  const flipActivity = useServerFn(toggleActivity);
+
+  const [company, setCompany] = useState({ name: "", domain: "", industry: "", size: "", notes: "" });
+  const [deal, setDeal] = useState({ title: "", value: "0", stage: "new" as Stage, companyId: "" });
+  const [activity, setActivity] = useState({
+    subject: "",
+    type: "note" as (typeof activityTypes)[number],
+    notes: "",
+  });
+
+  const { data } = useQuery({ queryKey: ["crm"], queryFn: () => fetchCrm() });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["crm"] });
+  const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "Error");
+
+  const companyMutation = useMutation({
+    mutationFn: () =>
+      addCompany({
+        data: {
+          name: company.name.trim(),
+          ...(company.domain.trim() ? { domain: company.domain.trim() } : {}),
+          ...(company.industry.trim() ? { industry: company.industry.trim() } : {}),
+          ...(company.size.trim() ? { size: company.size.trim() } : {}),
+          ...(company.notes.trim() ? { notes: company.notes.trim() } : {}),
+        },
+      }),
+    onSuccess: () => {
+      setCompany({ name: "", domain: "", industry: "", size: "", notes: "" });
+      invalidate();
+    },
+    onError,
+  });
+
+  const dealMutation = useMutation({
+    mutationFn: () =>
+      addDeal({
+        data: {
+          title: deal.title.trim(),
+          value: Number(deal.value) || 0,
+          stage: deal.stage,
+          ...(deal.companyId ? { companyId: deal.companyId } : {}),
+        },
+      }),
+    onSuccess: () => {
+      setDeal({ title: "", value: "0", stage: "new", companyId: "" });
+      invalidate();
+    },
+    onError,
+  });
+
+  const stageMutation = useMutation({
+    mutationFn: (payload: { id: string; stage: Stage }) => moveDeal({ data: payload }),
+    onSuccess: invalidate,
+    onError,
+  });
+
+  const activityMutation = useMutation({
+    mutationFn: () =>
+      addActivity({
+        data: {
+          subject: activity.subject.trim(),
+          type: activity.type,
+          ...(activity.notes.trim() ? { notes: activity.notes.trim() } : {}),
+        },
+      }),
+    onSuccess: () => {
+      setActivity({ subject: "", type: "note", notes: "" });
+      invalidate();
+    },
+    onError,
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: (payload: { id: string; done: boolean }) => flipActivity({ data: payload }),
+    onSuccess: invalidate,
+    onError,
+  });
+
+  const companies = data?.companies ?? [];
+  const deals = data?.deals ?? [];
+  const activities = data?.activities ?? [];
+  const contacts = data?.contacts ?? [];
+
+  const pipelineValue = deals
+    .filter((d) => d.stage !== "lost")
+    .reduce((sum, d) => sum + Number(d.value ?? 0), 0);
+
+  return (
+    <AppShell>
+      <div className="grid gap-4 sm:grid-cols-4">
+        {[
+          { label: t("crm_stat_companies"), value: companies.length },
+          { label: t("crm_stat_contacts"), value: contacts.length },
+          { label: t("crm_stat_deals"), value: deals.length },
+          {
+            label: t("crm_stat_pipeline"),
+            value: `${pipelineValue.toLocaleString(locale)} €`,
+          },
+        ].map((s) => (
+          <Card key={s.label} style={{ boxShadow: "var(--shadow-card)" }}>
+            <CardContent className="pt-6">
+              <p className="text-sm text-muted-foreground">{s.label}</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight">{s.value}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card style={{ boxShadow: "var(--shadow-card)" }}>
+          <CardHeader>
+            <CardTitle>{t("crm_new_company")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Input
+              placeholder={t("crm_company_name")}
+              value={company.name}
+              onChange={(e) => setCompany({ ...company, name: e.target.value })}
+            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                placeholder="exemple.com"
+                value={company.domain}
+                onChange={(e) => setCompany({ ...company, domain: e.target.value })}
+              />
+              <Input
+                placeholder={t("crm_industry")}
+                value={company.industry}
+                onChange={(e) => setCompany({ ...company, industry: e.target.value })}
+              />
+            </div>
+            <Textarea
+              rows={2}
+              placeholder={t("crm_notes")}
+              value={company.notes}
+              onChange={(e) => setCompany({ ...company, notes: e.target.value })}
+            />
+            <Button disabled={!company.name.trim() || companyMutation.isPending} onClick={() => companyMutation.mutate()}>
+              {t("create")}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card style={{ boxShadow: "var(--shadow-card)" }}>
+          <CardHeader>
+            <CardTitle>{t("crm_new_deal")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Input
+              placeholder={t("crm_deal_title")}
+              value={deal.title}
+              onChange={(e) => setDeal({ ...deal, title: e.target.value })}
+            />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Input
+                type="number"
+                min={0}
+                value={deal.value}
+                onChange={(e) => setDeal({ ...deal, value: e.target.value })}
+              />
+              <select
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                value={deal.stage}
+                onChange={(e) => setDeal({ ...deal, stage: e.target.value as Stage })}
+              >
+                {stages.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`stage_${s}`)}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                value={deal.companyId}
+                onChange={(e) => setDeal({ ...deal, companyId: e.target.value })}
+              >
+                <option value="">{t("crm_no_company")}</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button disabled={!deal.title.trim() || dealMutation.isPending} onClick={() => dealMutation.mutate()}>
+              {t("create")}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card style={{ boxShadow: "var(--shadow-card)" }}>
+        <CardHeader>
+          <CardTitle>{t("crm_pipeline")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 md:grid-cols-5">
+            {stages.map((stage) => (
+              <div key={stage} className="rounded-lg border border-border bg-surface p-3">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t(`stage_${stage}`)}
+                </p>
+                <div className="space-y-2">
+                  {deals
+                    .filter((d) => d.stage === stage)
+                    .map((d) => (
+                      <div key={d.id} className="rounded-md border border-border bg-card p-2 text-sm">
+                        <p className="font-medium">{d.title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {Number(d.value).toLocaleString(locale)} €
+                        </p>
+                        <select
+                          className="mt-2 w-full rounded border border-input bg-background px-1 py-1 text-xs"
+                          value={d.stage}
+                          onChange={(e) => stageMutation.mutate({ id: d.id, stage: e.target.value as Stage })}
+                        >
+                          {stages.map((s) => (
+                            <option key={s} value={s}>
+                              {t(`stage_${s}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card style={{ boxShadow: "var(--shadow-card)" }}>
+        <CardHeader>
+          <CardTitle>{t("crm_activities")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+            <Input
+              placeholder={t("crm_activity_subject")}
+              value={activity.subject}
+              onChange={(e) => setActivity({ ...activity, subject: e.target.value })}
+            />
+            <select
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              value={activity.type}
+              onChange={(e) =>
+                setActivity({ ...activity, type: e.target.value as (typeof activityTypes)[number] })
+              }
+            >
+              {activityTypes.map((a) => (
+                <option key={a} value={a}>
+                  {t(`act_${a}`)}
+                </option>
+              ))}
+            </select>
+            <Button
+              disabled={!activity.subject.trim() || activityMutation.isPending}
+              onClick={() => activityMutation.mutate()}
+            >
+              {t("add")}
+            </Button>
+          </div>
+          {activities.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">{t("crm_no_activity")}</p>
+          ) : (
+            <ul className="space-y-2">
+              {activities.map((a) => (
+                <li
+                  key={a.id}
+                  className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm"
+                >
+                  <div>
+                    <p className={a.done ? "font-medium line-through text-muted-foreground" : "font-medium"}>
+                      {a.subject}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {t(`act_${a.type}`)} · {new Date(a.created_at).toLocaleDateString(locale)}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => toggleMutation.mutate({ id: a.id, done: !a.done })}
+                  >
+                    {a.done ? t("reopen") : t("done")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </AppShell>
+  );
+}
