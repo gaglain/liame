@@ -50,6 +50,7 @@ const groups: NavGroup[] = [
     icon: Megaphone,
     items: [
       { to: "/campaigns", key: "nav_campaigns", icon: Send },
+      { to: "/sends", key: "nav_sends", icon: MailCheck },
       { to: "/sequences", key: "nav_sequences", icon: ListChecks },
       { to: "/ai", key: "nav_ai", icon: Bot },
     ],
