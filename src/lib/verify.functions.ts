@@ -126,19 +126,7 @@ export const verifyEmails = createServerFn({ method: "POST" })
       ),
     ).slice(0, 1000);
 
-    if (emails.length === 0) return { verified: 0, credits: null as number | null };
-
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("credits")
-      .eq("id", userId)
-      .maybeSingle();
-    if (profileError) throw new Error(profileError.message);
-
-    const credits = profile?.credits ?? 0;
-    if (credits < emails.length) {
-      throw new Error("insufficient_credits");
-    }
+    if (emails.length === 0) return { verified: 0 };
 
     let listId: string | null = null;
     if (data.listName) {
@@ -175,21 +163,7 @@ export const verifyEmails = createServerFn({ method: "POST" })
     const { error: insertError } = await supabase.from("contacts").insert(rows);
     if (insertError) throw new Error(insertError.message);
 
-    const remaining = credits - emails.length;
-    const { error: creditError } = await supabase
-      .from("profiles")
-      .update({ credits: remaining })
-      .eq("id", userId);
-    if (creditError) throw new Error(creditError.message);
-
-    await supabase.from("credit_events").insert({
-      user_id: userId,
-      kind: "verification",
-      amount: -emails.length,
-      note: data.listName ?? null,
-    });
-
-    return { verified: results.length, credits: remaining };
+    return { verified: results.length };
   });
 
 export const getWorkspace = createServerFn({ method: "GET" })
