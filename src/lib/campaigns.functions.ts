@@ -266,7 +266,7 @@ export const getCampaignReport = createServerFn({ method: "POST" })
 
     const { data: all } = await supabase
       .from("campaign_recipients")
-      .select("status, send_day")
+      .select("status, send_day, variant, opened_at, clicked_at")
       .eq("campaign_id", data.campaignId)
       .eq("user_id", userId)
       .limit(50000);
@@ -285,7 +285,24 @@ export const getCampaignReport = createServerFn({ method: "POST" })
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([day, count]) => ({ day, count }));
 
-    return { campaign, recipients: recipients ?? [], counts, perDay, total: (all ?? []).length };
+    // A/B comparison of the two variants.
+    const variants = (["A", "B"] as const).map((variant) => {
+      const rowsOfVariant = (all ?? []).filter((r) => r.variant === variant);
+      const sent = rowsOfVariant.filter((r) => r.status !== "pending").length;
+      const opened = rowsOfVariant.filter((r) => r.opened_at).length;
+      const clicked = rowsOfVariant.filter((r) => r.clicked_at).length;
+      return {
+        variant,
+        total: rowsOfVariant.length,
+        sent,
+        opened,
+        clicked,
+        openRate: sent > 0 ? Math.round((opened / sent) * 1000) / 10 : 0,
+        clickRate: sent > 0 ? Math.round((clicked / sent) * 1000) / 10 : 0,
+      };
+    });
+
+    return { campaign, recipients: recipients ?? [], counts, perDay, variants, total: (all ?? []).length };
   });
 
 /** Save a filtered campaign result segment straight back into the contact database. */
