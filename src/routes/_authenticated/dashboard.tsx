@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { getWorkspace, verifyEmails } from "@/lib/verify.functions";
+import { getWorkspace, importToCrm, purgeContacts, verifyEmails } from "@/lib/verify.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -46,8 +46,17 @@ function Dashboard() {
   const queryClient = useQueryClient();
   const fetchWorkspace = useServerFn(getWorkspace);
   const runVerify = useServerFn(verifyEmails);
+  const runImport = useServerFn(importToCrm);
+  const runPurge = useServerFn(purgeContacts);
   const [emails, setEmails] = useState("");
   const [listName, setListName] = useState("");
+  const [cats, setCats] = useState<Record<"valid" | "risky" | "invalid" | "unknown", boolean>>({
+    valid: true,
+    risky: false,
+    invalid: false,
+    unknown: false,
+  });
+  const [scopeList, setScopeList] = useState("");
 
   const { data } = useQuery({
     queryKey: ["workspace"],
@@ -72,8 +81,43 @@ function Dashboard() {
     },
   });
 
+  const selectedCats = (Object.keys(cats) as ("valid" | "risky" | "invalid" | "unknown")[]).filter(
+    (k) => cats[k],
+  );
+
+  const importMutation = useMutation({
+    mutationFn: () =>
+      runImport({ data: { statuses: selectedCats, ...(scopeList ? { listId: scopeList } : {}) } }),
+    onSuccess: (result) => {
+      toast.success(
+        locale === "fr"
+          ? `${result.imported} contact(s) importé(s) dans le CRM`
+          : `${result.imported} contact(s) imported into the CRM`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["workspace"] });
+      queryClient.invalidateQueries({ queryKey: ["crm"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Error"),
+  });
+
+  const purgeMutation = useMutation({
+    mutationFn: (keepCrm: boolean) =>
+      runPurge({
+        data: { statuses: selectedCats, keepCrm, ...(scopeList ? { listId: scopeList } : {}) },
+      }),
+    onSuccess: (result) => {
+      toast.success(
+        locale === "fr" ? `${result.deleted} adresse(s) supprimée(s)` : `${result.deleted} address(es) deleted`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["workspace"] });
+      queryClient.invalidateQueries({ queryKey: ["crm"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Error"),
+  });
+
   const contacts = data?.contacts ?? [];
-  const stats = data?.stats ?? { total: 0, valid: 0, risky: 0, invalid: 0 };
+  const lists = data?.lists ?? [];
+  const stats = data?.stats ?? { total: 0, valid: 0, risky: 0, invalid: 0, inCrm: 0 };
 
   const exportCsv = () => {
     const rows = [
@@ -190,6 +234,86 @@ function Dashboard() {
         </Card>
 
         <Card style={{ boxShadow: "var(--shadow-card)" }}>
+          <CardHeader>
+            <CardTitle>
+              {locale === "fr" ? "Importer dans le CRM / Nettoyer" : "Import into CRM / Clean up"}
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {locale === "fr"
+                ? "Choisissez les catégories à envoyer dans le CRM, ou supprimez-les en masse du vérificateur."
+                : "Pick the categories to push into the CRM, or delete them in bulk from the verifier."}
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-center gap-4">
+              {(["valid", "risky", "invalid", "unknown"] as const).map((k) => (
+                <label key={k} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-border"
+                    checked={cats[k]}
+                    onChange={(e) => setCats({ ...cats, [k]: e.target.checked })}
+                  />
+                  <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${statusVariant(k)}`}>
+                    {t(`st_${k}`)}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {contacts.filter((c) => c.status === k).length}
+                  </span>
+                </label>
+              ))}
+              <select
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                value={scopeList}
+                onChange={(e) => setScopeList(e.target.value)}
+              >
+                <option value="">{locale === "fr" ? "Toutes les listes" : "All lists"}</option>
+                {lists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={selectedCats.length === 0 || importMutation.isPending}
+                onClick={() => importMutation.mutate()}
+              >
+                {locale === "fr" ? "Importer dans le CRM" : "Import into CRM"}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={selectedCats.length === 0 || purgeMutation.isPending}
+                onClick={() => purgeMutation.mutate(true)}
+              >
+                {locale === "fr" ? "Nettoyer (garder le CRM)" : "Clean up (keep CRM)"}
+              </Button>
+              <Button
+                variant="ghost"
+                className="text-destructive"
+                disabled={selectedCats.length === 0 || purgeMutation.isPending}
+                onClick={() => {
+                  const ok = window.confirm(
+                    locale === "fr"
+                      ? "Supprimer définitivement ces catégories, y compris les contacts déjà dans le CRM ?"
+                      : "Permanently delete these categories, including contacts already in the CRM?",
+                  );
+                  if (ok) purgeMutation.mutate(false);
+                }}
+              >
+                {locale === "fr" ? "Tout supprimer" : "Delete everything"}
+              </Button>
+              <span className="self-center text-xs text-muted-foreground">
+                {locale === "fr"
+                  ? `${stats.inCrm} contact(s) déjà dans le CRM`
+                  : `${stats.inCrm} contact(s) already in the CRM`}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card style={{ boxShadow: "var(--shadow-card)" }}>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>{t("dash_results")}</CardTitle>
             {contacts.length > 0 && (
@@ -210,6 +334,7 @@ function Dashboard() {
                       <th className="py-2 pr-4 font-medium">{t("col_status")}</th>
                       <th className="py-2 pr-4 font-medium">{t("col_score")}</th>
                       <th className="py-2 pr-4 font-medium">{t("col_reason")}</th>
+                      <th className="py-2 pr-4 font-medium">CRM</th>
                       <th className="py-2 font-medium">{t("col_date")}</th>
                     </tr>
                   </thead>
@@ -224,6 +349,9 @@ function Dashboard() {
                         </td>
                         <td className="py-2 pr-4">{c.score}</td>
                         <td className="py-2 pr-4 text-muted-foreground">{t(reasonKey(c.reason))}</td>
+                        <td className="py-2 pr-4 text-muted-foreground">
+                          {c.in_crm ? "✓" : "—"}
+                        </td>
                         <td className="py-2 text-muted-foreground">
                           {c.verified_at ? new Date(c.verified_at).toLocaleString(locale) : "—"}
                         </td>

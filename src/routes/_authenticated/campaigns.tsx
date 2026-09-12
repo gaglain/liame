@@ -12,6 +12,7 @@ import { VisualBuilder } from "@/components/email/VisualBuilder";
 import { ClassicEditor } from "@/components/email/ClassicEditor";
 import { Attachments, type Attachment } from "@/components/email/Attachments";
 import { blocksToHtml, blocksToText, type EmailBlock } from "@/components/email/blocks";
+import { MediaLibrary } from "@/components/email/MediaLibrary";
 import {
   deleteCampaign,
   getCampaigns,
@@ -19,6 +20,13 @@ import {
   saveCampaign,
   scheduleCampaign,
 } from "@/lib/campaigns.functions";
+import {
+  createProject,
+  deleteProject,
+  deleteTemplate,
+  getLibrary,
+  saveTemplate,
+} from "@/lib/library.functions";
 
 export const Route = createFileRoute("/_authenticated/campaigns")({
   head: () => ({
@@ -65,6 +73,7 @@ function Campaigns() {
     fromName: "",
     replyTo: "",
     listId: "",
+    projectId: "",
     scheduledAt: "",
     dailyLimit: "100",
     sendHour: "9",
@@ -73,6 +82,15 @@ function Campaigns() {
   });
 
   const { data } = useQuery({ queryKey: ["campaigns"], queryFn: () => fetchCampaigns() });
+  const fetchLibrary = useServerFn(getLibrary);
+  const { data: library } = useQuery({ queryKey: ["library"], queryFn: () => fetchLibrary() });
+  const [newProject, setNewProject] = useState("");
+  const [filterProject, setFilterProject] = useState("");
+  const [templateName, setTemplateName] = useState("");
+  const addProject = useServerFn(createProject);
+  const removeProject = useServerFn(deleteProject);
+  const storeTemplate = useServerFn(saveTemplate);
+  const removeTemplate = useServerFn(deleteTemplate);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["campaigns"] });
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "Error");
@@ -100,6 +118,7 @@ function Campaigns() {
           ...(form.fromName.trim() ? { fromName: form.fromName.trim() } : {}),
           ...(form.replyTo.trim() ? { replyTo: form.replyTo.trim() } : {}),
           ...(form.listId ? { listId: form.listId } : {}),
+          ...(form.projectId ? { projectId: form.projectId } : {}),
           ...(form.scheduledAt ? { scheduledAt: form.scheduledAt } : {}),
         },
       }),
@@ -150,9 +169,78 @@ function Campaigns() {
     onError,
   });
 
+  const invalidateLibrary = () => queryClient.invalidateQueries({ queryKey: ["library"] });
+
+  const projectMutation = useMutation({
+    mutationFn: (name: string) => addProject({ data: { name } }),
+    onSuccess: () => {
+      setNewProject("");
+      invalidateLibrary();
+    },
+    onError,
+  });
+
+  const projectDeleteMutation = useMutation({
+    mutationFn: (id: string) => removeProject({ data: { id } }),
+    onSuccess: () => {
+      invalidateLibrary();
+      invalidate();
+    },
+    onError,
+  });
+
+  const templateMutation = useMutation({
+    mutationFn: () =>
+      storeTemplate({
+        data: {
+          name: templateName.trim() || form.name.trim() || (fr ? "Modèle sans titre" : "Untitled template"),
+          subject: form.subject.trim(),
+          editorMode: mode,
+          htmlBody: html,
+          design: mode === "visual" ? (blocks as unknown as Record<string, unknown>[]) : [],
+          attachments,
+          ...(form.preheader.trim() ? { preheader: form.preheader.trim() } : {}),
+          ...(form.projectId ? { projectId: form.projectId } : {}),
+        },
+      }),
+    onSuccess: () => {
+      setTemplateName("");
+      toast.success(fr ? "Modèle enregistré." : "Template saved.");
+      invalidateLibrary();
+    },
+    onError,
+  });
+
+  const templateDeleteMutation = useMutation({
+    mutationFn: (id: string) => removeTemplate({ data: { id } }),
+    onSuccess: invalidateLibrary,
+    onError,
+  });
+
   const campaigns = data?.campaigns ?? [];
   const lists = data?.lists ?? [];
   const sequences = data?.sequences ?? [];
+  const projects = library?.projects ?? [];
+  const templates = library?.templates ?? [];
+  const media = library?.media ?? [];
+  const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name ?? null;
+  const visibleCampaigns = filterProject
+    ? campaigns.filter((c) => (filterProject === "none" ? !c.project_id : c.project_id === filterProject))
+    : campaigns;
+
+  const applyTemplate = (template: (typeof templates)[number]) => {
+    setMode(template.editor_mode === "classic" ? "classic" : "visual");
+    if (template.editor_mode === "classic") setClassicHtml(template.html_body ?? "");
+    else setBlocks((template.design as unknown as EmailBlock[]) ?? []);
+    setAttachments(((template.attachments as unknown as Attachment[]) ?? []).slice(0, 10));
+    setForm((prev) => ({
+      ...prev,
+      subject: template.subject || prev.subject,
+      preheader: template.preheader ?? prev.preheader,
+      projectId: template.project_id ?? prev.projectId,
+    }));
+    toast.success(fr ? "Modèle chargé." : "Template loaded.");
+  };
 
   return (
     <AppShell>
@@ -206,6 +294,18 @@ function Campaigns() {
               {lists.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
+                </option>
+              ))}
+            </select>
+            <select
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              value={form.projectId}
+              onChange={(e) => setForm({ ...form, projectId: e.target.value })}
+            >
+              <option value="">{fr ? "Sans projet" : "No project"}</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
                 </option>
               ))}
             </select>
@@ -282,27 +382,162 @@ function Campaigns() {
 
           <Attachments items={attachments} onChange={setAttachments} locale={locale} />
 
-          <Button
-            disabled={
-              saveMutation.isPending || !form.name.trim() || !form.subject.trim() || (!plain && blocks.length === 0)
-            }
-            onClick={() => saveMutation.mutate()}
-          >
-            {t("camp_save")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              disabled={
+                saveMutation.isPending || !form.name.trim() || !form.subject.trim() || (!plain && blocks.length === 0)
+              }
+              onClick={() => saveMutation.mutate()}
+            >
+              {t("camp_save")}
+            </Button>
+            <Input
+              className="w-56"
+              placeholder={fr ? "Nom du modèle" : "Template name"}
+              value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)}
+            />
+            <Button
+              variant="outline"
+              disabled={templateMutation.isPending || (!plain && blocks.length === 0)}
+              onClick={() => templateMutation.mutate()}
+            >
+              {fr ? "Enregistrer comme modèle" : "Save as template"}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
       <Card style={{ boxShadow: "var(--shadow-card)" }}>
         <CardHeader>
-          <CardTitle>{t("camp_list")}</CardTitle>
+          <CardTitle>{fr ? "Projets" : "Projects"}</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {fr
+              ? "Regroupez vos campagnes, modèles et fichiers par projet."
+              : "Group your campaigns, templates and files by project."}
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <Input
+              className="w-64"
+              placeholder={fr ? "Nouveau projet" : "New project"}
+              value={newProject}
+              onChange={(e) => setNewProject(e.target.value)}
+            />
+            <Button
+              disabled={!newProject.trim() || projectMutation.isPending}
+              onClick={() => projectMutation.mutate(newProject.trim())}
+            >
+              {fr ? "Créer" : "Create"}
+            </Button>
+          </div>
+          {projects.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {projects.map((p) => (
+                <span
+                  key={p.id}
+                  className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-sm"
+                >
+                  {p.name}
+                  <span className="text-xs text-muted-foreground">
+                    {campaigns.filter((c) => c.project_id === p.id).length}
+                  </span>
+                  <button
+                    className="text-xs text-destructive"
+                    onClick={() => projectDeleteMutation.mutate(p.id)}
+                  >
+                    ✕
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card style={{ boxShadow: "var(--shadow-card)" }}>
+        <CardHeader>
+          <CardTitle>{fr ? "Modèles d'email" : "Email templates"}</CardTitle>
         </CardHeader>
         <CardContent>
-          {campaigns.length === 0 ? (
+          {templates.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {fr
+                ? "Aucun modèle. Composez un email puis cliquez sur « Enregistrer comme modèle »."
+                : "No template yet. Compose an email then click “Save as template”."}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {templates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{tpl.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {tpl.subject || "—"}
+                      {projectName(tpl.project_id) ? ` · ${projectName(tpl.project_id)}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => applyTemplate(tpl)}>
+                      {fr ? "Utiliser" : "Use"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      onClick={() => templateDeleteMutation.mutate(tpl.id)}
+                    >
+                      {t("delete")}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card style={{ boxShadow: "var(--shadow-card)" }}>
+        <CardHeader>
+          <CardTitle>{fr ? "Images et PDF" : "Images and PDFs"}</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {fr
+              ? "Bibliothèque réutilisable : copiez le lien d'une image pour l'insérer dans un bloc image."
+              : "Reusable library: copy an image link to drop it into an image block."}
+          </p>
+        </CardHeader>
+        <CardContent>
+          <MediaLibrary items={media} locale={locale} {...(form.projectId ? { projectId: form.projectId } : {})} />
+        </CardContent>
+      </Card>
+
+      <Card style={{ boxShadow: "var(--shadow-card)" }}>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle>{t("camp_list")}</CardTitle>
+          <select
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            value={filterProject}
+            onChange={(e) => setFilterProject(e.target.value)}
+          >
+            <option value="">{fr ? "Tous les projets" : "All projects"}</option>
+            <option value="none">{fr ? "Sans projet" : "No project"}</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </CardHeader>
+        <CardContent>
+          {visibleCampaigns.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{t("camp_empty")}</p>
           ) : (
             <div className="space-y-3">
-              {campaigns.map((c) => (
+              {visibleCampaigns.map((c) => (
                 <div
                   key={c.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"
@@ -311,6 +546,7 @@ function Campaigns() {
                     <p className="font-medium">{c.name}</p>
                     <p className="truncate text-sm text-muted-foreground">{c.subject}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
+                      {projectName(c.project_id) ? `${projectName(c.project_id)} · ` : ""}
                       {t(`camp_status_${c.status}`)} · {c.recipients_count} {t("camp_recipients")} ·{" "}
                       {c.daily_limit}/{fr ? "jour" : "day"} · {String(c.send_hour).padStart(2, "0")}
                       {fr ? "h" : ":00"} · {c.opens} {t("camp_opens")} · {c.clicks} {t("camp_clicks")}

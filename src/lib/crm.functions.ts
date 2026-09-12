@@ -28,8 +28,9 @@ export const getCrm = createServerFn({ method: "GET" })
           .from("contacts")
           .select("id, email, first_name, last_name, status, score, tags, company_id")
           .eq("user_id", userId)
+          .eq("in_crm", true)
           .order("verified_at", { ascending: false })
-          .limit(300),
+          .limit(2000),
       ]);
 
     return {

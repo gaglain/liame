@@ -10,7 +10,7 @@ export const getCampaigns = createServerFn({ method: "GET" })
       supabase
         .from("campaigns")
         .select(
-          "id, name, subject, subject_b, body, html_body, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, send_hour, sequence_id, sequence_delay_days, sending_domain_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
+          "id, name, subject, subject_b, body, html_body, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, send_hour, sequence_id, sequence_delay_days, sending_domain_id, project_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
         )
         .eq("user_id", userId)
         .order("created_at", { ascending: false }),
@@ -52,6 +52,7 @@ const CampaignInput = z.object({
   sequenceId: z.string().uuid().optional(),
   sequenceDelayDays: z.number().int().min(0).max(365).default(0),
   listId: z.string().uuid().optional(),
+  projectId: z.string().uuid().optional(),
   scheduledAt: z.string().optional(),
 });
 
@@ -78,6 +79,7 @@ export const saveCampaign = createServerFn({ method: "POST" })
       sequence_id: data.sequenceId ?? null,
       sequence_delay_days: data.sequenceDelayDays,
       list_id: data.listId ?? null,
+      project_id: data.projectId ?? null,
       scheduled_at: data.scheduledAt ? new Date(data.scheduledAt).toISOString() : null,
       status: data.scheduledAt ? "scheduled" : "draft",
     };
