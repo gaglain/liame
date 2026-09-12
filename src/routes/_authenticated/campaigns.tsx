@@ -12,6 +12,7 @@ import { VisualBuilder } from "@/components/email/VisualBuilder";
 import { ClassicEditor } from "@/components/email/ClassicEditor";
 import { Attachments, type Attachment } from "@/components/email/Attachments";
 import { blocksToHtml, blocksToText, type EmailBlock } from "@/components/email/blocks";
+import { MediaLibrary } from "@/components/email/MediaLibrary";
 import {
   deleteCampaign,
   getCampaigns,
@@ -19,6 +20,13 @@ import {
   saveCampaign,
   scheduleCampaign,
 } from "@/lib/campaigns.functions";
+import {
+  createProject,
+  deleteProject,
+  deleteTemplate,
+  getLibrary,
+  saveTemplate,
+} from "@/lib/library.functions";
 
 export const Route = createFileRoute("/_authenticated/campaigns")({
   head: () => ({
@@ -65,6 +73,7 @@ function Campaigns() {
     fromName: "",
     replyTo: "",
     listId: "",
+    projectId: "",
     scheduledAt: "",
     dailyLimit: "100",
     sendHour: "9",
