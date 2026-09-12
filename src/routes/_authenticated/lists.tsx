@@ -225,13 +225,13 @@ function Lists() {
                     {list.total} {t("lists_contacts")}
                   </Badge>
                   <Badge variant="outline" className="border-primary/30 bg-accent text-accent-foreground">
-                    {list.valid} {t("status_valid")}
+                    {list.valid} {t("st_valid")}
                   </Badge>
                   <Badge variant="outline">
-                    {list.risky} {t("status_risky")}
+                    {list.risky} {t("st_risky")}
                   </Badge>
                   <Badge variant="outline">
-                    {list.invalid} {t("status_invalid")}
+                    {list.invalid} {t("st_invalid")}
                   </Badge>
                   <span className="text-muted-foreground">{formatDate(list.created_at)}</span>
                 </div>
