@@ -296,7 +296,7 @@ export const addSendingDomain = createServerFn({ method: "POST" })
         spf_include: include,
         spf_value: buildSpf(include, "softfail"),
         dmarc_value: `v=DMARC1; p=quarantine; rua=mailto:dmarc@${domain}; pct=100; adkim=r; aspf=r`,
-        tracking_cname: "track.inboxly.email",
+        tracking_cname: null,
       })
       .select("id, domain, dkim_selector, spf_include")
       .single();
