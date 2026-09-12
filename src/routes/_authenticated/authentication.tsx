@@ -117,9 +117,13 @@ function AuthenticationPage() {
 
   const addMutation = useMutation({
     mutationFn: () => add({ data: { domain: domain.trim(), provider } }),
-    onSuccess: () => {
+    onSuccess: (r) => {
       setDomain("");
-      toast.success(fr ? "Domaine ajouté, clé DKIM générée." : "Domain added, DKIM key generated.");
+      toast.success(
+        fr
+          ? `${r.domain} ajouté — DNS vérifié en direct : ${r.result.score}/100`
+          : `${r.domain} added — live DNS check: ${r.result.score}/100`,
+      );
       invalidate();
     },
     onError,
