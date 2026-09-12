@@ -60,6 +60,11 @@ const CampaignInput = z.object({
   listId: z.string().uuid().optional(),
   projectId: z.string().uuid().optional(),
   scheduledAt: z.string().optional(),
+  abEnabled: z.boolean().default(false),
+  abSplit: z.number().int().min(5).max(95).default(50),
+  bodyB: z.string().trim().max(60000).optional(),
+  htmlBodyB: z.string().max(200000).optional(),
+  senderIdentityId: z.string().uuid().optional(),
 });
 
 export const saveCampaign = createServerFn({ method: "POST" })
@@ -88,6 +93,11 @@ export const saveCampaign = createServerFn({ method: "POST" })
       project_id: data.projectId ?? null,
       scheduled_at: data.scheduledAt ? new Date(data.scheduledAt).toISOString() : null,
       status: data.scheduledAt ? "scheduled" : "draft",
+      ab_enabled: data.abEnabled,
+      ab_split: data.abSplit,
+      body_b: data.bodyB ?? null,
+      html_body_b: data.htmlBodyB ?? null,
+      sender_identity_id: data.senderIdentityId ?? null,
     };
 
     if (data.id) {
