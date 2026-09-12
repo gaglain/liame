@@ -42,7 +42,7 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/dashboard" });
+      if (data.session) navigate({ to: "/overview" });
     });
   }, [navigate]);
 
@@ -60,12 +60,12 @@ function AuthPage() {
           },
         });
         if (error) throw error;
-        if (data.session) navigate({ to: "/dashboard" });
+        if (data.session) navigate({ to: "/overview" });
         else toast.success(t("auth_check"));
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate({ to: "/dashboard" });
+        navigate({ to: "/overview" });
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Error");
@@ -83,7 +83,7 @@ function AuthPage() {
       return;
     }
     if (result.redirected) return;
-    navigate({ to: "/dashboard" });
+    navigate({ to: "/overview" });
   };
 
   return (
