@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { MailboxesCard } from "@/components/email/MailboxesCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -138,6 +139,8 @@ function Settings() {
 
   return (
     <AppShell>
+      <MailboxesCard locale={locale} />
+
       <Card style={{ boxShadow: "var(--shadow-card)" }}>
         <CardHeader>
           <CardTitle>{fr ? "Adresses d'envoi" : "Sending addresses"}</CardTitle>
