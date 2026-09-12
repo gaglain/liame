@@ -27,6 +27,17 @@ const dict: Dict = {
     fr: "Version installable : ouvrez l'app dans le navigateur puis « Ajouter à l'écran d'accueil » (mobile) ou « Installer » (ordinateur).",
     en: "Installable version: open the app in your browser then “Add to Home Screen” (mobile) or “Install” (desktop).",
   },
+  brand_app_icon: { fr: "Icône de l'app (installée)", en: "App icon (installed)" },
+  brand_app_icon_hint: {
+    fr: "Image carrée conseillée (512×512). Utilisée sur l'écran d'accueil et dans la fenêtre de l'app installée.",
+    en: "Square image recommended (512×512). Used on the home screen and in the installed app window.",
+  },
+  brand_install: { fr: "Installer l'app", en: "Install the app" },
+  brand_installed: { fr: "App déjà installée ✓", en: "App already installed ✓" },
+  brand_install_hint: {
+    fr: "Sur iPhone : Partager puis « Sur l'écran d'accueil ». Sur Android/ordinateur, le bouton d'installation apparaît ici.",
+    en: "On iPhone: Share then “Add to Home Screen”. On Android/desktop, the install button appears here.",
+  },
   nav_features: { fr: "Fonctionnalités", en: "Features" },
   nav_pricing: { fr: "Crédits", en: "Credits" },
   nav_login: { fr: "Connexion", en: "Sign in" },
