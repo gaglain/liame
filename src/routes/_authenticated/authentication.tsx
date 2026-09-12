@@ -103,7 +103,8 @@ function AuthenticationPage() {
   const remove = useServerFn(deleteSendingDomain);
 
   const [domain, setDomain] = useState("");
-  const [policies, setPolicies] = useState<Record<string, { policy: string; spfMode: string }>>({});
+  const [provider, setProvider] = useState<ProviderKey>("brevo");
+  const [policies, setPolicies] = useState<Record<string, { policy: string; spfMode: string; include: string }>>({});
 
   const { data } = useQuery({ queryKey: ["sending-domains"], queryFn: () => fetchDomains() });
   const { data: reputation } = useQuery({ queryKey: ["domain-reputation"], queryFn: () => fetchReputation() });
