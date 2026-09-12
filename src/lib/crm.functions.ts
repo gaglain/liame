@@ -116,9 +116,12 @@ export const createActivity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => ActivityInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
-      .from("activities")
-      .insert({ ...data, user_id: context.userId });
+    const { error } = await context.supabase.from("activities").insert({
+      user_id: context.userId,
+      subject: data.subject,
+      type: data.type,
+      notes: data.notes ?? null,
+    });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
