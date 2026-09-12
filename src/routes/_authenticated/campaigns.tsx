@@ -104,7 +104,8 @@ function Campaigns() {
         },
       }),
     onSuccess: () => {
-      setForm({
+      setForm((prev) => ({
+        ...prev,
         name: "",
         subject: "",
         subjectB: "",
@@ -113,8 +114,7 @@ function Campaigns() {
         replyTo: "",
         listId: "",
         scheduledAt: "",
-        dailyLimit: form.dailyLimit,
-      });
+      }));
       setBlocks([]);
       setClassicHtml("");
       setAttachments([]);
