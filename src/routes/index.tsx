@@ -1,24 +1,102 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { useI18n } from "@/lib/i18n";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Inboxly — Vérification d'emails, délivrabilité et CRM" },
+      {
+        name: "description",
+        content:
+          "Vérifiez vos listes email, obtenez un score de qualité 0-100 par contact et gardez vos bases propres. Crédits sans expiration.",
+      },
+      { property: "og:title", content: "Inboxly — Vérification d'emails et CRM" },
+      {
+        property: "og:description",
+        content:
+          "Plateforme emailing tout-en-un : vérification d'adresses, score de qualité par contact, CRM et crédits qui n'expirent jamais.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Landing,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function Landing() {
+  const { t, locale, setLocale } = useI18n();
+
+  const features = [
+    { title: t("f1_t"), desc: t("f1_d") },
+    { title: t("f2_t"), desc: t("f2_d") },
+    { title: t("f3_t"), desc: t("f3_d") },
+    { title: t("f4_t"), desc: t("f4_d") },
+  ];
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border/70">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
+          <span className="text-lg font-semibold tracking-tight">{t("brand")}</span>
+          <nav className="flex items-center gap-3">
+            <a href="#features" className="hidden text-sm text-muted-foreground hover:text-foreground sm:block">
+              {t("nav_features")}
+            </a>
+            <button
+              onClick={() => setLocale(locale === "fr" ? "en" : "fr")}
+              className="rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground"
+            >
+              {locale === "fr" ? "EN" : "FR"}
+            </button>
+            <Link to="/auth">
+              <Button size="sm">{t("nav_start")}</Button>
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      <main>
+        <section className="px-4 py-20" style={{ background: "var(--gradient-hero)" }}>
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="text-sm font-semibold uppercase tracking-widest text-primary">{t("hero_kicker")}</p>
+            <h1 className="mt-4 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+              {t("hero_title")}
+            </h1>
+            <p className="mx-auto mt-5 max-w-2xl text-base text-muted-foreground sm:text-lg">{t("hero_sub")}</p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link to="/auth">
+                <Button size="lg">{t("hero_cta")}</Button>
+              </Link>
+              <a href="#features">
+                <Button size="lg" variant="outline">
+                  {t("hero_cta2")}
+                </Button>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section id="features" className="mx-auto max-w-6xl px-4 py-20">
+          <div className="grid gap-5 sm:grid-cols-2">
+            {features.map((f) => (
+              <Card key={f.title} style={{ boxShadow: "var(--shadow-card)" }}>
+                <CardContent className="pt-6">
+                  <h2 className="text-lg font-semibold tracking-tight">{f.title}</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">{f.desc}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-border/70 py-8">
+        <div className="mx-auto max-w-6xl px-4 text-sm text-muted-foreground">
+          © {new Date().getFullYear()} {t("brand")}
+        </div>
+      </footer>
     </div>
   );
 }
