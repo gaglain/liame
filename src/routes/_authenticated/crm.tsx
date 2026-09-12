@@ -17,6 +17,7 @@ import {
   toggleActivity,
   updateDealStage,
 } from "@/lib/crm.functions";
+import { getSettings, setContactFields } from "@/lib/settings.functions";
 
 export const Route = createFileRoute("/_authenticated/crm")({
   head: () => ({
