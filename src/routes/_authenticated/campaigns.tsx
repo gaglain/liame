@@ -124,6 +124,10 @@ function Campaigns() {
           ...(form.listId ? { listId: form.listId } : {}),
           ...(form.projectId ? { projectId: form.projectId } : {}),
           ...(form.scheduledAt ? { scheduledAt: form.scheduledAt } : {}),
+          ...(form.senderIdentityId ? { senderIdentityId: form.senderIdentityId } : {}),
+          abEnabled: form.abEnabled,
+          abSplit: Math.min(95, Math.max(5, Number(form.abSplit) || 50)),
+          ...(form.abEnabled && form.bodyB.trim() ? { bodyB: form.bodyB.trim() } : {}),
         },
       }),
     onSuccess: () => {
