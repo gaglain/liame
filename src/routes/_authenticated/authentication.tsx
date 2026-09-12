@@ -455,6 +455,16 @@ function AuthenticationPage() {
                     <p className="text-xs text-muted-foreground">
                       {r.checks} {fr ? "vérifications" : "checks"} · {new Date(r.checkedAt).toLocaleString(locale)}
                     </p>
+                    <p className="text-xs text-muted-foreground">
+                      {fr ? "Authentification" : "Authentication"} {r.authScore}/60 ·{" "}
+                      {r.blacklisted > 0
+                        ? `${fr ? "listé sur" : "listed on"} ${r.blacklists.join(", ")}`
+                        : fr
+                          ? "aucune blocklist"
+                          : "no blocklist"}{" "}
+                      · {fr ? "rebonds" : "bounces"} {r.bounceRate.toFixed(2)}% · {fr ? "plaintes" : "complaints"}{" "}
+                      {r.complaintRate.toFixed(2)}%
+                    </p>
                   </div>
                   <Sparkline points={r.points} />
                   <div className="text-right">
