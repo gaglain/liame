@@ -334,6 +334,7 @@ function Dashboard() {
                       <th className="py-2 pr-4 font-medium">{t("col_status")}</th>
                       <th className="py-2 pr-4 font-medium">{t("col_score")}</th>
                       <th className="py-2 pr-4 font-medium">{t("col_reason")}</th>
+                      <th className="py-2 pr-4 font-medium">CRM</th>
                       <th className="py-2 font-medium">{t("col_date")}</th>
                     </tr>
                   </thead>
