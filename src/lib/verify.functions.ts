@@ -178,7 +178,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
       supabase.from("profiles").select("email, full_name, company, credits").eq("id", userId).maybeSingle(),
       supabase
         .from("contacts")
-        .select("id, email, status, score, reason, verified_at, in_crm, list_id")
+        .select("id, email, status, score, reason, verified_at, in_crm, list_id, custom_fields")
         .eq("user_id", userId)
         .order("verified_at", { ascending: false })
         .limit(5000),
