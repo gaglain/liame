@@ -112,6 +112,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
       .object({
         id: z.string().uuid(),
         dailyLimit: z.number().int().min(1).max(100000).optional(),
+        sendHour: z.number().int().min(0).max(23).optional(),
         startAt: z.string().optional(),
       })
       .parse(input),
@@ -121,7 +122,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
 
     const { data: campaign, error: campaignError } = await supabase
       .from("campaigns")
-      .select("id, list_id, daily_limit, subject_b, scheduled_at")
+      .select("id, list_id, daily_limit, send_hour, sequence_delay_days, subject_b, scheduled_at")
       .eq("id", data.id)
       .eq("user_id", userId)
       .maybeSingle();
