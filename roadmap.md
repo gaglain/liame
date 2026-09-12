@@ -38,3 +38,9 @@
 - [x] Séquences : conditions si / ET / OU (ouverture, clic, réponse, qualité, score, étiquette, entreprise, champ personnalisé) + suppression d'étape
 - [x] Paramètres : adresses d'envoi multiples (nom affiché, réponse, domaine, adresse par défaut)
 - [x] Note de délivrabilité type Mail-tester sur 10 (authentification du domaine + qualité du message)
+
+## Connexions API (fait)
+- Boîtes d'envoi multiples : sélection de la boîte pour chaque campagne (campaigns.mailbox_id).
+- Connexions sortantes (Orfeo ou URL libre) : test + import des contacts dans une nouvelle liste.
+- Clés API entrantes + endpoint public GET/POST /api/public/v1/contacts (x-api-key).
+- Reste : automatisation périodique des imports, envoi réel via la boîte choisie.
