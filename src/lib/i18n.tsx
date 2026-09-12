@@ -96,6 +96,7 @@ const dict: Dict = {
   nav_sequences: { fr: "Séquences", en: "Sequences" },
   nav_crm: { fr: "CRM", en: "CRM" },
   nav_deliverability: { fr: "Délivrabilité", en: "Deliverability" },
+  nav_authentication: { fr: "SPF / DKIM / DMARC", en: "SPF / DKIM / DMARC" },
   nav_ai: { fr: "Agent IA", en: "AI agent" },
   nav_analytics: { fr: "Analytics", en: "Analytics" },
   nav_settings: { fr: "Paramètres", en: "Settings" },
