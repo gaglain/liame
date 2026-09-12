@@ -25,6 +25,25 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { BrandingEffects, useBranding } from "@/lib/branding";
+import type { Branding } from "@/lib/branding.functions";
+
+function BrandMark({ branding }: { branding: Branding }) {
+  if (branding.logoDataUrl) {
+    return (
+      <img
+        src={branding.logoDataUrl}
+        alt={branding.appName}
+        className="h-9 w-9 shrink-0 rounded-md object-contain"
+      />
+    );
+  }
+  return (
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
+      {(branding.appName || "A").slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
 
 type AppPath =
   | "/overview"
