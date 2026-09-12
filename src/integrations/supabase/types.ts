@@ -154,6 +154,7 @@ export type Database = {
       }
       app_branding: {
         Row: {
+          app_icon_data_url: string | null
           app_name: string
           background_color: string
           favicon_data_url: string | null
@@ -164,6 +165,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          app_icon_data_url?: string | null
           app_name?: string
           background_color?: string
           favicon_data_url?: string | null
@@ -174,6 +176,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          app_icon_data_url?: string | null
           app_name?: string
           background_color?: string
           favicon_data_url?: string | null

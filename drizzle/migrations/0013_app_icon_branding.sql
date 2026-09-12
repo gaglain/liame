@@ -1,0 +1,1 @@
+ALTER TABLE public.app_branding ADD COLUMN IF NOT EXISTS app_icon_data_url text;
