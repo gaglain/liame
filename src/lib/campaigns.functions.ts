@@ -6,25 +6,42 @@ export const getCampaigns = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const [{ data: campaigns }, { data: lists }] = await Promise.all([
+    const [{ data: campaigns }, { data: lists }, { data: domains }] = await Promise.all([
       supabase
         .from("campaigns")
         .select(
-          "id, name, subject, subject_b, body, preheader, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
+          "id, name, subject, subject_b, body, html_body, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, sending_domain_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
         )
         .eq("user_id", userId)
         .order("created_at", { ascending: false }),
       supabase.from("contact_lists").select("id, name").eq("user_id", userId).order("created_at", { ascending: false }),
+      supabase.from("sending_domains").select("id, domain, from_email, score").eq("user_id", userId),
     ]);
-    return { campaigns: campaigns ?? [], lists: lists ?? [] };
+    return { campaigns: campaigns ?? [], lists: lists ?? [], domains: domains ?? [] };
   });
 
+const AttachmentSchema = z.object({
+  name: z.string().min(1).max(200),
+  path: z.string().min(1).max(400),
+  size: z.number().int().nonnegative(),
+  type: z.string().max(120).optional(),
+});
+
 const CampaignInput = z.object({
+  id: z.string().uuid().optional(),
   name: z.string().trim().min(1).max(120),
   subject: z.string().trim().min(1).max(200),
   subjectB: z.string().trim().max(200).optional(),
   preheader: z.string().trim().max(200).optional(),
-  body: z.string().trim().min(1).max(20000),
+  body: z.string().trim().min(1).max(60000),
+  htmlBody: z.string().max(200000).optional(),
+  design: z.array(z.record(z.string(), z.unknown())).max(200).optional(),
+  editorMode: z.enum(["classic", "visual"]).default("classic"),
+  fromName: z.string().trim().max(120).optional(),
+  replyTo: z.string().trim().max(160).optional(),
+  sendingDomainId: z.string().uuid().optional(),
+  attachments: z.array(AttachmentSchema).max(10).optional(),
+  dailyLimit: z.number().int().min(1).max(100000).default(100),
   listId: z.string().uuid().optional(),
   scheduledAt: z.string().optional(),
 });
@@ -33,64 +50,237 @@ export const saveCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => CampaignInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("campaigns").insert({
+    const row = {
       user_id: context.userId,
       name: data.name,
       subject: data.subject,
       subject_b: data.subjectB ?? null,
       preheader: data.preheader ?? null,
       body: data.body,
+      html_body: data.htmlBody ?? null,
+      design: (data.design ?? []) as unknown as never,
+      editor_mode: data.editorMode,
+      from_name: data.fromName ?? null,
+      reply_to: data.replyTo ?? null,
+      sending_domain_id: data.sendingDomainId ?? null,
+      attachments: (data.attachments ?? []) as unknown as never,
+      daily_limit: data.dailyLimit,
       list_id: data.listId ?? null,
       scheduled_at: data.scheduledAt ? new Date(data.scheduledAt).toISOString() : null,
       status: data.scheduledAt ? "scheduled" : "draft",
-    });
+    };
+
+    if (data.id) {
+      const { error } = await context.supabase
+        .from("campaigns")
+        .update(row)
+        .eq("id", data.id)
+        .eq("user_id", context.userId);
+      if (error) throw new Error(error.message);
+      return { ok: true, id: data.id };
+    }
+
+    const { data: inserted, error } = await context.supabase
+      .from("campaigns")
+      .insert(row)
+      .select("id")
+      .single();
     if (error) throw new Error(error.message);
-    return { ok: true };
+    return { ok: true, id: inserted.id };
   });
 
 /**
- * Queue a campaign: counts eligible recipients (valid + risky contacts of the list),
- * applies the batch limit of 1000 per send window and marks the campaign as queued.
+ * Schedule a campaign: builds the per-recipient queue and spreads it across
+ * days so that no more than `daily_limit` emails leave the domain per day.
  */
-export const queueCampaign = createServerFn({ method: "POST" })
+export const scheduleCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        dailyLimit: z.number().int().min(1).max(100000).optional(),
+        startAt: z.string().optional(),
+      })
+      .parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
     const { data: campaign, error: campaignError } = await supabase
       .from("campaigns")
-      .select("id, list_id")
+      .select("id, list_id, daily_limit, subject_b, scheduled_at")
       .eq("id", data.id)
       .eq("user_id", userId)
       .maybeSingle();
     if (campaignError) throw new Error(campaignError.message);
     if (!campaign) throw new Error("not_found");
 
+    const dailyLimit = data.dailyLimit ?? campaign.daily_limit ?? 100;
+
     let query = supabase
       .from("contacts")
-      .select("id", { count: "exact", head: true })
+      .select("id, email")
       .eq("user_id", userId)
-      .in("status", ["valid", "risky"]);
+      .in("status", ["valid", "risky"])
+      .order("score", { ascending: false })
+      .limit(50000);
     if (campaign.list_id) query = query.eq("list_id", campaign.list_id);
-    const { count, error: countError } = await query;
-    if (countError) throw new Error(countError.message);
+    const { data: contacts, error: contactsError } = await query;
+    if (contactsError) throw new Error(contactsError.message);
 
-    const recipients = count ?? 0;
-    const batches = Math.ceil(recipients / 1000);
+    const start = new Date(data.startAt ?? campaign.scheduled_at ?? Date.now());
+    if (Number.isNaN(start.getTime())) throw new Error("invalid_start_date");
+
+    const eligible = contacts ?? [];
+    const rows = eligible.map((contact, index) => {
+      const dayOffset = Math.floor(index / dailyLimit);
+      const scheduled = new Date(start.getTime() + dayOffset * 86400000);
+      return {
+        user_id: userId,
+        campaign_id: campaign.id,
+        contact_id: contact.id,
+        email: contact.email,
+        status: "pending",
+        variant: campaign.subject_b && index % 2 === 1 ? "B" : "A",
+        scheduled_for: scheduled.toISOString(),
+        send_day: scheduled.toISOString().slice(0, 10),
+      };
+    });
+
+    await supabase.from("campaign_recipients").delete().eq("campaign_id", campaign.id).eq("status", "pending");
+
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await supabase
+        .from("campaign_recipients")
+        .upsert(rows.slice(i, i + 500), { onConflict: "campaign_id,email", ignoreDuplicates: true });
+      if (error) throw new Error(error.message);
+    }
+
+    const days = Math.max(1, Math.ceil(rows.length / dailyLimit));
+    const lastDay = rows.length > 0 ? rows[rows.length - 1]!.send_day : start.toISOString().slice(0, 10);
 
     const { error } = await supabase
       .from("campaigns")
       .update({
-        status: "queued",
-        recipients_count: recipients,
-        sent_at: new Date().toISOString(),
+        status: "scheduled",
+        daily_limit: dailyLimit,
+        recipients_count: rows.length,
+        scheduled_at: start.toISOString(),
       })
-      .eq("id", data.id)
+      .eq("id", campaign.id)
       .eq("user_id", userId);
     if (error) throw new Error(error.message);
 
-    return { recipients, batches };
+    return { recipients: rows.length, dailyLimit, days, lastDay };
+  });
+
+export const pauseCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("campaigns")
+      .update({ status: "draft" })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+const RecipientFilters = z.object({
+  campaignId: z.string().uuid(),
+  status: z.enum(["all", "pending", "sent", "opened", "clicked", "bounced", "unsubscribed"]).default("all"),
+  search: z.string().trim().max(160).optional(),
+  sort: z.enum(["scheduled_for", "email", "status", "sent_at"]).default("scheduled_for"),
+  direction: z.enum(["asc", "desc"]).default("asc"),
+});
+
+export const getCampaignReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => RecipientFilters.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: campaign } = await supabase
+      .from("campaigns")
+      .select("id, name, subject, subject_b, daily_limit, status, recipients_count, scheduled_at")
+      .eq("id", data.campaignId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    let query = supabase
+      .from("campaign_recipients")
+      .select(
+        "id, email, status, variant, scheduled_for, send_day, sent_at, opened_at, clicked_at, contact_id, contacts(first_name, last_name, score, status, tags)",
+      )
+      .eq("campaign_id", data.campaignId)
+      .eq("user_id", userId)
+      .order(data.sort, { ascending: data.direction === "asc" })
+      .limit(2000);
+
+    if (data.status !== "all") query = query.eq("status", data.status);
+    if (data.search) query = query.ilike("email", `%${data.search}%`);
+
+    const { data: recipients, error } = await query;
+    if (error) throw new Error(error.message);
+
+    const { data: all } = await supabase
+      .from("campaign_recipients")
+      .select("status, send_day")
+      .eq("campaign_id", data.campaignId)
+      .eq("user_id", userId)
+      .limit(50000);
+
+    const counts = (all ?? []).reduce<Record<string, number>>((acc, r) => {
+      acc[r.status] = (acc[r.status] ?? 0) + 1;
+      return acc;
+    }, {});
+
+    const perDay = Object.entries(
+      (all ?? []).reduce<Record<string, number>>((acc, r) => {
+        acc[r.send_day] = (acc[r.send_day] ?? 0) + 1;
+        return acc;
+      }, {}),
+    )
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, count]) => ({ day, count }));
+
+    return { campaign, recipients: recipients ?? [], counts, perDay, total: (all ?? []).length };
+  });
+
+/** Save a filtered campaign result segment straight back into the contact database. */
+export const saveSegmentToList = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        name: z.string().trim().min(1).max(120),
+        contactIds: z.array(z.string().uuid()).min(1).max(5000),
+        tag: z.string().trim().max(60).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: list, error: listError } = await supabase
+      .from("contact_lists")
+      .insert({ user_id: userId, name: data.name })
+      .select("id")
+      .single();
+    if (listError) throw new Error(listError.message);
+
+    for (let i = 0; i < data.contactIds.length; i += 500) {
+      const slice = data.contactIds.slice(i, i + 500);
+      const { error } = await supabase
+        .from("contacts")
+        .update({ list_id: list.id })
+        .in("id", slice)
+        .eq("user_id", userId);
+      if (error) throw new Error(error.message);
+    }
+
+    return { ok: true, listId: list.id, count: data.contactIds.length };
   });
 
 export const deleteCampaign = createServerFn({ method: "POST" })
