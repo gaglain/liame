@@ -388,6 +388,17 @@ function AuthenticationPage() {
                     <option value="fail">-all (fail)</option>
                   </select>
                 </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  {fr ? "include SPF du service d'envoi" : "Sending service SPF include"}
+                  <Input
+                    className="h-9 w-56 text-sm"
+                    placeholder="spf.brevo.com"
+                    value={current.include}
+                    onChange={(e) =>
+                      setPolicies((p) => ({ ...p, [d.id]: { ...current, include: e.target.value } }))
+                    }
+                  />
+                </label>
                 <Button
                   size="sm"
                   variant="outline"
@@ -397,6 +408,7 @@ function AuthenticationPage() {
                       id: d.id,
                       policy: current.policy as "none" | "quarantine" | "reject",
                       spfMode: current.spfMode as "softfail" | "fail",
+                      spfInclude: current.include,
                     })
                   }
                 >
