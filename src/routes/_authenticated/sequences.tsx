@@ -37,6 +37,26 @@ export const Route = createFileRoute("/_authenticated/sequences")({
 
 const channels = ["email", "linkedin", "phone", "sms"] as const;
 
+const conditionFields = [
+  { value: "opened_previous", fr: "A ouvert l'email précédent", en: "Opened previous email" },
+  { value: "clicked_previous", fr: "A cliqué dans l'email précédent", en: "Clicked previous email" },
+  { value: "replied", fr: "A répondu", en: "Replied" },
+  { value: "status", fr: "Qualité de l'adresse", en: "Address quality" },
+  { value: "score", fr: "Score du contact", en: "Contact score" },
+  { value: "tag", fr: "Étiquette", en: "Tag" },
+  { value: "company", fr: "Entreprise", en: "Company" },
+  { value: "custom", fr: "Champ personnalisé", en: "Custom field" },
+] as const;
+
+const operators = [
+  { value: "is", fr: "est", en: "is" },
+  { value: "is_not", fr: "n'est pas", en: "is not" },
+  { value: "gt", fr: "supérieur à", en: "greater than" },
+  { value: "lt", fr: "inférieur à", en: "less than" },
+  { value: "contains", fr: "contient", en: "contains" },
+  { value: "not_contains", fr: "ne contient pas", en: "does not contain" },
+] as const;
+
 function Sequences() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
