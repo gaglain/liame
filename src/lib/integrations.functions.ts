@@ -1,0 +1,303 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+/**
+ * Two directions of integration:
+ *  - api_connections: this app calls an external tool (Orfeo, any custom API)
+ *    to pull contacts in.
+ *  - api_keys: external tools (Orfeo, Make, Zapier…) call this app's public API
+ *    to push contacts in. Only the hash is stored; the key is shown once.
+ */
+
+const ConnectionInput = z.object({
+  id: z.string().uuid().optional(),
+  label: z.string().trim().max(120).default(""),
+  provider: z.enum(["orfeo", "custom"]).default("custom"),
+  baseUrl: z.string().trim().url().max(400),
+  contactsPath: z.string().trim().max(400).default(""),
+  authScheme: z.enum(["bearer", "token", "api_key_header", "query"]).default("bearer"),
+  authHeader: z.string().trim().max(80).default("Authorization"),
+  /** Token / API key. Empty string keeps the stored one. */
+  secret: z.string().max(500).default(""),
+});
+
+export const getIntegrations = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const [{ data: connections }, { data: keys }] = await Promise.all([
+      context.supabase
+        .from("api_connections")
+        .select(
+          "id, label, provider, base_url, contacts_path, auth_scheme, auth_header, status, last_error, last_sync_at, imported_count, created_at",
+        )
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false }),
+      context.supabase
+        .from("api_keys")
+        .select("id, label, key_prefix, last_used_at, created_at")
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false }),
+    ]);
+    return { connections: connections ?? [], keys: keys ?? [] };
+  });
+
+export const saveIntegration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => ConnectionInput.parse(input))
+  .handler(async ({ data, context }) => {
+    let ciphertext: string | undefined;
+    if (data.secret.trim()) {
+      const { encryptSecret } = await import("./mailboxCrypto.server");
+      ciphertext = encryptSecret(data.secret.trim());
+    }
+
+    const row = {
+      user_id: context.userId,
+      label: data.label || new URL(data.baseUrl).hostname,
+      provider: data.provider,
+      base_url: data.baseUrl.replace(/\/+$/, ""),
+      contacts_path: data.contactsPath,
+      auth_scheme: data.authScheme,
+      auth_header: data.authHeader || "Authorization",
+      status: "pending",
+      last_error: null,
+      updated_at: new Date().toISOString(),
+      ...(ciphertext ? { secret_ciphertext: ciphertext } : {}),
+    };
+
+    if (data.id) {
+      const { error } = await context.supabase
+        .from("api_connections")
+        .update(row)
+        .eq("id", data.id)
+        .eq("user_id", context.userId);
+      if (error) throw new Error(error.message);
+      return { ok: true, id: data.id };
+    }
+
+    const { data: inserted, error } = await context.supabase
+      .from("api_connections")
+      .insert(row)
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return { ok: true, id: inserted.id };
+  });
+
+export const deleteIntegration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("api_connections")
+      .delete()
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/* ------------------------------------------------------------------ *
+ * Calling the external API
+ * ------------------------------------------------------------------ */
+
+type Connection = {
+  base_url: string;
+  contacts_path: string;
+  auth_scheme: string;
+  auth_header: string;
+  secret_ciphertext: string | null;
+};
+
+async function callConnection(connection: Connection, path: string) {
+  const { decryptSecret } = await import("./mailboxCrypto.server");
+  const token = connection.secret_ciphertext ? decryptSecret(connection.secret_ciphertext) : "";
+  const url = new URL(
+    path.startsWith("http") ? path : `${connection.base_url}/${path.replace(/^\/+/, "")}`,
+  );
+  const headers: Record<string, string> = { Accept: "application/json" };
+
+  if (token) {
+    if (connection.auth_scheme === "bearer") headers["Authorization"] = `Bearer ${token}`;
+    else if (connection.auth_scheme === "token") headers["Authorization"] = `Token ${token}`;
+    else if (connection.auth_scheme === "api_key_header") headers[connection.auth_header || "X-Api-Key"] = token;
+    else url.searchParams.set("api_key", token);
+  }
+
+  const response = await fetch(url, { headers });
+  const text = await response.text();
+  return { ok: response.ok, status: response.status, text };
+}
+
+export const testIntegration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: connection } = await supabase
+      .from("api_connections")
+      .select("base_url, contacts_path, auth_scheme, auth_header, secret_ciphertext")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!connection) throw new Error("connection_not_found");
+
+    let ok = false;
+    let detail = "";
+    try {
+      const result = await callConnection(connection, connection.contacts_path || "");
+      ok = result.ok;
+      detail = ok ? `HTTP ${result.status}` : `HTTP ${result.status} — ${result.text.slice(0, 300)}`;
+    } catch (error) {
+      detail = error instanceof Error ? error.message : "request_failed";
+    }
+
+    await supabase
+      .from("api_connections")
+      .update({
+        status: ok ? "connected" : "error",
+        last_error: ok ? null : detail,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.id)
+      .eq("user_id", userId);
+
+    return { ok, detail };
+  });
+
+/** Recursively collect every email-looking string in an API payload. */
+function collectEmails(value: unknown, found: Set<string>, depth = 0) {
+  if (depth > 6 || found.size > 20000) return;
+  if (typeof value === "string") {
+    const match = value.trim().toLowerCase();
+    if (/^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(match)) found.add(match);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectEmails(item, found, depth + 1);
+    return;
+  }
+  if (value && typeof value === "object") {
+    for (const item of Object.values(value as Record<string, unknown>)) collectEmails(item, found, depth + 1);
+  }
+}
+
+/** Pull contacts from the connected tool into a new list. */
+export const importFromIntegration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        path: z.string().trim().max(400).optional(),
+        listName: z.string().trim().max(120).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: connection } = await supabase
+      .from("api_connections")
+      .select("base_url, contacts_path, auth_scheme, auth_header, secret_ciphertext")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!connection) throw new Error("connection_not_found");
+
+    const result = await callConnection(connection, data.path || connection.contacts_path || "");
+    if (!result.ok) throw new Error(`HTTP ${result.status} — ${result.text.slice(0, 300)}`);
+
+    let payload: unknown;
+    try {
+      payload = JSON.parse(result.text);
+    } catch {
+      throw new Error("invalid_json_response");
+    }
+
+    const found = new Set<string>();
+    collectEmails(payload, found);
+    const emails = [...found];
+    if (emails.length === 0) return { imported: 0, skipped: 0 };
+
+    const { data: existing } = await supabase
+      .from("contacts")
+      .select("email")
+      .eq("user_id", userId)
+      .in("email", emails.slice(0, 5000));
+    const known = new Set((existing ?? []).map((c) => c.email));
+    const fresh = emails.filter((e) => !known.has(e));
+
+    let listId: string | null = null;
+    if (fresh.length > 0) {
+      const { data: list, error } = await supabase
+        .from("contact_lists")
+        .insert({ user_id: userId, name: data.listName || `Import API ${new Date().toISOString().slice(0, 10)}` })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      listId = list.id;
+
+      const rows = fresh.map((email) => ({
+        user_id: userId,
+        list_id: listId,
+        email,
+        status: "unknown",
+        in_crm: false,
+      }));
+      for (let i = 0; i < rows.length; i += 500) {
+        const { error: insertError } = await supabase.from("contacts").insert(rows.slice(i, i + 500));
+        if (insertError) throw new Error(insertError.message);
+      }
+    }
+
+    await supabase
+      .from("api_connections")
+      .update({
+        status: "connected",
+        last_error: null,
+        last_sync_at: new Date().toISOString(),
+        imported_count: fresh.length,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.id)
+      .eq("user_id", userId);
+
+    return { imported: fresh.length, skipped: emails.length - fresh.length, listId };
+  });
+
+/* ------------------------------------------------------------------ *
+ * Keys for other tools calling this app
+ * ------------------------------------------------------------------ */
+
+export const createApiKey = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ label: z.string().trim().max(120).default("") }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { randomBytes, createHash } = await import("node:crypto");
+    const key = `inb_${randomBytes(24).toString("hex")}`;
+    const hash = createHash("sha256").update(key).digest("hex");
+
+    const { error } = await context.supabase.from("api_keys").insert({
+      user_id: context.userId,
+      label: data.label || "API key",
+      key_prefix: key.slice(0, 12),
+      key_hash: hash,
+    });
+    if (error) throw new Error(error.message);
+    // Shown once, never retrievable afterwards.
+    return { key };
+  });
+
+export const deleteApiKey = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("api_keys")
+      .delete()
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
