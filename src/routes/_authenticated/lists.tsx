@@ -1,0 +1,290 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { AppShell } from "@/components/AppShell";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useI18n } from "@/lib/i18n";
+import { createList, deleteList, emptyList, getLists, importListCsv, renameList } from "@/lib/lists.functions";
+
+export const Route = createFileRoute("/_authenticated/lists")({
+  head: () => ({
+    meta: [
+      { title: "Listes de contacts — Inboxly" },
+      {
+        name: "description",
+        content:
+          "Créez, renommez et supprimez vos listes de contacts, importez un fichier CSV et nettoyez les adresses en un clic.",
+      },
+      { property: "og:title", content: "Listes de contacts — Inboxly" },
+      { property: "og:description", content: "Gestion complète de vos listes de contacts avec import CSV et suppression." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Lists,
+});
+
+function Lists() {
+  const { t, locale } = useI18n();
+  const queryClient = useQueryClient();
+  const fetchLists = useServerFn(getLists);
+  const create = useServerFn(createList);
+  const rename = useServerFn(renameList);
+  const remove = useServerFn(deleteList);
+  const empty = useServerFn(emptyList);
+  const importCsv = useServerFn(importListCsv);
+
+  const [name, setName] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [target, setTarget] = useState("new");
+  const [importName, setImportName] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const { data, isLoading } = useQuery({ queryKey: ["lists"], queryFn: () => fetchLists({}) });
+  const lists = data?.lists ?? [];
+
+  const refresh = () => queryClient.invalidateQueries();
+
+  const createMutation = useMutation({
+    mutationFn: (value: string) => create({ data: { name: value } }),
+    onSuccess: () => {
+      setName("");
+      toast.success(t("lists_created"));
+      refresh();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const renameMutation = useMutation({
+    mutationFn: (input: { id: string; name: string }) => rename({ data: input }),
+    onSuccess: () => {
+      setEditing(null);
+      toast.success(t("lists_renamed"));
+      refresh();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (input: { id: string; deleteContacts: boolean }) => remove({ data: input }),
+    onSuccess: () => {
+      toast.success(t("lists_deleted"));
+      refresh();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const emptyMutation = useMutation({
+    mutationFn: (id: string) => empty({ data: { id, keepCrm: true } }),
+    onSuccess: (result) => {
+      toast.success(`${result.deleted} ${t("lists_emptied")}`);
+      refresh();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const importMutation = useMutation({
+    mutationFn: (content: string) =>
+      importCsv({
+        data: {
+          content,
+          ...(target !== "new" ? { listId: target } : {}),
+          ...(target === "new" && importName.trim() ? { listName: importName.trim() } : {}),
+        },
+      }),
+    onSuccess: (result) => {
+      toast.success(`${result.imported} ${t("lists_imported")} · ${result.skipped} ${t("lists_skipped")}`);
+      setImportName("");
+      if (fileRef.current) fileRef.current.value = "";
+      refresh();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    const content = await file.text();
+    importMutation.mutate(content);
+  };
+
+  const formatDate = (value: string) =>
+    new Date(value).toLocaleDateString(locale === "fr" ? "fr-FR" : "en-GB", { dateStyle: "medium" });
+
+  return (
+    <AppShell>
+      <header className="space-y-1">
+        <h1 className="text-2xl font-semibold sm:text-3xl">{t("lists_title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("lists_sub")}</p>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("lists_new")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Label htmlFor="list-name">{t("lists_name")}</Label>
+            <Input
+              id="list-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={t("lists_name_ph")}
+            />
+            <Button
+              onClick={() => createMutation.mutate(name.trim())}
+              disabled={!name.trim() || createMutation.isPending}
+            >
+              {t("create")}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("lists_import")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Label>{t("lists_import_target")}</Label>
+            <Select value={target} onValueChange={setTarget}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="new">{t("lists_import_new")}</SelectItem>
+                {lists.map((list) => (
+                  <SelectItem key={list.id} value={list.id}>
+                    {list.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {target === "new" && (
+              <Input
+                value={importName}
+                onChange={(event) => setImportName(event.target.value)}
+                placeholder={t("lists_name_ph")}
+              />
+            )}
+            <Input
+              ref={fileRef}
+              type="file"
+              accept=".csv,.txt,text/csv,text/plain"
+              onChange={(event) => void onFile(event.target.files?.[0])}
+              disabled={importMutation.isPending}
+            />
+            <p className="text-xs text-muted-foreground">{t("lists_import_hint")}</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("lists_all")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {isLoading && <p className="text-sm text-muted-foreground">…</p>}
+          {!isLoading && lists.length === 0 && <p className="text-sm text-muted-foreground">{t("lists_empty")}</p>}
+          {lists.map((list) => (
+            <div
+              key={list.id}
+              className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+            >
+              <div className="min-w-0 space-y-2">
+                {editing === list.id ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      value={editName}
+                      onChange={(event) => setEditName(event.target.value)}
+                      className="max-w-xs"
+                      aria-label={t("lists_name")}
+                    />
+                    <Button
+                      size="sm"
+                      onClick={() => renameMutation.mutate({ id: list.id, name: editName.trim() })}
+                      disabled={!editName.trim() || renameMutation.isPending}
+                    >
+                      {t("lists_rename_save")}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
+                      {t("lists_cancel")}
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="truncate font-medium">{list.name}</p>
+                )}
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <Badge variant="outline">
+                    {list.total} {t("lists_contacts")}
+                  </Badge>
+                  <Badge variant="outline" className="border-primary/30 bg-accent text-accent-foreground">
+                    {list.valid} {t("st_valid")}
+                  </Badge>
+                  <Badge variant="outline">
+                    {list.risky} {t("st_risky")}
+                  </Badge>
+                  <Badge variant="outline">
+                    {list.invalid} {t("st_invalid")}
+                  </Badge>
+                  <span className="text-muted-foreground">{formatDate(list.created_at)}</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 sm:justify-end">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setEditing(list.id);
+                    setEditName(list.name);
+                  }}
+                >
+                  {t("lists_rename")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    if (confirm(t("lists_empty_confirm"))) emptyMutation.mutate(list.id);
+                  }}
+                >
+                  {t("lists_empty_action")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    if (confirm(t("lists_delete_confirm"))) deleteMutation.mutate({ id: list.id, deleteContacts: false });
+                  }}
+                >
+                  {t("delete")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive"
+                  onClick={() => {
+                    if (confirm(t("lists_delete_all_confirm"))) deleteMutation.mutate({ id: list.id, deleteContacts: true });
+                  }}
+                >
+                  {t("lists_delete_all")}
+                </Button>
+              </div>
+            </div>
+          ))}
+          {(data?.unassigned ?? 0) > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {data?.unassigned} {t("lists_unassigned")}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    </AppShell>
+  );
+}

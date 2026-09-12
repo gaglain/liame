@@ -19,6 +19,7 @@ import { Route as AuthenticatedCampaignsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDeliverabilityRouteImport } from './routes/_authenticated/deliverability'
+import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedOverviewRouteImport } from './routes/_authenticated/overview'
 import { Route as AuthenticatedSendsRouteImport } from './routes/_authenticated/sends'
 import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
@@ -77,6 +78,11 @@ const AuthenticatedDeliverabilityRoute =
     path: '/deliverability',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedListsRoute = AuthenticatedListsRouteImport.update({
+  id: '/lists',
+  path: '/lists',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedOverviewRoute = AuthenticatedOverviewRouteImport.update({
   id: '/overview',
   path: '/overview',
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
+  '/lists': typeof AuthenticatedListsRoute
   '/overview': typeof AuthenticatedOverviewRoute
   '/sends': typeof AuthenticatedSendsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
@@ -135,6 +142,7 @@ export interface FileRoutesByTo {
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
+  '/lists': typeof AuthenticatedListsRoute
   '/overview': typeof AuthenticatedOverviewRoute
   '/sends': typeof AuthenticatedSendsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
@@ -154,6 +162,7 @@ export interface FileRoutesById {
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deliverability': typeof AuthenticatedDeliverabilityRoute
+  '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/overview': typeof AuthenticatedOverviewRoute
   '/_authenticated/sends': typeof AuthenticatedSendsRoute
   '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
@@ -173,6 +182,7 @@ export interface FileRouteTypes {
     | '/crm'
     | '/dashboard'
     | '/deliverability'
+    | '/lists'
     | '/overview'
     | '/sends'
     | '/sequences'
@@ -190,6 +200,7 @@ export interface FileRouteTypes {
     | '/crm'
     | '/dashboard'
     | '/deliverability'
+    | '/lists'
     | '/overview'
     | '/sends'
     | '/sequences'
@@ -208,6 +219,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crm'
     | '/_authenticated/dashboard'
     | '/_authenticated/deliverability'
+    | '/_authenticated/lists'
     | '/_authenticated/overview'
     | '/_authenticated/sends'
     | '/_authenticated/sequences'
@@ -295,6 +307,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDeliverabilityRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/lists': {
+      id: '/_authenticated/lists'
+      path: '/lists'
+      fullPath: '/lists'
+      preLoaderRoute: typeof AuthenticatedListsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/overview': {
       id: '/_authenticated/overview'
       path: '/overview'
@@ -348,6 +367,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDeliverabilityRoute: typeof AuthenticatedDeliverabilityRoute
+  AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedOverviewRoute: typeof AuthenticatedOverviewRoute
   AuthenticatedSendsRoute: typeof AuthenticatedSendsRoute
   AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
@@ -363,6 +383,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDeliverabilityRoute: AuthenticatedDeliverabilityRoute,
+  AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedOverviewRoute: AuthenticatedOverviewRoute,
   AuthenticatedSendsRoute: AuthenticatedSendsRoute,
   AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
