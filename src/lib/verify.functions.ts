@@ -157,6 +157,7 @@ export const verifyEmails = createServerFn({ method: "POST" })
       is_disposable: r.is_disposable,
       is_role_account: r.is_role_account,
       mx_found: r.mx_found,
+      in_crm: false,
       verified_at: new Date().toISOString(),
     }));
 
