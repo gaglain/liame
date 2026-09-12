@@ -297,6 +297,18 @@ function Campaigns() {
                 </option>
               ))}
             </select>
+            <select
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              value={form.projectId}
+              onChange={(e) => setForm({ ...form, projectId: e.target.value })}
+            >
+              <option value="">{fr ? "Sans projet" : "No project"}</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
             <Input
               type="datetime-local"
               value={form.scheduledAt}
