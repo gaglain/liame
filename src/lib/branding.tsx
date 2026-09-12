@@ -107,6 +107,9 @@ export function BrandingEffects() {
             { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
           ],
     };
+    document
+      .querySelectorAll('link[rel="manifest"]:not([data-branding="1"])')
+      .forEach((node) => node.parentElement?.removeChild(node));
     const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
     setLink("manifest", blobUrl);
     return () => URL.revokeObjectURL(blobUrl);
