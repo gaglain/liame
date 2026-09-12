@@ -30,6 +30,7 @@ type AppPath =
   | "/overview"
   | "/dashboard"
   | "/campaigns"
+  | "/sends"
   | "/sequences"
   | "/crm"
   | "/deliverability"
