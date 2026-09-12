@@ -343,7 +343,31 @@ function Dashboard() {
                   if (ok) purgeMutation.mutate(false);
                 }}
               >
-                {locale === "fr" ? "Tout supprimer" : "Delete everything"}
+                {locale === "fr" ? "Supprimer ces catégories" : "Delete these categories"}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={selection.length === 0}
+                onClick={() => downloadCsv(selection, "inboxly-selection.csv")}
+              >
+                {locale === "fr"
+                  ? `Exporter la sélection (${selection.length})`
+                  : `Export selection (${selection.length})`}
+              </Button>
+              <Button
+                variant="ghost"
+                className="text-destructive"
+                disabled={contacts.length === 0 || purgeAllMutation.isPending}
+                onClick={() => {
+                  const ok = window.confirm(
+                    locale === "fr"
+                      ? "Vider complètement le vérificateur ? Toutes les adresses vérifiées seront supprimées."
+                      : "Empty the verifier completely? Every verified address will be deleted.",
+                  );
+                  if (ok) purgeAllMutation.mutate();
+                }}
+              >
+                {locale === "fr" ? "Tout supprimer d'un coup" : "Delete everything at once"}
               </Button>
               <span className="self-center text-xs text-muted-foreground">
                 {locale === "fr"
