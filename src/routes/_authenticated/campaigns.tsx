@@ -312,8 +312,8 @@ function Campaigns() {
                     <p className="truncate text-sm text-muted-foreground">{c.subject}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {t(`camp_status_${c.status}`)} · {c.recipients_count} {t("camp_recipients")} ·{" "}
-                      {c.daily_limit}/{fr ? "jour" : "day"} · {c.opens} {t("camp_opens")} · {c.clicks}{" "}
-                      {t("camp_clicks")}
+                      {c.daily_limit}/{fr ? "jour" : "day"} · {String(c.send_hour).padStart(2, "0")}
+                      {fr ? "h" : ":00"} · {c.opens} {t("camp_opens")} · {c.clicks} {t("camp_clicks")}
                       {c.attachments && Array.isArray(c.attachments) && c.attachments.length > 0
                         ? ` · ${c.attachments.length} ${fr ? "pièce(s) jointe(s)" : "attachment(s)"}`
                         : ""}
@@ -324,7 +324,11 @@ function Campaigns() {
                       size="sm"
                       disabled={scheduleMutation.isPending}
                       onClick={() =>
-                        scheduleMutation.mutate({ id: c.id, dailyLimit: c.daily_limit || 100 })
+                        scheduleMutation.mutate({
+                          id: c.id,
+                          dailyLimit: c.daily_limit || 100,
+                          sendHour: c.send_hour ?? 9,
+                        })
                       }
                     >
                       {fr ? "Planifier l'envoi" : "Schedule sending"}
