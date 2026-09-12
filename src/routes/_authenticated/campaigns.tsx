@@ -82,6 +82,15 @@ function Campaigns() {
   });
 
   const { data } = useQuery({ queryKey: ["campaigns"], queryFn: () => fetchCampaigns() });
+  const fetchLibrary = useServerFn(getLibrary);
+  const { data: library } = useQuery({ queryKey: ["library"], queryFn: () => fetchLibrary() });
+  const [newProject, setNewProject] = useState("");
+  const [filterProject, setFilterProject] = useState("");
+  const [templateName, setTemplateName] = useState("");
+  const addProject = useServerFn(createProject);
+  const removeProject = useServerFn(deleteProject);
+  const storeTemplate = useServerFn(saveTemplate);
+  const removeTemplate = useServerFn(deleteTemplate);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["campaigns"] });
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "Error");
