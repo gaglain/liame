@@ -140,7 +140,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
 
     const { data: campaign, error: campaignError } = await supabase
       .from("campaigns")
-      .select("id, list_id, daily_limit, send_hour, sequence_delay_days, subject_b, scheduled_at")
+      .select("id, list_id, daily_limit, send_hour, sequence_delay_days, subject_b, ab_enabled, ab_split, scheduled_at")
       .eq("id", data.id)
       .eq("user_id", userId)
       .maybeSingle();
@@ -168,6 +168,9 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
     start.setUTCHours(sendHour, 0, 0, 0);
 
     const eligible = contacts ?? [];
+    // A/B split: variant A gets ab_split % of the audience, variant B the rest.
+    const abOn = Boolean(campaign.ab_enabled || campaign.subject_b);
+    const splitA = Math.min(95, Math.max(5, campaign.ab_split ?? 50));
     const rows = eligible.map((contact, index) => {
       const dayOffset = Math.floor(index / dailyLimit);
       const scheduled = new Date(start.getTime() + dayOffset * 86400000);
