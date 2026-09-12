@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
 import { VisualBuilder } from "@/components/email/VisualBuilder";
@@ -79,6 +80,10 @@ function Campaigns() {
     sendHour: "9",
     sequenceId: "",
     sequenceDelayDays: "0",
+    senderIdentityId: "",
+    abEnabled: false,
+    abSplit: "50",
+    bodyB: "",
   });
 
   const { data } = useQuery({ queryKey: ["campaigns"], queryFn: () => fetchCampaigns() });
@@ -120,6 +125,10 @@ function Campaigns() {
           ...(form.listId ? { listId: form.listId } : {}),
           ...(form.projectId ? { projectId: form.projectId } : {}),
           ...(form.scheduledAt ? { scheduledAt: form.scheduledAt } : {}),
+          ...(form.senderIdentityId ? { senderIdentityId: form.senderIdentityId } : {}),
+          abEnabled: form.abEnabled,
+          abSplit: Math.min(95, Math.max(5, Number(form.abSplit) || 50)),
+          ...(form.abEnabled && form.bodyB.trim() ? { bodyB: form.bodyB.trim() } : {}),
         },
       }),
     onSuccess: () => {
@@ -220,6 +229,7 @@ function Campaigns() {
   const campaigns = data?.campaigns ?? [];
   const lists = data?.lists ?? [];
   const sequences = data?.sequences ?? [];
+  const senders = data?.senders ?? [];
   const projects = library?.projects ?? [];
   const templates = library?.templates ?? [];
   const media = library?.media ?? [];
@@ -285,6 +295,20 @@ function Campaigns() {
               value={form.replyTo}
               onChange={(e) => setForm({ ...form, replyTo: e.target.value })}
             />
+            <select
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              value={form.senderIdentityId}
+              onChange={(e) => setForm({ ...form, senderIdentityId: e.target.value })}
+            >
+              <option value="">{fr ? "Adresse d'envoi (Paramètres)" : "Sending address (Settings)"}</option>
+              {senders.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.from_name ? `${s.from_name} · ` : ""}
+                  {s.from_email}
+                  {s.is_default ? (fr ? " (défaut)" : " (default)") : ""}
+                </option>
+              ))}
+            </select>
             <select
               className="h-10 rounded-md border border-input bg-background px-3 text-sm"
               value={form.listId}
@@ -363,6 +387,54 @@ function Campaigns() {
                 onChange={(e) => setForm({ ...form, sequenceDelayDays: e.target.value })}
               />
             </label>
+          </div>
+
+          <div className="space-y-3 rounded-lg border border-border p-3">
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-border"
+                  checked={form.abEnabled}
+                  onChange={(e) => setForm({ ...form, abEnabled: e.target.checked })}
+                />
+                {fr ? "Test A/B d'envoi" : "A/B send test"}
+              </label>
+              {form.abEnabled && (
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  {fr ? "Part de la version A (%)" : "Share for version A (%)"}
+                  <Input
+                    type="number"
+                    min={5}
+                    max={95}
+                    className="w-24"
+                    value={form.abSplit}
+                    onChange={(e) => setForm({ ...form, abSplit: e.target.value })}
+                  />
+                </label>
+              )}
+            </div>
+            {form.abEnabled ? (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  {fr
+                    ? "La version B utilise l'objet B ci-dessus et, si vous le renseignez, le texte alternatif suivant."
+                    : "Version B uses subject B above and, when filled in, the alternative text below."}
+                </p>
+                <Textarea
+                  rows={4}
+                  placeholder={fr ? "Texte de la version B (optionnel)" : "Version B text (optional)"}
+                  value={form.bodyB}
+                  onChange={(e) => setForm({ ...form, bodyB: e.target.value })}
+                />
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {fr
+                  ? "Activez le test A/B pour comparer deux objets et deux messages sur la même audience."
+                  : "Turn on the A/B test to compare two subjects and two messages on the same audience."}
+              </p>
+            )}
           </div>
 
           <div className="flex gap-2">

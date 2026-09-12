@@ -26,7 +26,7 @@ export const getCrm = createServerFn({ method: "GET" })
           .limit(100),
         supabase
           .from("contacts")
-          .select("id, email, first_name, last_name, status, score, tags, company_id")
+          .select("id, email, first_name, last_name, status, score, tags, company_id, custom_fields")
           .eq("user_id", userId)
           .eq("in_crm", true)
           .order("verified_at", { ascending: false })

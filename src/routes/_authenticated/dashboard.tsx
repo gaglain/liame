@@ -3,7 +3,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { getWorkspace, importToCrm, purgeContacts, verifyEmails } from "@/lib/verify.functions";
+import {
+  getWorkspace,
+  importToCrm,
+  purgeAllContacts,
+  purgeContacts,
+  verifyEmails,
+} from "@/lib/verify.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,6 +54,7 @@ function Dashboard() {
   const runVerify = useServerFn(verifyEmails);
   const runImport = useServerFn(importToCrm);
   const runPurge = useServerFn(purgeContacts);
+  const runPurgeAll = useServerFn(purgeAllContacts);
   const [emails, setEmails] = useState("");
   const [listName, setListName] = useState("");
   const [cats, setCats] = useState<Record<"valid" | "risky" | "invalid" | "unknown", boolean>>({
@@ -115,23 +122,57 @@ function Dashboard() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Error"),
   });
 
+  const purgeAllMutation = useMutation({
+    mutationFn: () => runPurgeAll({ data: { confirm: true as const, keepCrm: false } }),
+    onSuccess: (result) => {
+      toast.success(
+        locale === "fr"
+          ? `Vérificateur vidé — ${result.deleted} adresse(s) supprimée(s)`
+          : `Verifier emptied — ${result.deleted} address(es) deleted`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["workspace"] });
+      queryClient.invalidateQueries({ queryKey: ["crm"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Error"),
+  });
+
   const contacts = data?.contacts ?? [];
   const lists = data?.lists ?? [];
   const stats = data?.stats ?? { total: 0, valid: 0, risky: 0, invalid: 0, inCrm: 0 };
 
-  const exportCsv = () => {
-    const rows = [
-      ["email", "status", "score", "reason", "verified_at"],
-      ...contacts.map((c) => [c.email, c.status, String(c.score), c.reason ?? "", c.verified_at ?? ""]),
+  /** Contacts matching the categories and list currently ticked. */
+  const selection = contacts.filter(
+    (c) =>
+      (selectedCats.length === 0 || selectedCats.includes(c.status as (typeof selectedCats)[number])) &&
+      (!scopeList || c.list_id === scopeList),
+  );
+
+  const downloadCsv = (rows: typeof contacts, fileName: string) => {
+    if (rows.length === 0) {
+      toast.error(locale === "fr" ? "Rien à exporter" : "Nothing to export");
+      return;
+    }
+    const table = [
+      ["email", "status", "score", "reason", "in_crm", "verified_at"],
+      ...rows.map((c) => [
+        c.email,
+        c.status,
+        String(c.score),
+        c.reason ?? "",
+        c.in_crm ? "yes" : "no",
+        c.verified_at ?? "",
+      ]),
     ];
-    const csv = rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = table.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "inboxly-verification.csv";
+    link.download = fileName;
     link.click();
     URL.revokeObjectURL(url);
   };
+
+  const exportCsv = () => downloadCsv(contacts, "inboxly-verification.csv");
 
   const signOut = async () => {
     await supabase.auth.signOut();
@@ -302,7 +343,31 @@ function Dashboard() {
                   if (ok) purgeMutation.mutate(false);
                 }}
               >
-                {locale === "fr" ? "Tout supprimer" : "Delete everything"}
+                {locale === "fr" ? "Supprimer ces catégories" : "Delete these categories"}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={selection.length === 0}
+                onClick={() => downloadCsv(selection, "inboxly-selection.csv")}
+              >
+                {locale === "fr"
+                  ? `Exporter la sélection (${selection.length})`
+                  : `Export selection (${selection.length})`}
+              </Button>
+              <Button
+                variant="ghost"
+                className="text-destructive"
+                disabled={contacts.length === 0 || purgeAllMutation.isPending}
+                onClick={() => {
+                  const ok = window.confirm(
+                    locale === "fr"
+                      ? "Vider complètement le vérificateur ? Toutes les adresses vérifiées seront supprimées."
+                      : "Empty the verifier completely? Every verified address will be deleted.",
+                  );
+                  if (ok) purgeAllMutation.mutate();
+                }}
+              >
+                {locale === "fr" ? "Tout supprimer d'un coup" : "Delete everything at once"}
               </Button>
               <span className="self-center text-xs text-muted-foreground">
                 {locale === "fr"

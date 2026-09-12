@@ -136,6 +136,29 @@ function CampaignReport() {
               </div>
             </div>
           )}
+          {(data?.variants ?? []).some((v) => v.total > 0) && (
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {fr ? "Comparatif A/B" : "A/B comparison"}
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(data?.variants ?? [])
+                  .filter((v) => v.total > 0)
+                  .map((v) => (
+                    <div key={v.variant} className="rounded-md border border-border p-3 text-sm">
+                      <p className="font-medium">
+                        {fr ? "Version" : "Version"} {v.variant} · {v.total}{" "}
+                        {fr ? "destinataires" : "recipients"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {fr ? "Ouvertures" : "Opens"} {v.openRate}% · {fr ? "Clics" : "Clicks"}{" "}
+                        {v.clickRate}%
+                      </p>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <select
               className="h-10 rounded-md border border-input bg-background px-3 text-sm"

@@ -10,7 +10,7 @@ export const getCampaigns = createServerFn({ method: "GET" })
       supabase
         .from("campaigns")
         .select(
-          "id, name, subject, subject_b, body, html_body, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, send_hour, sequence_id, sequence_delay_days, sending_domain_id, project_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
+          "id, name, subject, subject_b, body, body_b, html_body, html_body_b, ab_enabled, ab_split, sender_identity_id, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, send_hour, sequence_id, sequence_delay_days, sending_domain_id, project_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
         )
         .eq("user_id", userId)
         .order("created_at", { ascending: false }),
@@ -18,11 +18,17 @@ export const getCampaigns = createServerFn({ method: "GET" })
       supabase.from("sending_domains").select("id, domain, from_email, score").eq("user_id", userId),
       supabase.from("sequences").select("id, name, status").eq("user_id", userId).order("created_at", { ascending: false }),
     ]);
+    const { data: senders } = await supabase
+      .from("sender_identities")
+      .select("id, from_name, from_email, reply_to, is_default")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
     return {
       campaigns: campaigns ?? [],
       lists: lists ?? [],
       domains: domains ?? [],
       sequences: sequences ?? [],
+      senders: senders ?? [],
     };
   });
 
@@ -54,6 +60,11 @@ const CampaignInput = z.object({
   listId: z.string().uuid().optional(),
   projectId: z.string().uuid().optional(),
   scheduledAt: z.string().optional(),
+  abEnabled: z.boolean().default(false),
+  abSplit: z.number().int().min(5).max(95).default(50),
+  bodyB: z.string().trim().max(60000).optional(),
+  htmlBodyB: z.string().max(200000).optional(),
+  senderIdentityId: z.string().uuid().optional(),
 });
 
 export const saveCampaign = createServerFn({ method: "POST" })
@@ -82,6 +93,11 @@ export const saveCampaign = createServerFn({ method: "POST" })
       project_id: data.projectId ?? null,
       scheduled_at: data.scheduledAt ? new Date(data.scheduledAt).toISOString() : null,
       status: data.scheduledAt ? "scheduled" : "draft",
+      ab_enabled: data.abEnabled,
+      ab_split: data.abSplit,
+      body_b: data.bodyB ?? null,
+      html_body_b: data.htmlBodyB ?? null,
+      sender_identity_id: data.senderIdentityId ?? null,
     };
 
     if (data.id) {
@@ -124,7 +140,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
 
     const { data: campaign, error: campaignError } = await supabase
       .from("campaigns")
-      .select("id, list_id, daily_limit, send_hour, sequence_delay_days, subject_b, scheduled_at")
+      .select("id, list_id, daily_limit, send_hour, sequence_delay_days, subject_b, ab_enabled, ab_split, scheduled_at")
       .eq("id", data.id)
       .eq("user_id", userId)
       .maybeSingle();
@@ -152,6 +168,9 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
     start.setUTCHours(sendHour, 0, 0, 0);
 
     const eligible = contacts ?? [];
+    // A/B split: variant A gets ab_split % of the audience, variant B the rest.
+    const abOn = Boolean(campaign.ab_enabled || campaign.subject_b);
+    const splitA = Math.min(95, Math.max(5, campaign.ab_split ?? 50));
     const rows = eligible.map((contact, index) => {
       const dayOffset = Math.floor(index / dailyLimit);
       const scheduled = new Date(start.getTime() + dayOffset * 86400000);
@@ -161,7 +180,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
         contact_id: contact.id,
         email: contact.email,
         status: "pending",
-        variant: campaign.subject_b && index % 2 === 1 ? "B" : "A",
+        variant: abOn && index % 100 >= splitA ? "B" : "A",
         scheduled_for: scheduled.toISOString(),
         send_day: scheduled.toISOString().slice(0, 10),
       };
@@ -247,7 +266,7 @@ export const getCampaignReport = createServerFn({ method: "POST" })
 
     const { data: all } = await supabase
       .from("campaign_recipients")
-      .select("status, send_day")
+      .select("status, send_day, variant, opened_at, clicked_at")
       .eq("campaign_id", data.campaignId)
       .eq("user_id", userId)
       .limit(50000);
@@ -266,7 +285,24 @@ export const getCampaignReport = createServerFn({ method: "POST" })
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([day, count]) => ({ day, count }));
 
-    return { campaign, recipients: recipients ?? [], counts, perDay, total: (all ?? []).length };
+    // A/B comparison of the two variants.
+    const variants = (["A", "B"] as const).map((variant) => {
+      const rowsOfVariant = (all ?? []).filter((r) => r.variant === variant);
+      const sent = rowsOfVariant.filter((r) => r.status !== "pending").length;
+      const opened = rowsOfVariant.filter((r) => r.opened_at).length;
+      const clicked = rowsOfVariant.filter((r) => r.clicked_at).length;
+      return {
+        variant,
+        total: rowsOfVariant.length,
+        sent,
+        opened,
+        clicked,
+        openRate: sent > 0 ? Math.round((opened / sent) * 1000) / 10 : 0,
+        clickRate: sent > 0 ? Math.round((clicked / sent) * 1000) / 10 : 0,
+      };
+    });
+
+    return { campaign, recipients: recipients ?? [], counts, perDay, variants, total: (all ?? []).length };
   });
 
 /** Save a filtered campaign result segment straight back into the contact database. */

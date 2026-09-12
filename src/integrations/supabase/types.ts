@@ -136,8 +136,11 @@ export type Database = {
       }
       campaigns: {
         Row: {
+          ab_enabled: boolean
+          ab_split: number
           attachments: Json
           body: string
+          body_b: string | null
           bounces: number
           clicks: number
           created_at: string
@@ -146,6 +149,7 @@ export type Database = {
           editor_mode: string
           from_name: string | null
           html_body: string | null
+          html_body_b: string | null
           id: string
           list_id: string | null
           name: string
@@ -156,6 +160,7 @@ export type Database = {
           reply_to: string | null
           scheduled_at: string | null
           send_hour: number
+          sender_identity_id: string | null
           sending_domain_id: string | null
           sent_at: string | null
           sequence_delay_days: number
@@ -167,8 +172,11 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          ab_enabled?: boolean
+          ab_split?: number
           attachments?: Json
           body: string
+          body_b?: string | null
           bounces?: number
           clicks?: number
           created_at?: string
@@ -177,6 +185,7 @@ export type Database = {
           editor_mode?: string
           from_name?: string | null
           html_body?: string | null
+          html_body_b?: string | null
           id?: string
           list_id?: string | null
           name: string
@@ -187,6 +196,7 @@ export type Database = {
           reply_to?: string | null
           scheduled_at?: string | null
           send_hour?: number
+          sender_identity_id?: string | null
           sending_domain_id?: string | null
           sent_at?: string | null
           sequence_delay_days?: number
@@ -198,8 +208,11 @@ export type Database = {
           user_id: string
         }
         Update: {
+          ab_enabled?: boolean
+          ab_split?: number
           attachments?: Json
           body?: string
+          body_b?: string | null
           bounces?: number
           clicks?: number
           created_at?: string
@@ -208,6 +221,7 @@ export type Database = {
           editor_mode?: string
           from_name?: string | null
           html_body?: string | null
+          html_body_b?: string | null
           id?: string
           list_id?: string | null
           name?: string
@@ -218,6 +232,7 @@ export type Database = {
           reply_to?: string | null
           scheduled_at?: string | null
           send_hour?: number
+          sender_identity_id?: string | null
           sending_domain_id?: string | null
           sent_at?: string | null
           sequence_delay_days?: number
@@ -241,6 +256,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaigns_sender_identity_fkey"
+            columns: ["sender_identity_id"]
+            isOneToOne: false
+            referencedRelation: "sender_identities"
             referencedColumns: ["id"]
           },
           {
@@ -310,6 +332,7 @@ export type Database = {
         Row: {
           company_id: string | null
           created_at: string
+          custom_fields: Json
           email: string
           first_name: string | null
           id: string
@@ -330,6 +353,7 @@ export type Database = {
         Insert: {
           company_id?: string | null
           created_at?: string
+          custom_fields?: Json
           email: string
           first_name?: string | null
           id?: string
@@ -350,6 +374,7 @@ export type Database = {
         Update: {
           company_id?: string | null
           created_at?: string
+          custom_fields?: Json
           email?: string
           first_name?: string | null
           id?: string
@@ -407,6 +432,33 @@ export type Database = {
           id?: string
           kind?: string
           note?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      custom_fields: {
+        Row: {
+          created_at: string
+          field_type: string
+          id: string
+          key: string
+          label: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          field_type?: string
+          id?: string
+          key: string
+          label: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          field_type?: string
+          id?: string
+          key?: string
+          label?: string
           user_id?: string
         }
         Relationships: []
@@ -664,6 +716,47 @@ export type Database = {
         }
         Relationships: []
       }
+      sender_identities: {
+        Row: {
+          created_at: string
+          from_email: string
+          from_name: string
+          id: string
+          is_default: boolean
+          reply_to: string | null
+          sending_domain_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          from_email: string
+          from_name?: string
+          id?: string
+          is_default?: boolean
+          reply_to?: string | null
+          sending_domain_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          from_email?: string
+          from_name?: string
+          id?: string
+          is_default?: boolean
+          reply_to?: string | null
+          sending_domain_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sender_identities_sending_domain_id_fkey"
+            columns: ["sending_domain_id"]
+            isOneToOne: false
+            referencedRelation: "sending_domains"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sending_domains: {
         Row: {
           created_at: string
@@ -725,6 +818,8 @@ export type Database = {
         Row: {
           body: string | null
           channel: string
+          condition_logic: string
+          conditions: Json
           created_at: string
           delay_days: number
           id: string
@@ -736,6 +831,8 @@ export type Database = {
         Insert: {
           body?: string | null
           channel?: string
+          condition_logic?: string
+          conditions?: Json
           created_at?: string
           delay_days?: number
           id?: string
@@ -747,6 +844,8 @@ export type Database = {
         Update: {
           body?: string | null
           channel?: string
+          condition_logic?: string
+          conditions?: Json
           created_at?: string
           delay_days?: number
           id?: string

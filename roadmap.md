@@ -30,3 +30,11 @@
 - [x] Authentification domaine : génération clé DKIM + enregistrements SPF/DKIM/DMARC/tracking et vérification DNS
 - [x] Page résultats de campagne : filtres statut, recherche, tri, export CSV, enregistrement du segment en liste
 - [ ] Envoi SMTP réel + tracking ouvertures/clics (nécessite un fournisseur d'envoi)
+
+## Ajouts (champs personnalisés, A/B, conditions, expéditeurs)
+- [x] Vérificateur : tout supprimer d'un coup + export de la seule sélection (catégories / liste)
+- [x] Champs personnalisés : création dans Paramètres, saisie des valeurs par contact dans le CRM
+- [x] Test A/B d'envoi : activation, répartition en % entre version A et B, comparatif ouvertures/clics dans le rapport
+- [x] Séquences : conditions si / ET / OU (ouverture, clic, réponse, qualité, score, étiquette, entreprise, champ personnalisé) + suppression d'étape
+- [x] Paramètres : adresses d'envoi multiples (nom affiché, réponse, domaine, adresse par défaut)
+- [x] Note de délivrabilité type Mail-tester sur 10 (authentification du domaine + qualité du message)
