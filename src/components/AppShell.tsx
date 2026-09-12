@@ -13,6 +13,7 @@ const links = [
   { to: "/sequences", key: "nav_sequences" },
   { to: "/crm", key: "nav_crm" },
   { to: "/deliverability", key: "nav_deliverability" },
+  { to: "/authentication", key: "nav_authentication" },
   { to: "/ai", key: "nav_ai" },
   { to: "/analytics", key: "nav_analytics" },
   { to: "/settings", key: "nav_settings" },
