@@ -107,7 +107,7 @@ async function verifyOne(raw: string, cache: Map<string, boolean>): Promise<Resu
 }
 
 const Input = z.object({
-  emails: z.string().min(1).max(60000),
+  emails: z.string().min(1).max(8000000),
   listName: z.string().trim().max(80).optional(),
 });
 
@@ -124,7 +124,7 @@ export const verifyEmails = createServerFn({ method: "POST" })
           .map((e) => e.trim().toLowerCase())
           .filter(Boolean),
       ),
-    ).slice(0, 1000);
+    );
 
     if (emails.length === 0) return { verified: 0 };
 
@@ -141,7 +141,7 @@ export const verifyEmails = createServerFn({ method: "POST" })
 
     const cache = new Map<string, boolean>();
     const results: Result[] = [];
-    const size = 20;
+    const size = 40;
     for (let i = 0; i < emails.length; i += size) {
       const chunk = emails.slice(i, i + size);
       results.push(...(await Promise.all(chunk.map((e) => verifyOne(e, cache)))));
@@ -160,8 +160,10 @@ export const verifyEmails = createServerFn({ method: "POST" })
       verified_at: new Date().toISOString(),
     }));
 
-    const { error: insertError } = await supabase.from("contacts").insert(rows);
-    if (insertError) throw new Error(insertError.message);
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error: insertError } = await supabase.from("contacts").insert(rows.slice(i, i + 500));
+      if (insertError) throw new Error(insertError.message);
+    }
 
     return { verified: results.length };
   });
@@ -178,7 +180,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
         .select("id, email, status, score, reason, verified_at")
         .eq("user_id", userId)
         .order("verified_at", { ascending: false })
-        .limit(500),
+        .limit(5000),
     ]);
 
     const list = contacts ?? [];

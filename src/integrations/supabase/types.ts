@@ -154,8 +154,11 @@ export type Database = {
           recipients_count: number
           reply_to: string | null
           scheduled_at: string | null
+          send_hour: number
           sending_domain_id: string | null
           sent_at: string | null
+          sequence_delay_days: number
+          sequence_id: string | null
           status: string
           subject: string
           subject_b: string | null
@@ -181,8 +184,11 @@ export type Database = {
           recipients_count?: number
           reply_to?: string | null
           scheduled_at?: string | null
+          send_hour?: number
           sending_domain_id?: string | null
           sent_at?: string | null
+          sequence_delay_days?: number
+          sequence_id?: string | null
           status?: string
           subject: string
           subject_b?: string | null
@@ -208,8 +214,11 @@ export type Database = {
           recipients_count?: number
           reply_to?: string | null
           scheduled_at?: string | null
+          send_hour?: number
           sending_domain_id?: string | null
           sent_at?: string | null
+          sequence_delay_days?: number
+          sequence_id?: string | null
           status?: string
           subject?: string
           subject_b?: string | null
@@ -222,6 +231,13 @@ export type Database = {
             columns: ["list_id"]
             isOneToOne: false
             referencedRelation: "contact_lists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaigns_sequence_id_fkey"
+            columns: ["sequence_id"]
+            isOneToOne: false
+            referencedRelation: "sequences"
             referencedColumns: ["id"]
           },
         ]

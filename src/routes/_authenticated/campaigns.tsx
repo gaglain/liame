@@ -67,6 +67,9 @@ function Campaigns() {
     listId: "",
     scheduledAt: "",
     dailyLimit: "100",
+    sendHour: "9",
+    sequenceId: "",
+    sequenceDelayDays: "0",
   });
 
   const { data } = useQuery({ queryKey: ["campaigns"], queryFn: () => fetchCampaigns() });
@@ -89,6 +92,9 @@ function Campaigns() {
           design: mode === "visual" ? (blocks as unknown as Record<string, unknown>[]) : [],
           attachments,
           dailyLimit: Math.max(1, Number(form.dailyLimit) || 100),
+          sendHour: Math.min(23, Math.max(0, Number(form.sendHour) || 0)),
+          sequenceDelayDays: Math.min(365, Math.max(0, Number(form.sequenceDelayDays) || 0)),
+          ...(form.sequenceId ? { sequenceId: form.sequenceId } : {}),
           ...(form.subjectB.trim() ? { subjectB: form.subjectB.trim() } : {}),
           ...(form.preheader.trim() ? { preheader: form.preheader.trim() } : {}),
           ...(form.fromName.trim() ? { fromName: form.fromName.trim() } : {}),
@@ -98,7 +104,8 @@ function Campaigns() {
         },
       }),
     onSuccess: () => {
-      setForm({
+      setForm((prev) => ({
+        ...prev,
         name: "",
         subject: "",
         subjectB: "",
@@ -107,8 +114,7 @@ function Campaigns() {
         replyTo: "",
         listId: "",
         scheduledAt: "",
-        dailyLimit: form.dailyLimit,
-      });
+      }));
       setBlocks([]);
       setClassicHtml("");
       setAttachments([]);
@@ -119,13 +125,13 @@ function Campaigns() {
   });
 
   const scheduleMutation = useMutation({
-    mutationFn: (vars: { id: string; dailyLimit: number }) =>
-      schedule({ data: { id: vars.id, dailyLimit: vars.dailyLimit } }),
+    mutationFn: (vars: { id: string; dailyLimit: number; sendHour: number }) =>
+      schedule({ data: { id: vars.id, dailyLimit: vars.dailyLimit, sendHour: vars.sendHour } }),
     onSuccess: (result) => {
       toast.success(
         fr
-          ? `${result.recipients} destinataires planifiés · ${result.dailyLimit}/jour sur ${result.days} jour(s), fin le ${result.lastDay}`
-          : `${result.recipients} recipients scheduled · ${result.dailyLimit}/day over ${result.days} day(s), ends ${result.lastDay}`,
+          ? `${result.recipients} destinataires planifiés · ${result.dailyLimit}/jour à ${String(result.sendHour).padStart(2, "0")}h sur ${result.days} jour(s), fin le ${result.lastDay}`
+          : `${result.recipients} recipients scheduled · ${result.dailyLimit}/day at ${String(result.sendHour).padStart(2, "0")}:00 over ${result.days} day(s), ends ${result.lastDay}`,
       );
       invalidate();
     },
@@ -146,6 +152,7 @@ function Campaigns() {
 
   const campaigns = data?.campaigns ?? [];
   const lists = data?.lists ?? [];
+  const sequences = data?.sequences ?? [];
 
   return (
     <AppShell>
@@ -217,6 +224,45 @@ function Campaigns() {
                 onChange={(e) => setForm({ ...form, dailyLimit: e.target.value })}
               />
             </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              {fr ? "Heure d'envoi" : "Sending hour"}
+              <select
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                value={form.sendHour}
+                onChange={(e) => setForm({ ...form, sendHour: e.target.value })}
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={String(h)}>
+                    {String(h).padStart(2, "0")}:00
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              {fr ? "Séquence" : "Sequence"}
+              <select
+                className="h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+                value={form.sequenceId}
+                onChange={(e) => setForm({ ...form, sequenceId: e.target.value })}
+              >
+                <option value="">{fr ? "Aucune" : "None"}</option>
+                {sequences.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              {fr ? "Décalage (jours)" : "Delay (days)"}
+              <Input
+                type="number"
+                min={0}
+                className="w-28"
+                value={form.sequenceDelayDays}
+                onChange={(e) => setForm({ ...form, sequenceDelayDays: e.target.value })}
+              />
+            </label>
           </div>
 
           <div className="flex gap-2">
@@ -266,8 +312,8 @@ function Campaigns() {
                     <p className="truncate text-sm text-muted-foreground">{c.subject}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {t(`camp_status_${c.status}`)} · {c.recipients_count} {t("camp_recipients")} ·{" "}
-                      {c.daily_limit}/{fr ? "jour" : "day"} · {c.opens} {t("camp_opens")} · {c.clicks}{" "}
-                      {t("camp_clicks")}
+                      {c.daily_limit}/{fr ? "jour" : "day"} · {String(c.send_hour).padStart(2, "0")}
+                      {fr ? "h" : ":00"} · {c.opens} {t("camp_opens")} · {c.clicks} {t("camp_clicks")}
                       {c.attachments && Array.isArray(c.attachments) && c.attachments.length > 0
                         ? ` · ${c.attachments.length} ${fr ? "pièce(s) jointe(s)" : "attachment(s)"}`
                         : ""}
@@ -278,7 +324,11 @@ function Campaigns() {
                       size="sm"
                       disabled={scheduleMutation.isPending}
                       onClick={() =>
-                        scheduleMutation.mutate({ id: c.id, dailyLimit: c.daily_limit || 100 })
+                        scheduleMutation.mutate({
+                          id: c.id,
+                          dailyLimit: c.daily_limit || 100,
+                          sendHour: c.send_hour ?? 9,
+                        })
                       }
                     >
                       {fr ? "Planifier l'envoi" : "Schedule sending"}

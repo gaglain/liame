@@ -6,18 +6,24 @@ export const getCampaigns = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const [{ data: campaigns }, { data: lists }, { data: domains }] = await Promise.all([
+    const [{ data: campaigns }, { data: lists }, { data: domains }, { data: sequences }] = await Promise.all([
       supabase
         .from("campaigns")
         .select(
-          "id, name, subject, subject_b, body, html_body, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, sending_domain_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
+          "id, name, subject, subject_b, body, html_body, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, send_hour, sequence_id, sequence_delay_days, sending_domain_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
         )
         .eq("user_id", userId)
         .order("created_at", { ascending: false }),
       supabase.from("contact_lists").select("id, name").eq("user_id", userId).order("created_at", { ascending: false }),
       supabase.from("sending_domains").select("id, domain, from_email, score").eq("user_id", userId),
+      supabase.from("sequences").select("id, name, status").eq("user_id", userId).order("created_at", { ascending: false }),
     ]);
-    return { campaigns: campaigns ?? [], lists: lists ?? [], domains: domains ?? [] };
+    return {
+      campaigns: campaigns ?? [],
+      lists: lists ?? [],
+      domains: domains ?? [],
+      sequences: sequences ?? [],
+    };
   });
 
 const AttachmentSchema = z.object({
@@ -42,6 +48,9 @@ const CampaignInput = z.object({
   sendingDomainId: z.string().uuid().optional(),
   attachments: z.array(AttachmentSchema).max(10).optional(),
   dailyLimit: z.number().int().min(1).max(100000).default(100),
+  sendHour: z.number().int().min(0).max(23).default(9),
+  sequenceId: z.string().uuid().optional(),
+  sequenceDelayDays: z.number().int().min(0).max(365).default(0),
   listId: z.string().uuid().optional(),
   scheduledAt: z.string().optional(),
 });
@@ -65,6 +74,9 @@ export const saveCampaign = createServerFn({ method: "POST" })
       sending_domain_id: data.sendingDomainId ?? null,
       attachments: (data.attachments ?? []) as unknown as never,
       daily_limit: data.dailyLimit,
+      send_hour: data.sendHour,
+      sequence_id: data.sequenceId ?? null,
+      sequence_delay_days: data.sequenceDelayDays,
       list_id: data.listId ?? null,
       scheduled_at: data.scheduledAt ? new Date(data.scheduledAt).toISOString() : null,
       status: data.scheduledAt ? "scheduled" : "draft",
@@ -100,6 +112,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
       .object({
         id: z.string().uuid(),
         dailyLimit: z.number().int().min(1).max(100000).optional(),
+        sendHour: z.number().int().min(0).max(23).optional(),
         startAt: z.string().optional(),
       })
       .parse(input),
@@ -109,7 +122,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
 
     const { data: campaign, error: campaignError } = await supabase
       .from("campaigns")
-      .select("id, list_id, daily_limit, subject_b, scheduled_at")
+      .select("id, list_id, daily_limit, send_hour, sequence_delay_days, subject_b, scheduled_at")
       .eq("id", data.id)
       .eq("user_id", userId)
       .maybeSingle();
@@ -129,8 +142,12 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
     const { data: contacts, error: contactsError } = await query;
     if (contactsError) throw new Error(contactsError.message);
 
+    const sendHour = data.sendHour ?? campaign.send_hour ?? 9;
     const start = new Date(data.startAt ?? campaign.scheduled_at ?? Date.now());
     if (Number.isNaN(start.getTime())) throw new Error("invalid_start_date");
+    // Sequence step delay pushes the whole campaign back, then every day starts at the chosen hour.
+    start.setUTCDate(start.getUTCDate() + (campaign.sequence_delay_days ?? 0));
+    start.setUTCHours(sendHour, 0, 0, 0);
 
     const eligible = contacts ?? [];
     const rows = eligible.map((contact, index) => {
@@ -165,6 +182,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
       .update({
         status: "scheduled",
         daily_limit: dailyLimit,
+        send_hour: sendHour,
         recipients_count: rows.length,
         scheduled_at: start.toISOString(),
       })
@@ -172,7 +190,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
       .eq("user_id", userId);
     if (error) throw new Error(error.message);
 
-    return { recipients: rows.length, dailyLimit, days, lastDay };
+    return { recipients: rows.length, dailyLimit, sendHour, days, lastDay };
   });
 
 export const pauseCampaign = createServerFn({ method: "POST" })
