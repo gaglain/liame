@@ -146,7 +146,12 @@ function AuthenticationPage() {
   });
 
   const policyMutation = useMutation({
-    mutationFn: (vars: { id: string; policy: "none" | "quarantine" | "reject"; spfMode: "softfail" | "fail" }) =>
+    mutationFn: (vars: {
+      id: string;
+      policy: "none" | "quarantine" | "reject";
+      spfMode: "softfail" | "fail";
+      spfInclude?: string;
+    }) =>
       savePolicy({ data: vars }),
     onSuccess: () => {
       toast.success(fr ? "Enregistrements régénérés." : "Records regenerated.");
