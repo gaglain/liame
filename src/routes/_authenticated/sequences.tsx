@@ -188,6 +188,101 @@ function Sequences() {
               value={step.body}
               onChange={(e) => setStep({ ...step, body: e.target.value })}
             />
+            <div className="space-y-3 rounded-lg border border-border p-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm font-medium">
+                  {fr ? "Conditions de déclenchement" : "Trigger conditions"}
+                </p>
+                <select
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                  value={logic}
+                  onChange={(e) => setLogic(e.target.value as "and" | "or")}
+                >
+                  <option value="and">{fr ? "Toutes (ET)" : "All (AND)"}</option>
+                  <option value="or">{fr ? "Au moins une (OU)" : "Any (OR)"}</option>
+                </select>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={conditions.length >= 10}
+                  onClick={() =>
+                    setConditions([...conditions, { field: "opened_previous", operator: "is", value: "true" }])
+                  }
+                >
+                  {fr ? "Ajouter une condition" : "Add condition"}
+                </Button>
+              </div>
+
+              {conditions.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {fr
+                    ? "Sans condition, l'étape part pour tous les contacts de la séquence."
+                    : "With no condition, the step goes to every contact in the sequence."}
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {conditions.map((condition, index) => (
+                    <li key={index} className="grid gap-2 sm:grid-cols-[1fr_auto_1fr_auto]">
+                      <select
+                        className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                        value={condition.field}
+                        onChange={(e) =>
+                          setConditions(
+                            conditions.map((c, i) =>
+                              i === index ? { ...c, field: e.target.value as SequenceCondition["field"] } : c,
+                            ),
+                          )
+                        }
+                      >
+                        {conditionFields.map((f) => (
+                          <option key={f.value} value={f.value}>
+                            {fr ? f.fr : f.en}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                        value={condition.operator}
+                        onChange={(e) =>
+                          setConditions(
+                            conditions.map((c, i) =>
+                              i === index
+                                ? { ...c, operator: e.target.value as SequenceCondition["operator"] }
+                                : c,
+                            ),
+                          )
+                        }
+                      >
+                        {operators.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {fr ? o.fr : o.en}
+                          </option>
+                        ))}
+                      </select>
+                      <Input
+                        className="h-9"
+                        placeholder={fr ? "Valeur" : "Value"}
+                        value={condition.value}
+                        onChange={(e) =>
+                          setConditions(
+                            conditions.map((c, i) => (i === index ? { ...c, value: e.target.value } : c)),
+                          )
+                        }
+                      />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        onClick={() => setConditions(conditions.filter((_, i) => i !== index))}
+                      >
+                        ✕
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
             <Button disabled={!step.sequenceId || stepMutation.isPending} onClick={() => stepMutation.mutate()}>
               {t("seq_add_step")}
             </Button>
