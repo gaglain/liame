@@ -116,7 +116,7 @@ function AuthenticationPage() {
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "Error");
 
   const addMutation = useMutation({
-    mutationFn: () => add({ data: { domain: domain.trim() } }),
+    mutationFn: () => add({ data: { domain: domain.trim(), provider } }),
     onSuccess: () => {
       setDomain("");
       toast.success(fr ? "Domaine ajouté, clé DKIM générée." : "Domain added, DKIM key generated.");
