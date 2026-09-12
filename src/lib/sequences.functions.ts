@@ -14,7 +14,7 @@ export const getSequences = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false }),
       supabase
         .from("sequence_steps")
-        .select("id, sequence_id, step_order, channel, delay_days, subject, body")
+        .select("id, sequence_id, step_order, channel, delay_days, subject, body, condition_logic, conditions")
         .eq("user_id", userId)
         .order("step_order", { ascending: true }),
     ]);
@@ -32,12 +32,33 @@ export const createSequence = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** One HubSpot-like automation rule: "si <field> <operator> <value>". */
+export const ConditionSchema = z.object({
+  field: z.enum([
+    "opened_previous",
+    "clicked_previous",
+    "replied",
+    "status",
+    "score",
+    "tag",
+    "company",
+    "custom",
+  ]),
+  operator: z.enum(["is", "is_not", "gt", "lt", "contains", "not_contains"]),
+  value: z.string().trim().max(160).default(""),
+  key: z.string().trim().max(40).optional(),
+});
+
+export type SequenceCondition = z.infer<typeof ConditionSchema>;
+
 const StepInput = z.object({
   sequenceId: z.string().uuid(),
   channel: z.enum(["email", "linkedin", "phone", "sms"]),
   delayDays: z.number().int().min(0).max(180),
   subject: z.string().trim().max(200).optional(),
   body: z.string().trim().max(6000).optional(),
+  conditionLogic: z.enum(["and", "or"]).default("and"),
+  conditions: z.array(ConditionSchema).max(10).default([]),
 });
 
 export const addSequenceStep = createServerFn({ method: "POST" })
