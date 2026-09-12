@@ -67,6 +67,9 @@ function Campaigns() {
     listId: "",
     scheduledAt: "",
     dailyLimit: "100",
+    sendHour: "9",
+    sequenceId: "",
+    sequenceDelayDays: "0",
   });
 
   const { data } = useQuery({ queryKey: ["campaigns"], queryFn: () => fetchCampaigns() });
@@ -89,6 +92,9 @@ function Campaigns() {
           design: mode === "visual" ? (blocks as unknown as Record<string, unknown>[]) : [],
           attachments,
           dailyLimit: Math.max(1, Number(form.dailyLimit) || 100),
+          sendHour: Math.min(23, Math.max(0, Number(form.sendHour) || 0)),
+          sequenceDelayDays: Math.min(365, Math.max(0, Number(form.sequenceDelayDays) || 0)),
+          ...(form.sequenceId ? { sequenceId: form.sequenceId } : {}),
           ...(form.subjectB.trim() ? { subjectB: form.subjectB.trim() } : {}),
           ...(form.preheader.trim() ? { preheader: form.preheader.trim() } : {}),
           ...(form.fromName.trim() ? { fromName: form.fromName.trim() } : {}),
