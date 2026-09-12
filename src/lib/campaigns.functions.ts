@@ -180,7 +180,7 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
         contact_id: contact.id,
         email: contact.email,
         status: "pending",
-        variant: campaign.subject_b && index % 2 === 1 ? "B" : "A",
+        variant: abOn && index % 100 >= splitA ? "B" : "A",
         scheduled_for: scheduled.toISOString(),
         send_day: scheduled.toISOString().slice(0, 10),
       };
