@@ -195,7 +195,7 @@ function Dashboard() {
             )}
           </CardContent>
         </Card>
-      </main>
-    </div>
+      </>
+    </AppShell>
   );
 }
