@@ -234,6 +234,86 @@ function Dashboard() {
         </Card>
 
         <Card style={{ boxShadow: "var(--shadow-card)" }}>
+          <CardHeader>
+            <CardTitle>
+              {locale === "fr" ? "Importer dans le CRM / Nettoyer" : "Import into CRM / Clean up"}
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {locale === "fr"
+                ? "Choisissez les catégories à envoyer dans le CRM, ou supprimez-les en masse du vérificateur."
+                : "Pick the categories to push into the CRM, or delete them in bulk from the verifier."}
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-center gap-4">
+              {(["valid", "risky", "invalid", "unknown"] as const).map((k) => (
+                <label key={k} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-border"
+                    checked={cats[k]}
+                    onChange={(e) => setCats({ ...cats, [k]: e.target.checked })}
+                  />
+                  <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${statusVariant(k)}`}>
+                    {t(`st_${k}`)}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {contacts.filter((c) => c.status === k).length}
+                  </span>
+                </label>
+              ))}
+              <select
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                value={scopeList}
+                onChange={(e) => setScopeList(e.target.value)}
+              >
+                <option value="">{locale === "fr" ? "Toutes les listes" : "All lists"}</option>
+                {lists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={selectedCats.length === 0 || importMutation.isPending}
+                onClick={() => importMutation.mutate()}
+              >
+                {locale === "fr" ? "Importer dans le CRM" : "Import into CRM"}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={selectedCats.length === 0 || purgeMutation.isPending}
+                onClick={() => purgeMutation.mutate(true)}
+              >
+                {locale === "fr" ? "Nettoyer (garder le CRM)" : "Clean up (keep CRM)"}
+              </Button>
+              <Button
+                variant="ghost"
+                className="text-destructive"
+                disabled={selectedCats.length === 0 || purgeMutation.isPending}
+                onClick={() => {
+                  const ok = window.confirm(
+                    locale === "fr"
+                      ? "Supprimer définitivement ces catégories, y compris les contacts déjà dans le CRM ?"
+                      : "Permanently delete these categories, including contacts already in the CRM?",
+                  );
+                  if (ok) purgeMutation.mutate(false);
+                }}
+              >
+                {locale === "fr" ? "Tout supprimer" : "Delete everything"}
+              </Button>
+              <span className="self-center text-xs text-muted-foreground">
+                {locale === "fr"
+                  ? `${stats.inCrm} contact(s) déjà dans le CRM`
+                  : `${stats.inCrm} contact(s) already in the CRM`}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card style={{ boxShadow: "var(--shadow-card)" }}>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>{t("dash_results")}</CardTitle>
             {contacts.length > 0 && (
