@@ -102,7 +102,7 @@ function Dashboard() {
           <span className="text-lg font-semibold tracking-tight">{t("brand")}</span>
           <div className="flex items-center gap-3">
             <Badge variant="outline" className="border-primary/30 bg-accent text-accent-foreground">
-              {t("dash_credits")}: {data?.profile?.credits ?? "—"}
+              {t("dash_unlimited")}
             </Badge>
             <button
               onClick={() => setLocale(locale === "fr" ? "en" : "fr")}

@@ -63,6 +63,7 @@ const dict: Dict = {
   dash_run: { fr: "Lancer la vérification", en: "Run verification" },
   dash_running: { fr: "Vérification en cours…", en: "Verifying…" },
   dash_credits: { fr: "Crédits", en: "Credits" },
+  dash_unlimited: { fr: "Illimité · Gratuit", en: "Unlimited · Free" },
   dash_list_name: { fr: "Nom de la liste (optionnel)", en: "List name (optional)" },
   dash_results: { fr: "Résultats", en: "Results" },
   dash_export: { fr: "Exporter en CSV", en: "Export CSV" },
