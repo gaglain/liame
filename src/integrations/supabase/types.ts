@@ -151,6 +151,7 @@ export type Database = {
           name: string
           opens: number
           preheader: string | null
+          project_id: string | null
           recipients_count: number
           reply_to: string | null
           scheduled_at: string | null
@@ -181,6 +182,7 @@ export type Database = {
           name: string
           opens?: number
           preheader?: string | null
+          project_id?: string | null
           recipients_count?: number
           reply_to?: string | null
           scheduled_at?: string | null
@@ -211,6 +213,7 @@ export type Database = {
           name?: string
           opens?: number
           preheader?: string | null
+          project_id?: string | null
           recipients_count?: number
           reply_to?: string | null
           scheduled_at?: string | null
@@ -231,6 +234,13 @@ export type Database = {
             columns: ["list_id"]
             isOneToOne: false
             referencedRelation: "contact_lists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaigns_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
           {
@@ -303,6 +313,7 @@ export type Database = {
           email: string
           first_name: string | null
           id: string
+          in_crm: boolean
           is_disposable: boolean
           is_role_account: boolean
           last_name: string | null
@@ -322,6 +333,7 @@ export type Database = {
           email: string
           first_name?: string | null
           id?: string
+          in_crm?: boolean
           is_disposable?: boolean
           is_role_account?: boolean
           last_name?: string | null
@@ -341,6 +353,7 @@ export type Database = {
           email?: string
           first_name?: string | null
           id?: string
+          in_crm?: boolean
           is_disposable?: boolean
           is_role_account?: boolean
           last_name?: string | null
@@ -494,6 +507,106 @@ export type Database = {
         }
         Relationships: []
       }
+      email_templates: {
+        Row: {
+          attachments: Json
+          created_at: string
+          design: Json
+          editor_mode: string
+          html_body: string
+          id: string
+          name: string
+          preheader: string | null
+          project_id: string | null
+          subject: string
+          user_id: string
+        }
+        Insert: {
+          attachments?: Json
+          created_at?: string
+          design?: Json
+          editor_mode?: string
+          html_body?: string
+          id?: string
+          name: string
+          preheader?: string | null
+          project_id?: string | null
+          subject?: string
+          user_id: string
+        }
+        Update: {
+          attachments?: Json
+          created_at?: string
+          design?: Json
+          editor_mode?: string
+          html_body?: string
+          id?: string
+          name?: string
+          preheader?: string | null
+          project_id?: string | null
+          subject?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_templates_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_assets: {
+        Row: {
+          bucket: string
+          created_at: string
+          id: string
+          kind: string
+          mime_type: string | null
+          name: string
+          path: string
+          project_id: string | null
+          public_url: string | null
+          size_bytes: number
+          user_id: string
+        }
+        Insert: {
+          bucket?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          mime_type?: string | null
+          name: string
+          path: string
+          project_id?: string | null
+          public_url?: string | null
+          size_bytes?: number
+          user_id: string
+        }
+        Update: {
+          bucket?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          mime_type?: string | null
+          name?: string
+          path?: string
+          project_id?: string | null
+          public_url?: string | null
+          size_bytes?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_assets_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -524,6 +637,30 @@ export type Database = {
           full_name?: string | null
           id?: string
           locale?: string
+        }
+        Relationships: []
+      }
+      projects: {
+        Row: {
+          color: string
+          created_at: string
+          id: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          id?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          id?: string
+          name?: string
+          user_id?: string
         }
         Relationships: []
       }
