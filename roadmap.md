@@ -48,3 +48,4 @@
 - Reste : automatisation périodique des imports, envoi réel via la boîte choisie.
 
 - Marque de l app : nom, logo, favicon, couleur (Paramètres) + version installable (manifest, icônes 192/512, apple-touch-icon).
+- Vérification SPF/DKIM/DMARC réelle : DNS-over-HTTPS (Google + Cloudflare), MX/IP résolues, include du service vérifié, longueur de clé DKIM, blocklists publiques (spamcop, barracuda, uceprotect, s5h) et notes réputation = auth 60 + blocklists 25 + comportement d envoi 15.
