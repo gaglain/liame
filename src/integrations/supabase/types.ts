@@ -152,6 +152,39 @@ export type Database = {
         }
         Relationships: []
       }
+      app_branding: {
+        Row: {
+          app_name: string
+          background_color: string
+          favicon_data_url: string | null
+          logo_data_url: string | null
+          short_name: string
+          theme_color: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          app_name?: string
+          background_color?: string
+          favicon_data_url?: string | null
+          logo_data_url?: string | null
+          short_name?: string
+          theme_color?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          app_name?: string
+          background_color?: string
+          favicon_data_url?: string | null
+          logo_data_url?: string | null
+          short_name?: string
+          theme_color?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       campaign_recipients: {
         Row: {
           campaign_id: string
