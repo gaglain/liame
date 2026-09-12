@@ -237,6 +237,7 @@ function AuthenticationPage() {
         const current = policies[d.id] ?? {
           policy: d.dmarc_value.match(/p=(none|quarantine|reject)/i)?.[1]?.toLowerCase() ?? "quarantine",
           spfMode: d.spf_value.includes("-all") ? "fail" : "softfail",
+          include: d.spf_include ?? "",
         };
         return (
           <Card key={d.id} style={{ boxShadow: "var(--shadow-card)" }}>
