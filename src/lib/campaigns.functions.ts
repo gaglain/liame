@@ -10,7 +10,7 @@ export const getCampaigns = createServerFn({ method: "GET" })
       supabase
         .from("campaigns")
         .select(
-          "id, name, subject, subject_b, body, html_body, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, send_hour, sequence_id, sequence_delay_days, sending_domain_id, project_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
+          "id, name, subject, subject_b, body, body_b, html_body, html_body_b, ab_enabled, ab_split, sender_identity_id, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, send_hour, sequence_id, sequence_delay_days, sending_domain_id, project_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
         )
         .eq("user_id", userId)
         .order("created_at", { ascending: false }),
@@ -18,11 +18,17 @@ export const getCampaigns = createServerFn({ method: "GET" })
       supabase.from("sending_domains").select("id, domain, from_email, score").eq("user_id", userId),
       supabase.from("sequences").select("id, name, status").eq("user_id", userId).order("created_at", { ascending: false }),
     ]);
+    const { data: senders } = await supabase
+      .from("sender_identities")
+      .select("id, from_name, from_email, reply_to, is_default")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
     return {
       campaigns: campaigns ?? [],
       lists: lists ?? [],
       domains: domains ?? [],
       sequences: sequences ?? [],
+      senders: senders ?? [],
     };
   });
 
