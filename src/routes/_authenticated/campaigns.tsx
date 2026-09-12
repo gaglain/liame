@@ -125,13 +125,13 @@ function Campaigns() {
   });
 
   const scheduleMutation = useMutation({
-    mutationFn: (vars: { id: string; dailyLimit: number }) =>
-      schedule({ data: { id: vars.id, dailyLimit: vars.dailyLimit } }),
+    mutationFn: (vars: { id: string; dailyLimit: number; sendHour: number }) =>
+      schedule({ data: { id: vars.id, dailyLimit: vars.dailyLimit, sendHour: vars.sendHour } }),
     onSuccess: (result) => {
       toast.success(
         fr
-          ? `${result.recipients} destinataires planifiés · ${result.dailyLimit}/jour sur ${result.days} jour(s), fin le ${result.lastDay}`
-          : `${result.recipients} recipients scheduled · ${result.dailyLimit}/day over ${result.days} day(s), ends ${result.lastDay}`,
+          ? `${result.recipients} destinataires planifiés · ${result.dailyLimit}/jour à ${String(result.sendHour).padStart(2, "0")}h sur ${result.days} jour(s), fin le ${result.lastDay}`
+          : `${result.recipients} recipients scheduled · ${result.dailyLimit}/day at ${String(result.sendHour).padStart(2, "0")}:00 over ${result.days} day(s), ends ${result.lastDay}`,
       );
       invalidate();
     },
@@ -152,6 +152,7 @@ function Campaigns() {
 
   const campaigns = data?.campaigns ?? [];
   const lists = data?.lists ?? [];
+  const sequences = data?.sequences ?? [];
 
   return (
     <AppShell>
