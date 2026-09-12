@@ -160,8 +160,10 @@ export const verifyEmails = createServerFn({ method: "POST" })
       verified_at: new Date().toISOString(),
     }));
 
-    const { error: insertError } = await supabase.from("contacts").insert(rows);
-    if (insertError) throw new Error(insertError.message);
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error: insertError } = await supabase.from("contacts").insert(rows.slice(i, i + 500));
+      if (insertError) throw new Error(insertError.message);
+    }
 
     return { verified: results.length };
   });
@@ -178,7 +180,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
         .select("id, email, status, score, reason, verified_at")
         .eq("user_id", userId)
         .order("verified_at", { ascending: false })
-        .limit(500),
+        .limit(5000),
     ]);
 
     const list = contacts ?? [];
