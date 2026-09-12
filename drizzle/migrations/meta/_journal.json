@@ -78,6 +78,13 @@
       "when": 1789225829259,
       "tag": "0010_app_branding",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1789226119709,
+      "tag": "0011_real_domain_auth_checks",
+      "breakpoints": true
     }
   ]
 }
