@@ -46,13 +46,14 @@ function escapeHtml(value: string) {
     .replace(/\n/g, "<br />");
 }
 
+/** Rich text blocks store inline HTML written in the editor, so they are not escaped. */
 export function blockToHtml(block: EmailBlock): string {
   const align = block.align ?? "left";
   switch (block.type) {
     case "heading":
-      return `<h1 style="margin:0 0 16px;font-family:Helvetica,Arial,sans-serif;font-size:26px;line-height:1.3;color:#0F172A;text-align:${align}">${escapeHtml(block.text ?? "")}</h1>`;
+      return `<h1 style="margin:0 0 16px;font-family:Helvetica,Arial,sans-serif;font-size:26px;line-height:1.3;color:#0F172A;text-align:${align}">${block.text ?? ""}</h1>`;
     case "text":
-      return `<p style="margin:0 0 16px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.7;color:#334155;text-align:${align}">${escapeHtml(block.text ?? "")}</p>`;
+      return `<div style="margin:0 0 16px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.7;color:#334155;text-align:${align}">${block.text ?? ""}</div>`;
     case "image":
       return `<div style="text-align:${align};margin:0 0 16px"><img src="${block.src ?? ""}" alt="" width="560" style="max-width:100%;border-radius:8px;display:inline-block" /></div>`;
     case "button":
@@ -81,7 +82,7 @@ export function blocksToText(blocks: EmailBlock[]): string {
       if (b.type === "button") return `${b.text ?? ""} : ${b.url ?? ""}`;
       if (b.type === "image") return b.src ?? "";
       if (b.type === "divider" || b.type === "spacer") return "";
-      return b.text ?? "";
+      return (b.text ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "");
     })
     .filter(Boolean)
     .join("\n\n");
