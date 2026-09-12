@@ -339,6 +339,63 @@ function Crm() {
           )}
         </CardContent>
       </Card>
+
+      <Card style={{ boxShadow: "var(--shadow-card)" }}>
+        <CardHeader>
+          <CardTitle>{locale === "fr" ? "Champs personnalisés" : "Custom fields"}</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {locale === "fr"
+              ? "Complétez vos propres informations sur un contact. Créez les champs dans Paramètres."
+              : "Fill in your own information on a contact. Create the fields in Settings."}
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <select
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            value={fieldContact}
+            onChange={(e) => {
+              setFieldContact(e.target.value);
+              const contact = contacts.find((c) => c.id === e.target.value);
+              setFieldValues((contact?.custom_fields as Record<string, string>) ?? {});
+            }}
+          >
+            <option value="">{locale === "fr" ? "Choisir un contact" : "Pick a contact"}</option>
+            {contacts.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.email}
+              </option>
+            ))}
+          </select>
+
+          {definitions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {locale === "fr"
+                ? "Aucun champ personnalisé défini pour l'instant."
+                : "No custom field defined yet."}
+            </p>
+          ) : (
+            fieldContact && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {definitions.map((d) => (
+                    <label key={d.id} className="text-sm">
+                      <span className="text-muted-foreground">{d.label}</span>
+                      <Input
+                        className="mt-1"
+                        value={fieldValues[d.key] ?? ""}
+                        onChange={(e) => setFieldValues({ ...fieldValues, [d.key]: e.target.value })}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <Button disabled={fieldsMutation.isPending} onClick={() => fieldsMutation.mutate()}>
+                  {locale === "fr" ? "Enregistrer les champs" : "Save fields"}
+                </Button>
+              </>
+            )
+          )}
+        </CardContent>
+      </Card>
     </AppShell>
   );
 }
