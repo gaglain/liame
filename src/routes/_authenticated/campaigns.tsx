@@ -388,6 +388,54 @@ function Campaigns() {
             </label>
           </div>
 
+          <div className="space-y-3 rounded-lg border border-border p-3">
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-border"
+                  checked={form.abEnabled}
+                  onChange={(e) => setForm({ ...form, abEnabled: e.target.checked })}
+                />
+                {fr ? "Test A/B d'envoi" : "A/B send test"}
+              </label>
+              {form.abEnabled && (
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  {fr ? "Part de la version A (%)" : "Share for version A (%)"}
+                  <Input
+                    type="number"
+                    min={5}
+                    max={95}
+                    className="w-24"
+                    value={form.abSplit}
+                    onChange={(e) => setForm({ ...form, abSplit: e.target.value })}
+                  />
+                </label>
+              )}
+            </div>
+            {form.abEnabled ? (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  {fr
+                    ? "La version B utilise l'objet B ci-dessus et, si vous le renseignez, le texte alternatif suivant."
+                    : "Version B uses subject B above and, when filled in, the alternative text below."}
+                </p>
+                <Textarea
+                  rows={4}
+                  placeholder={fr ? "Texte de la version B (optionnel)" : "Version B text (optional)"}
+                  value={form.bodyB}
+                  onChange={(e) => setForm({ ...form, bodyB: e.target.value })}
+                />
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {fr
+                  ? "Activez le test A/B pour comparer deux objets et deux messages sur la même audience."
+                  : "Turn on the A/B test to compare two subjects and two messages on the same audience."}
+              </p>
+            )}
+          </div>
+
           <div className="flex gap-2">
             <Button size="sm" variant={mode === "visual" ? "default" : "outline"} onClick={() => setMode("visual")}>
               {fr ? "Éditeur visuel" : "Visual builder"}
