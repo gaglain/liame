@@ -34,6 +34,54 @@ async function generateDkimPublicKey(): Promise<string> {
   return btoa(binary);
 }
 
+async function runDomainCheck(
+  supabase: { from: (t: string) => any },
+  userId: string,
+  row: { id: string; domain: string; dkim_selector: string },
+) {
+  const [mxRecords, txtRecords, dmarcRecords, dkimRecords] = await Promise.all([
+    resolve(row.domain, "MX"),
+    resolve(row.domain, "TXT"),
+    resolve(`_dmarc.${row.domain}`, "TXT"),
+    resolve(`${row.dkim_selector}._domainkey.${row.domain}`, "TXT"),
+  ]);
+
+  const spfRecord = txtRecords.find((r) => r.toLowerCase().startsWith("v=spf1")) ?? null;
+  const dmarcRecord = dmarcRecords.find((r) => r.toLowerCase().startsWith("v=dmarc1")) ?? null;
+  const policy = dmarcRecord?.match(/p=(none|quarantine|reject)/i)?.[1]?.toLowerCase() ?? null;
+
+  const mx = mxRecords.length > 0;
+  const spf = Boolean(spfRecord);
+  const dkim = dkimRecords.some((r) => r.toLowerCase().includes("v=dkim1") || r.includes("p="));
+  const dmarc = Boolean(dmarcRecord);
+
+  let score = 0;
+  if (mx) score += 25;
+  if (spf) score += 25;
+  if (dkim) score += 25;
+  if (dmarc) score += policy === "reject" ? 25 : policy === "quarantine" ? 20 : 15;
+
+  await supabase
+    .from("sending_domains")
+    .update({ mx, spf, dkim, dmarc, score, verified_at: new Date().toISOString() })
+    .eq("id", row.id)
+    .eq("user_id", userId);
+
+  await supabase.from("domain_checks").insert({
+    user_id: userId,
+    domain: row.domain,
+    mx,
+    spf,
+    spf_record: spfRecord,
+    dkim,
+    dmarc,
+    dmarc_policy: policy,
+    score,
+  });
+
+  return { id: row.id, domain: row.domain, mx, spf, dkim, dmarc, policy, score };
+}
+
 export const getSendingDomains = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -92,37 +140,92 @@ export const verifySendingDomain = createServerFn({ method: "POST" })
       .maybeSingle();
     if (rowError) throw new Error(rowError.message);
     if (!row) throw new Error("not_found");
+    return runDomainCheck(supabase, userId, row);
+  });
 
-    const [mxRecords, txtRecords, dmarcRecords, dkimRecords] = await Promise.all([
-      resolve(row.domain, "MX"),
-      resolve(row.domain, "TXT"),
-      resolve(`_dmarc.${row.domain}`, "TXT"),
-      resolve(`${row.dkim_selector}._domainkey.${row.domain}`, "TXT"),
-    ]);
+export const verifyAllSendingDomains = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const { data: rows, error } = await supabase
+      .from("sending_domains")
+      .select("id, domain, dkim_selector")
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    const results = [];
+    for (const row of rows ?? []) {
+      results.push(await runDomainCheck(supabase, userId, row));
+    }
+    return { results, count: results.length };
+  });
 
-    const spfRecord = txtRecords.find((r) => r.toLowerCase().startsWith("v=spf1")) ?? null;
-    const dmarcRecord = dmarcRecords.find((r) => r.toLowerCase().startsWith("v=dmarc1")) ?? null;
-    const policy = dmarcRecord?.match(/p=(none|quarantine|reject)/i)?.[1]?.toLowerCase() ?? null;
+export const updateDomainPolicy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        policy: z.enum(["none", "quarantine", "reject"]),
+        spfMode: z.enum(["softfail", "fail"]),
+        fromEmail: z.string().trim().max(160).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: row, error: rowError } = await supabase
+      .from("sending_domains")
+      .select("id, domain")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (rowError) throw new Error(rowError.message);
+    if (!row) throw new Error("not_found");
 
-    const mx = mxRecords.length > 0;
-    const spf = Boolean(spfRecord);
-    const dkim = dkimRecords.some((r) => r.toLowerCase().includes("v=dkim1") || r.includes("p="));
-    const dmarc = Boolean(dmarcRecord);
-
-    let score = 0;
-    if (mx) score += 25;
-    if (spf) score += 25;
-    if (dkim) score += 25;
-    if (dmarc) score += policy === "reject" ? 25 : policy === "quarantine" ? 20 : 15;
+    const update: Record<string, string> = {
+      spf_value: `v=spf1 include:_spf.inboxly.email ${data.spfMode === "fail" ? "-all" : "~all"}`,
+      dmarc_value: `v=DMARC1; p=${data.policy}; rua=mailto:dmarc@${row.domain}; pct=100; adkim=r; aspf=r`,
+    };
+    if (data.fromEmail) update['from_email'] = data.fromEmail;
 
     const { error } = await supabase
       .from("sending_domains")
-      .update({ mx, spf, dkim, dmarc, score, verified_at: new Date().toISOString() })
+      .update(update)
       .eq("id", row.id)
       .eq("user_id", userId);
     if (error) throw new Error(error.message);
+    return { ok: true };
+  });
 
-    return { domain: row.domain, mx, spf, dkim, dmarc, policy, score };
+export const getDomainReputation = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("domain_checks")
+      .select("id, domain, mx, spf, dkim, dmarc, dmarc_policy, score, checked_at")
+      .eq("user_id", context.userId)
+      .order("checked_at", { ascending: false })
+      .limit(120);
+    const history = data ?? [];
+    const byDomain = new Map<string, typeof history>();
+    for (const row of history) {
+      const list = byDomain.get(row.domain) ?? [];
+      list.push(row);
+      byDomain.set(row.domain, list);
+    }
+    const domains = [...byDomain.entries()].map(([domain, rows]) => {
+      const latest = rows[0]!;
+      const previous = rows[1] ?? null;
+      return {
+        domain,
+        score: latest.score,
+        trend: previous ? latest.score - previous.score : 0,
+        checkedAt: latest.checked_at,
+        checks: rows.length,
+        points: rows.slice(0, 12).reverse().map((r) => r.score),
+      };
+    });
+    return { domains, history: history.slice(0, 20) };
   });
 
 export const deleteSendingDomain = createServerFn({ method: "POST" })
