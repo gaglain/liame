@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
-import { fileToImageDataUrl, useBranding } from "@/lib/branding";
+import { fileToImageDataUrl, useBranding, useInstallPrompt } from "@/lib/branding";
 import { saveBranding } from "@/lib/branding.functions";
 
 export function BrandingCard() {
@@ -20,6 +20,8 @@ export function BrandingCard() {
   const [themeColor, setThemeColor] = useState(branding.themeColor);
   const [logo, setLogo] = useState<string | null>(branding.logoDataUrl);
   const [favicon, setFavicon] = useState<string | null>(branding.faviconDataUrl);
+  const [appIcon, setAppIcon] = useState<string | null>(branding.appIconDataUrl);
+  const { canInstall, installed, install } = useInstallPrompt();
 
   useEffect(() => {
     setAppName(branding.appName);
@@ -27,6 +29,7 @@ export function BrandingCard() {
     setThemeColor(branding.themeColor);
     setLogo(branding.logoDataUrl);
     setFavicon(branding.faviconDataUrl);
+    setAppIcon(branding.appIconDataUrl);
   }, [branding]);
 
   const mutation = useMutation({
@@ -39,6 +42,7 @@ export function BrandingCard() {
           backgroundColor: branding.backgroundColor,
           logoDataUrl: logo,
           faviconDataUrl: favicon,
+          appIconDataUrl: appIcon,
         },
       }),
     onSuccess: async () => {
@@ -48,19 +52,20 @@ export function BrandingCard() {
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const pick = async (file: File | undefined, kind: "logo" | "favicon") => {
+  const pick = async (file: File | undefined, kind: "logo" | "favicon" | "appIcon") => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error(t("brand_image_only"));
       return;
     }
     try {
-      const dataUrl = await fileToImageDataUrl(file, kind === "logo" ? 512 : 128);
+      const dataUrl = await fileToImageDataUrl(file, kind === "favicon" ? 128 : 512);
       if (dataUrl.length > 1_400_000) {
         toast.error(t("brand_too_big"));
         return;
       }
       if (kind === "logo") setLogo(dataUrl);
+      else if (kind === "appIcon") setAppIcon(dataUrl);
       else setFavicon(dataUrl);
     } catch {
       toast.error(t("brand_image_error"));
@@ -130,6 +135,31 @@ export function BrandingCard() {
           </div>
         </div>
 
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <p className="text-sm font-medium">{t("brand_app_icon")}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-surface">
+              {appIcon ? (
+                <img src={appIcon} alt={t("brand_app_icon")} className="h-full w-full object-contain" />
+              ) : (
+                <img src="/icon-192.png" alt={t("brand_app_icon")} className="h-full w-full object-contain" />
+              )}
+            </span>
+            <Input
+              className="max-w-xs"
+              type="file"
+              accept="image/*"
+              onChange={(event) => void pick(event.target.files?.[0], "appIcon")}
+            />
+            {appIcon && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAppIcon(null)}>
+                {t("brand_remove")}
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">{t("brand_app_icon_hint")}</p>
+        </div>
+
         <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-end">
           <div className="space-y-1">
             <label className="text-sm font-medium" htmlFor="brand-color">
@@ -146,9 +176,20 @@ export function BrandingCard() {
           <p className="text-sm text-muted-foreground">{t("brand_pwa_hint")}</p>
         </div>
 
-        <Button type="button" disabled={mutation.isPending || appName.trim().length === 0} onClick={() => mutation.mutate()}>
-          {mutation.isPending ? t("brand_saving") : t("brand_save")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" disabled={mutation.isPending || appName.trim().length === 0} onClick={() => mutation.mutate()}>
+            {mutation.isPending ? t("brand_saving") : t("brand_save")}
+          </Button>
+          {installed ? (
+            <span className="text-sm text-success">{t("brand_installed")}</span>
+          ) : canInstall ? (
+            <Button type="button" variant="outline" onClick={() => void install()}>
+              {t("brand_install")}
+            </Button>
+          ) : (
+            <span className="text-xs text-muted-foreground">{t("brand_install_hint")}</span>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { DEFAULT_BRANDING, getBranding, type Branding } from "@/lib/branding.functions";
@@ -70,7 +70,8 @@ export function BrandingEffects() {
     if (parts.length > 1) document.title = `${parts.slice(0, -1).join("—").trim()} — ${name}`;
     else document.title = head.length > 0 ? head : name;
 
-    const icon = branding.faviconDataUrl ?? branding.logoDataUrl;
+    const icon = branding.faviconDataUrl ?? branding.appIconDataUrl ?? branding.logoDataUrl;
+    const appIcon = branding.appIconDataUrl ?? branding.logoDataUrl ?? branding.faviconDataUrl;
     if (icon) {
       document
         .querySelectorAll('link[rel="icon"]:not([data-branding="1"]), link[rel="apple-touch-icon"]:not([data-branding="1"])')
@@ -95,20 +96,61 @@ export function BrandingEffects() {
       display: "standalone",
       theme_color: branding.themeColor,
       background_color: branding.backgroundColor,
-      icons: icon
+      icons: appIcon
         ? [
-            { src: icon, sizes: "192x192", type: "image/png", purpose: "any" },
-            { src: icon, sizes: "512x512", type: "image/png", purpose: "any" },
+            { src: appIcon, sizes: "192x192", type: "image/png", purpose: "any" },
+            { src: appIcon, sizes: "512x512", type: "image/png", purpose: "any" },
+            { src: appIcon, sizes: "512x512", type: "image/png", purpose: "maskable" },
           ]
         : [
             { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
             { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
           ],
     };
+    document
+      .querySelectorAll('link[rel="manifest"]:not([data-branding="1"])')
+      .forEach((node) => node.parentElement?.removeChild(node));
     const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
     setLink("manifest", blobUrl);
     return () => URL.revokeObjectURL(blobUrl);
   }, [branding]);
 
   return null;
+}
+
+/**
+ * Tracks browser installability so the app can offer an "install" button.
+ * Returns a prompt function when the browser exposes beforeinstallprompt.
+ */
+export function useInstallPrompt() {
+  const [event, setEvent] = useState<(Event & { prompt: () => Promise<void> }) | null>(null);
+  const [installed, setInstalled] = useState(false);
+
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setEvent(e as Event & { prompt: () => Promise<void> });
+    };
+    const onInstalled = () => {
+      setInstalled(true);
+      setEvent(null);
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    if (window.matchMedia("(display-mode: standalone)").matches) setInstalled(true);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  return {
+    installed,
+    canInstall: event !== null,
+    install: async () => {
+      if (!event) return;
+      await event.prompt();
+      setEvent(null);
+    },
+  };
 }

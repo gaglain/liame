@@ -92,6 +92,13 @@
       "when": 1789226436094,
       "tag": "0012_fix_placeholder_spf_values",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1789226685567,
+      "tag": "0013_app_icon_branding",
+      "breakpoints": true
     }
   ]
 }

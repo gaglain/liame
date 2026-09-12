@@ -7,6 +7,7 @@ export type Branding = {
   shortName: string;
   logoDataUrl: string | null;
   faviconDataUrl: string | null;
+  appIconDataUrl: string | null;
   themeColor: string;
   backgroundColor: string;
 };
@@ -16,6 +17,7 @@ export const DEFAULT_BRANDING: Branding = {
   shortName: "Inboxly",
   logoDataUrl: null,
   faviconDataUrl: null,
+  appIconDataUrl: null,
   themeColor: "#1D4ED8",
   backgroundColor: "#FFFFFF",
 };
@@ -25,7 +27,7 @@ export const getBranding = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<Branding> => {
     const { data } = await context.supabase
       .from("app_branding")
-      .select("app_name, short_name, logo_data_url, favicon_data_url, theme_color, background_color")
+      .select("app_name, short_name, logo_data_url, favicon_data_url, app_icon_data_url, theme_color, background_color")
       .eq("user_id", context.userId)
       .maybeSingle();
 
@@ -35,6 +37,7 @@ export const getBranding = createServerFn({ method: "GET" })
       shortName: data.short_name || data.app_name || DEFAULT_BRANDING.shortName,
       logoDataUrl: data.logo_data_url ?? null,
       faviconDataUrl: data.favicon_data_url ?? null,
+      appIconDataUrl: data.app_icon_data_url ?? null,
       themeColor: data.theme_color || DEFAULT_BRANDING.themeColor,
       backgroundColor: data.background_color || DEFAULT_BRANDING.backgroundColor,
     };
@@ -50,6 +53,7 @@ const BrandingInput = z.object({
   shortName: z.string().trim().max(24).default(""),
   logoDataUrl: imageDataUrl.nullable().optional(),
   faviconDataUrl: imageDataUrl.nullable().optional(),
+  appIconDataUrl: imageDataUrl.nullable().optional(),
   themeColor: z
     .string()
     .trim()
@@ -73,6 +77,7 @@ export const saveBranding = createServerFn({ method: "POST" })
         short_name: data.shortName,
         logo_data_url: data.logoDataUrl ?? null,
         favicon_data_url: data.faviconDataUrl ?? null,
+        app_icon_data_url: data.appIconDataUrl ?? null,
         theme_color: data.themeColor,
         background_color: data.backgroundColor,
         updated_at: new Date().toISOString(),
