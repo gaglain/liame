@@ -100,10 +100,13 @@ function Sequences() {
           delayDays: step.delayDays,
           ...(step.subject.trim() ? { subject: step.subject.trim() } : {}),
           ...(step.body.trim() ? { body: step.body.trim() } : {}),
+          conditionLogic: logic,
+          conditions,
         },
       }),
     onSuccess: () => {
       setStep({ ...step, subject: "", body: "" });
+      setConditions([]);
       toast.success(t("seq_step_added"));
       invalidate();
     },
