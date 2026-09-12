@@ -168,9 +168,78 @@ function Campaigns() {
     onError,
   });
 
+  const invalidateLibrary = () => queryClient.invalidateQueries({ queryKey: ["library"] });
+
+  const projectMutation = useMutation({
+    mutationFn: (name: string) => addProject({ data: { name } }),
+    onSuccess: () => {
+      setNewProject("");
+      invalidateLibrary();
+    },
+    onError,
+  });
+
+  const projectDeleteMutation = useMutation({
+    mutationFn: (id: string) => removeProject({ data: { id } }),
+    onSuccess: () => {
+      invalidateLibrary();
+      invalidate();
+    },
+    onError,
+  });
+
+  const templateMutation = useMutation({
+    mutationFn: () =>
+      storeTemplate({
+        data: {
+          name: templateName.trim() || form.name.trim() || (fr ? "Modèle sans titre" : "Untitled template"),
+          subject: form.subject.trim(),
+          editorMode: mode,
+          htmlBody: html,
+          design: mode === "visual" ? (blocks as unknown as Record<string, unknown>[]) : [],
+          attachments,
+          ...(form.preheader.trim() ? { preheader: form.preheader.trim() } : {}),
+          ...(form.projectId ? { projectId: form.projectId } : {}),
+        },
+      }),
+    onSuccess: () => {
+      setTemplateName("");
+      toast.success(fr ? "Modèle enregistré." : "Template saved.");
+      invalidateLibrary();
+    },
+    onError,
+  });
+
+  const templateDeleteMutation = useMutation({
+    mutationFn: (id: string) => removeTemplate({ data: { id } }),
+    onSuccess: invalidateLibrary,
+    onError,
+  });
+
   const campaigns = data?.campaigns ?? [];
   const lists = data?.lists ?? [];
   const sequences = data?.sequences ?? [];
+  const projects = library?.projects ?? [];
+  const templates = library?.templates ?? [];
+  const media = library?.media ?? [];
+  const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name ?? null;
+  const visibleCampaigns = filterProject
+    ? campaigns.filter((c) => (filterProject === "none" ? !c.project_id : c.project_id === filterProject))
+    : campaigns;
+
+  const applyTemplate = (template: (typeof templates)[number]) => {
+    setMode(template.editor_mode === "classic" ? "classic" : "visual");
+    if (template.editor_mode === "classic") setClassicHtml(template.html_body ?? "");
+    else setBlocks((template.design as unknown as EmailBlock[]) ?? []);
+    setAttachments(((template.attachments as unknown as Attachment[]) ?? []).slice(0, 10));
+    setForm((prev) => ({
+      ...prev,
+      subject: template.subject || prev.subject,
+      preheader: template.preheader ?? prev.preheader,
+      projectId: template.project_id ?? prev.projectId,
+    }));
+    toast.success(fr ? "Modèle chargé." : "Template loaded.");
+  };
 
   return (
     <AppShell>
