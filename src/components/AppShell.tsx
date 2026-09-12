@@ -190,6 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-surface lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
+      <BrandingEffects />
       <aside
         className={cn(
           "sticky top-0 hidden h-screen border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex lg:flex-col",
