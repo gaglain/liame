@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 
 const links = [
+  { to: "/overview", key: "nav_overview" },
   { to: "/dashboard", key: "nav_verifier" },
   { to: "/campaigns", key: "nav_campaigns" },
   { to: "/sequences", key: "nav_sequences" },

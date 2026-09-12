@@ -90,6 +90,7 @@ const dict: Dict = {
   reason_ok: { fr: "Domaine et format valides", en: "Valid format and domain" },
 
   // Navigation
+  nav_overview: { fr: "Tableau de bord", en: "Dashboard" },
   nav_verifier: { fr: "Vérificateur", en: "Verifier" },
   nav_campaigns: { fr: "Campagnes", en: "Campaigns" },
   nav_sequences: { fr: "Séquences", en: "Sequences" },
