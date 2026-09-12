@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/deliverability")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Deliverability;
+  component: Deliverability,
 });
 
 function Deliverability() {
