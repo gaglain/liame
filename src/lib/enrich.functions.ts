@@ -118,37 +118,178 @@ function linkedinCompanyUrl(query: string) {
   return `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(query)}`;
 }
 
-/** Read the public homepage to get the real company name (og:site_name / <title>). */
-async function readSite(domain: string) {
-  for (const url of [`https://${domain}`, `https://www.${domain}`]) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
-      const res = await fetch(url, {
-        signal: controller.signal,
-        redirect: "follow",
-        headers: { "user-agent": "Mozilla/5.0 (compatible; ContactEnrichment/1.0)" },
-      });
-      clearTimeout(timer);
-      if (!res.ok) continue;
-      const html = (await res.text()).slice(0, 120_000);
-      const site = html.match(/property=["']og:site_name["'][^>]*content=["']([^"']+)["']/i)?.[1];
-      const title = html.match(/<title[^>]*>([^<]{2,160})<\/title>/i)?.[1];
-      const desc = html.match(/name=["']description["'][^>]*content=["']([^"']{2,300})["']/i)?.[1];
-      const li = html.match(/https?:\/\/(?:[a-z]{2,3}\.)?linkedin\.com\/company\/[A-Za-z0-9_\-.%]+/i)?.[0];
-      const name = (site ?? title ?? "").split(/\s[|\-–—·]\s/)[0]?.trim() ?? "";
-      return {
-        website: res.url.replace(/\/$/, ""),
-        name: name.length > 1 && name.length < 80 ? name : null,
-        description: desc?.trim() ?? null,
-        linkedin: li ?? null,
-      };
-    } catch {
-      // try the next candidate URL
-    }
+function googleSearchUrl(query: string) {
+  return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+}
+
+function twitterSearchUrl(query: string) {
+  return `https://x.com/search?q=${encodeURIComponent(query)}&f=user`;
+}
+
+const CITY_HINTS =
+  /\b(\d{5})\s+([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’\-]+(?:\s[A-Za-zÀ-ÖØ-öø-ÿ'’\-]+){0,2})/;
+
+function textFromHtml(html: string) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function fetchPage(url: string) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(url, {
+      signal: controller.signal,
+      redirect: "follow",
+      headers: { "user-agent": "Mozilla/5.0 (compatible; ContactEnrichment/1.0)" },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    return { url: res.url, html: (await res.text()).slice(0, 200_000) };
+  } catch {
+    return null;
   }
+}
+
+type Site = {
+  website: string;
+  name: string | null;
+  description: string | null;
+  linkedin: string | null;
+  twitter: string | null;
+  city: string | null;
+  postalCode: string | null;
+  text: string;
+};
+
+/** Read the public homepage + about/contact pages of a real company website. */
+async function readSite(domain: string): Promise<Site | null> {
+  let home: { url: string; html: string } | null = null;
+  for (const url of [`https://${domain}`, `https://www.${domain}`]) {
+    home = await fetchPage(url);
+    if (home) break;
+  }
+  if (!home) return null;
+
+  const html = home.html;
+  const site = html.match(/property=["']og:site_name["'][^>]*content=["']([^"']+)["']/i)?.[1];
+  const title = html.match(/<title[^>]*>([^<]{2,160})<\/title>/i)?.[1];
+  const desc = html.match(/name=["']description["'][^>]*content=["']([^"']{2,300})["']/i)?.[1];
+  const li = html.match(/https?:\/\/(?:[a-z]{2,3}\.)?linkedin\.com\/company\/[A-Za-z0-9_\-.%]+/i)?.[0];
+  const tw = html.match(/https?:\/\/(?:www\.)?(?:twitter|x)\.com\/(?!share|intent)[A-Za-z0-9_]{2,20}/i)?.[0];
+  const name = (site ?? title ?? "").split(/\s[|\-–—·]\s/)[0]?.trim() ?? "";
+
+  const base = home.url.replace(/\/$/, "");
+  const extras = await Promise.all(
+    ["/contact", "/a-propos", "/about", "/mentions-legales"].map((path) => fetchPage(`${base}${path}`)),
+  );
+  const combined = [html, ...extras.filter(Boolean).map((page) => page!.html)].join(" ");
+  const cityMatch = combined.match(CITY_HINTS);
+
+  return {
+    website: base,
+    name: name.length > 1 && name.length < 80 ? name : null,
+    description: desc?.trim() ?? null,
+    linkedin: li ?? null,
+    twitter: tw ?? null,
+    city: cityMatch?.[2]?.trim() ?? null,
+    postalCode: cityMatch?.[1] ?? null,
+    text: textFromHtml(combined).slice(0, 6000),
+  };
+}
+
+type AiProfile = {
+  company_name: string | null;
+  city: string | null;
+  country: string | null;
+  industry: string | null;
+  confidence: number;
+};
+
+const AI_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["company_name", "city", "country", "industry", "confidence"],
+  properties: {
+    company_name: { type: ["string", "null"] },
+    city: { type: ["string", "null"] },
+    country: { type: ["string", "null"] },
+    industry: { type: ["string", "null"] },
+    confidence: { type: "number" },
+  },
+} as const;
+
+/** Read the company pages with Lovable AI to extract city, country and industry. */
+async function aiCompanyProfile(domain: string, site: Site): Promise<AiProfile | null> {
+  const apiKey = process.env["LOVABLE_API_KEY"];
+  if (!apiKey || !site.text) return null;
+  try {
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Lovable-API-Key": apiKey,
+        "X-Lovable-AIG-SDK": "fetch",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        messages: [
+          {
+            role: "system",
+            content:
+              "You extract firmographic data from website text. Answer only with data supported by the text. Use null when unknown. confidence is 0-100 for how certain the extraction is.",
+          },
+          {
+            role: "user",
+            content: `Domain: ${domain}\nWebsite text:\n${site.text}`,
+          },
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: "company_profile", strict: true, schema: AI_SCHEMA },
+        },
+      }),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const content = json.choices?.[0]?.message?.content;
+    if (!content) return null;
+    const parsed = JSON.parse(content) as AiProfile;
+    return {
+      company_name: parsed.company_name ?? null,
+      city: parsed.city ?? null,
+      country: parsed.country ?? null,
+      industry: parsed.industry ?? null,
+      confidence: Number.isFinite(parsed.confidence) ? Math.max(0, Math.min(100, parsed.confidence)) : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Job function deduced from the mailbox local part (director@, ceo@, rh@…). */
+const JOB_PATTERNS: [RegExp, string][] = [
+  [/\b(ceo|pdg|founder|fondateur|dirigeant|gerant|direction)\b/, "Direction générale"],
+  [/\b(cto|dsi|it|informatique|tech)\b/, "Technique / IT"],
+  [/\b(cfo|daf|compta|finance|billing|facturation)\b/, "Finance"],
+  [/\b(rh|hr|recrutement|talent|jobs)\b/, "Ressources humaines"],
+  [/\b(marketing|communication|comm|growth|social)\b/, "Marketing"],
+  [/\b(sales|commercial|vente|ventes|bd|business)\b/, "Commercial"],
+  [/\b(support|sav|service|help|aide)\b/, "Support client"],
+  [/\b(achat|achats|purchasing|procurement)\b/, "Achats"],
+];
+
+function jobFromLocal(email: string) {
+  const local = (email.split("@")[0] ?? "").toLowerCase().replace(/[._-]+/g, " ");
+  for (const [pattern, label] of JOB_PATTERNS) if (pattern.test(local)) return label;
   return null;
 }
+
 
 const CONTACT_COLUMNS =
   "id, email, first_name, last_name, company_id, list_id, status, tags, in_crm, custom_fields, created_at";
