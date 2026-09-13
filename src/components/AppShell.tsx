@@ -15,6 +15,8 @@ import {
   Megaphone,
   MousePointerClick,
   Send,
+  Sparkles,
+
   Settings,
   Tags,
   ShieldCheck,
