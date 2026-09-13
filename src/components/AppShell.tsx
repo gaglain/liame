@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import {
   BarChart3,
   Bot,
+  CalendarClock,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -55,6 +56,7 @@ type AppPath =
   | "/dashboard"
   | "/campaigns"
   | "/sends"
+  | "/calendar"
   | "/contacts-tracking"
   | "/segments-tracking"
   | "/sequences"
