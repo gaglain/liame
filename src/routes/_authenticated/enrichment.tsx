@@ -86,22 +86,45 @@ function Enrichment() {
     setSelected((prev) => (prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id]));
 
   const csv = useMemo(() => {
-    const header = ["email", "first_name", "last_name", "company", "website", "company_linkedin", "linkedin_search"];
+    const header = [
+      "email",
+      "first_name",
+      "last_name",
+      "job_title",
+      "company",
+      "industry",
+      "city",
+      "country",
+      "confidence",
+      "website",
+      "company_linkedin",
+      "linkedin_search",
+      "google_search",
+      "twitter",
+    ];
     const lines = contacts.map((row) =>
       [
         row.email,
         row.first_name ?? "",
         row.last_name ?? "",
+        row.job_title ?? "",
         row.company_name ?? "",
+        row.industry ?? "",
+        row.city ?? "",
+        row.country ?? "",
+        row.confidence ?? "",
         row.company_website ?? "",
         row.company_linkedin ?? "",
         row.linkedin_search ?? "",
+        row.google_search ?? "",
+        row.twitter_url ?? "",
       ]
         .map((value) => `"${String(value).replace(/"/g, '""')}"`)
         .join(","),
     );
     return [header.join(","), ...lines].join("\n");
   }, [contacts]);
+
 
   const download = () => {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
