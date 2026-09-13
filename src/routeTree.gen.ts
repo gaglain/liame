@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAiRouteImport } from './routes/_authenticated/ai'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedAuthenticationRouteImport } from './routes/_authenticated/authentication'
+import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedCampaignsRouteImport } from './routes/_authenticated/campaigns'
 import { Route as AuthenticatedContactsTrackingRouteImport } from './routes/_authenticated/contacts-tracking'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
@@ -65,6 +66,11 @@ const AuthenticatedAuthenticationRoute =
     path: '/authentication',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCalendarRoute = AuthenticatedCalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCampaignsRoute = AuthenticatedCampaignsRouteImport.update({
   id: '/campaigns',
   path: '/campaigns',
@@ -171,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/ai': typeof AuthenticatedAiRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/authentication': typeof AuthenticatedAuthenticationRoute
+  '/calendar': typeof AuthenticatedCalendarRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
   '/contacts-tracking': typeof AuthenticatedContactsTrackingRoute
   '/crm': typeof AuthenticatedCrmRoute
@@ -197,6 +204,7 @@ export interface FileRoutesByTo {
   '/ai': typeof AuthenticatedAiRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/authentication': typeof AuthenticatedAuthenticationRoute
+  '/calendar': typeof AuthenticatedCalendarRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
   '/contacts-tracking': typeof AuthenticatedContactsTrackingRoute
   '/crm': typeof AuthenticatedCrmRoute
@@ -225,6 +233,7 @@ export interface FileRoutesById {
   '/_authenticated/ai': typeof AuthenticatedAiRoute
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/authentication': typeof AuthenticatedAuthenticationRoute
+  '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
   '/_authenticated/campaigns': typeof AuthenticatedCampaignsRoute
   '/_authenticated/contacts-tracking': typeof AuthenticatedContactsTrackingRoute
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
@@ -253,6 +262,7 @@ export interface FileRouteTypes {
     | '/ai'
     | '/analytics'
     | '/authentication'
+    | '/calendar'
     | '/campaigns'
     | '/contacts-tracking'
     | '/crm'
@@ -279,6 +289,7 @@ export interface FileRouteTypes {
     | '/ai'
     | '/analytics'
     | '/authentication'
+    | '/calendar'
     | '/campaigns'
     | '/contacts-tracking'
     | '/crm'
@@ -306,6 +317,7 @@ export interface FileRouteTypes {
     | '/_authenticated/ai'
     | '/_authenticated/analytics'
     | '/_authenticated/authentication'
+    | '/_authenticated/calendar'
     | '/_authenticated/campaigns'
     | '/_authenticated/contacts-tracking'
     | '/_authenticated/crm'
@@ -379,6 +391,13 @@ declare module '@tanstack/react-router' {
       path: '/authentication'
       fullPath: '/authentication'
       preLoaderRoute: typeof AuthenticatedAuthenticationRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/calendar': {
+      id: '/_authenticated/calendar'
+      path: '/calendar'
+      fullPath: '/calendar'
+      preLoaderRoute: typeof AuthenticatedCalendarRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/campaigns': {
@@ -521,6 +540,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAiRoute: typeof AuthenticatedAiRoute
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedAuthenticationRoute: typeof AuthenticatedAuthenticationRoute
+  AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
   AuthenticatedCampaignsRoute: typeof AuthenticatedCampaignsRoute
   AuthenticatedContactsTrackingRoute: typeof AuthenticatedContactsTrackingRoute
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
@@ -542,6 +562,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAiRoute: AuthenticatedAiRoute,
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedAuthenticationRoute: AuthenticatedAuthenticationRoute,
+  AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
   AuthenticatedCampaignsRoute: AuthenticatedCampaignsRoute,
   AuthenticatedContactsTrackingRoute: AuthenticatedContactsTrackingRoute,
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
