@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
 import { createList, deleteList, emptyList, getLists, importListCsv, renameList } from "@/lib/lists.functions";
+import { getDuplicates, mergeDuplicates } from "@/lib/dedupe.functions";
 
 export const Route = createFileRoute("/_authenticated/lists")({
   head: () => ({
