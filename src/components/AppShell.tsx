@@ -82,6 +82,7 @@ const groups: NavGroup[] = [
     items: [
       { to: "/campaigns", key: "nav_campaigns", icon: Send },
       { to: "/sends", key: "nav_sends", icon: MailCheck },
+      { to: "/calendar", key: "nav_calendar", icon: CalendarClock },
       { to: "/contacts-tracking", key: "nav_contacts_tracking", icon: MousePointerClick },
       { to: "/segments-tracking", key: "nav_segments_tracking", icon: Tags },
       { to: "/sequences", key: "nav_sequences", icon: ListChecks },
