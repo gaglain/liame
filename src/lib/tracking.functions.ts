@@ -1,0 +1,133 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+const SearchInput = z.object({
+  search: z.string().trim().max(160).optional(),
+  sort: z.enum(["email", "sends", "opens", "clicks", "last_activity"]).default("last_activity"),
+  direction: z.enum(["asc", "desc"]).default("desc"),
+});
+
+export type ContactTrackingRow = {
+  email: string;
+  sends: number;
+  opened: number;
+  clicked: number;
+  opens: number;
+  clicks: number;
+  last_sent_at: string | null;
+  last_opened_at: string | null;
+  last_clicked_at: string | null;
+  last_click_url: string | null;
+  last_activity: string | null;
+};
+
+/** Per-address engagement aggregates across every campaign send. */
+export const getContactTracking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => SearchInput.parse(input ?? {}))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    let query = supabase
+      .from("campaign_recipients")
+      .select("email, status, sent_at, opened_at, clicked_at, opens_count, clicks_count, last_click_url")
+      .eq("user_id", userId)
+      .limit(50000);
+
+    if (data.search) query = query.ilike("email", `%${data.search}%`);
+
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+
+    const byEmail = new Map<string, ContactTrackingRow>();
+    for (const row of rows ?? []) {
+      const existing = byEmail.get(row.email) ?? {
+        email: row.email,
+        sends: 0,
+        opened: 0,
+        clicked: 0,
+        opens: 0,
+        clicks: 0,
+        last_sent_at: null,
+        last_opened_at: null,
+        last_clicked_at: null,
+        last_click_url: null,
+        last_activity: null,
+      };
+      existing.sends += 1;
+      if (row.opened_at) existing.opened += 1;
+      if (row.clicked_at) existing.clicked += 1;
+      existing.opens += row.opens_count ?? 0;
+      existing.clicks += row.clicks_count ?? 0;
+      const latest = (a: string | null, b: string | null) =>
+        a && b ? (a > b ? a : b) : (a ?? b);
+      existing.last_sent_at = latest(existing.last_sent_at, row.sent_at);
+      existing.last_opened_at = latest(existing.last_opened_at, row.opened_at);
+      existing.last_clicked_at = latest(existing.last_clicked_at, row.clicked_at);
+      if (row.clicked_at && row.last_click_url) {
+        if (!existing.last_clicked_at || row.clicked_at >= existing.last_clicked_at) {
+          existing.last_click_url = row.last_click_url;
+        }
+      }
+      byEmail.set(row.email, existing);
+    }
+
+    const contacts = Array.from(byEmail.values()).map((c) => ({
+      ...c,
+      last_activity: [c.last_clicked_at, c.last_opened_at, c.last_sent_at]
+        .filter((v): v is string => Boolean(v))
+        .sort()
+        .at(-1) ?? null,
+    }));
+
+    const dir = data.direction === "asc" ? 1 : -1;
+    contacts.sort((a, b) => {
+      switch (data.sort) {
+        case "email":
+          return a.email.localeCompare(b.email) * dir;
+        case "sends":
+          return (a.sends - b.sends) * dir;
+        case "opens":
+          return (a.opens - b.opens) * dir;
+        case "clicks":
+          return (a.clicks - b.clicks) * dir;
+        default:
+          return ((a.last_activity ?? "").localeCompare(b.last_activity ?? "")) * dir;
+      }
+    });
+
+    return {
+      contacts: contacts.slice(0, 2000),
+      totals: {
+        contacts: contacts.length,
+        opens: contacts.reduce((sum, c) => sum + c.opens, 0),
+        clicks: contacts.reduce((sum, c) => sum + c.clicks, 0),
+        engaged: contacts.filter((c) => c.opens > 0 || c.clicks > 0).length,
+      },
+    };
+  });
+
+const EmailInput = z.object({ email: z.string().trim().email().max(320) });
+
+/** Full send/open/click history for one address, newest first. */
+export const getContactHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => EmailInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const email = data.email.toLowerCase();
+
+    const { data: rows, error } = await supabase
+      .from("campaign_recipients")
+      .select(
+        "id, status, variant, scheduled_for, sent_at, opened_at, clicked_at, opens_count, clicks_count, last_click_url, error, campaign_id, campaigns(name, subject)",
+      )
+      .eq("user_id", userId)
+      .eq("email", email)
+      .order("scheduled_for", { ascending: false, nullsFirst: false })
+      .limit(500);
+
+    if (error) throw new Error(error.message);
+    return { email, history: rows ?? [] };
+  });

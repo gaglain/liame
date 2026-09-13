@@ -16,6 +16,7 @@ import { Route as AuthenticatedAiRouteImport } from './routes/_authenticated/ai'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedAuthenticationRouteImport } from './routes/_authenticated/authentication'
 import { Route as AuthenticatedCampaignsRouteImport } from './routes/_authenticated/campaigns'
+import { Route as AuthenticatedContactsTrackingRouteImport } from './routes/_authenticated/contacts-tracking'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDeliverabilityRouteImport } from './routes/_authenticated/deliverability'
@@ -65,6 +66,12 @@ const AuthenticatedCampaignsRoute = AuthenticatedCampaignsRouteImport.update({
   path: '/campaigns',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedContactsTrackingRoute =
+  AuthenticatedContactsTrackingRouteImport.update({
+    id: '/contacts-tracking',
+    path: '/contacts-tracking',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
   id: '/crm',
   path: '/crm',
@@ -140,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/authentication': typeof AuthenticatedAuthenticationRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
+  '/contacts-tracking': typeof AuthenticatedContactsTrackingRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
@@ -161,6 +169,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/authentication': typeof AuthenticatedAuthenticationRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
+  '/contacts-tracking': typeof AuthenticatedContactsTrackingRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
@@ -184,6 +193,7 @@ export interface FileRoutesById {
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/authentication': typeof AuthenticatedAuthenticationRoute
   '/_authenticated/campaigns': typeof AuthenticatedCampaignsRoute
+  '/_authenticated/contacts-tracking': typeof AuthenticatedContactsTrackingRoute
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deliverability': typeof AuthenticatedDeliverabilityRoute
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/authentication'
     | '/campaigns'
+    | '/contacts-tracking'
     | '/crm'
     | '/dashboard'
     | '/deliverability'
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/authentication'
     | '/campaigns'
+    | '/contacts-tracking'
     | '/crm'
     | '/dashboard'
     | '/deliverability'
@@ -250,6 +262,7 @@ export interface FileRouteTypes {
     | '/_authenticated/analytics'
     | '/_authenticated/authentication'
     | '/_authenticated/campaigns'
+    | '/_authenticated/contacts-tracking'
     | '/_authenticated/crm'
     | '/_authenticated/dashboard'
     | '/_authenticated/deliverability'
@@ -324,6 +337,13 @@ declare module '@tanstack/react-router' {
       path: '/campaigns'
       fullPath: '/campaigns'
       preLoaderRoute: typeof AuthenticatedCampaignsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/contacts-tracking': {
+      id: '/_authenticated/contacts-tracking'
+      path: '/contacts-tracking'
+      fullPath: '/contacts-tracking'
+      preLoaderRoute: typeof AuthenticatedContactsTrackingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/crm': {
@@ -425,6 +445,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedAuthenticationRoute: typeof AuthenticatedAuthenticationRoute
   AuthenticatedCampaignsRoute: typeof AuthenticatedCampaignsRoute
+  AuthenticatedContactsTrackingRoute: typeof AuthenticatedContactsTrackingRoute
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDeliverabilityRoute: typeof AuthenticatedDeliverabilityRoute
@@ -441,6 +462,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedAuthenticationRoute: AuthenticatedAuthenticationRoute,
   AuthenticatedCampaignsRoute: AuthenticatedCampaignsRoute,
+  AuthenticatedContactsTrackingRoute: AuthenticatedContactsTrackingRoute,
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDeliverabilityRoute: AuthenticatedDeliverabilityRoute,
