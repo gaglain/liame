@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ContactRound,
   Gauge,
+  KeyRound,
   ListChecks,
   MailCheck,
   Menu,
@@ -65,7 +66,8 @@ type AppPath =
   | "/authentication"
   | "/ai"
   | "/analytics"
-  | "/settings";
+  | "/settings"
+  | "/keys";
 
 type NavItem = { to: AppPath; key: string; icon: LucideIcon };
 type NavGroup = { key: string; icon: LucideIcon; items: NavItem[] };
@@ -112,7 +114,10 @@ const groups: NavGroup[] = [
   {
     key: "nav_group_configuration",
     icon: Settings,
-    items: [{ to: "/settings", key: "nav_settings", icon: Settings }],
+    items: [
+      { to: "/settings", key: "nav_settings", icon: Settings },
+      { to: "/keys", key: "nav_keys", icon: KeyRound },
+    ],
   },
 ];
 

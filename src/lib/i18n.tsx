@@ -197,6 +197,12 @@ const dict: Dict = {
   nav_ai: { fr: "Agent IA", en: "AI agent" },
   nav_analytics: { fr: "Analytics", en: "Analytics" },
   nav_settings: { fr: "Paramètres", en: "Settings" },
+  nav_keys: { fr: "Clés", en: "Keys" },
+  keys_title: { fr: "Clés", en: "Keys" },
+  keys_sub: {
+    fr: "Vos clés Orfeo, vos clés d'API de suivi et vos clés de fournisseurs d'enrichissement, testables en un clic.",
+    en: "Your Orfeo keys, tracking API keys and enrichment provider keys, testable in one click.",
+  },
   nav_main: { fr: "Navigation principale", en: "Main navigation" },
   nav_group_marketing: { fr: "Marketing", en: "Marketing" },
   nav_group_contacts: { fr: "Contacts", en: "Contacts" },
