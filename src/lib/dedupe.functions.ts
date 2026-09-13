@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+
 type Contact = {
   id: string;
   email: string;
@@ -14,7 +16,7 @@ type Contact = {
   in_crm: boolean;
   status: string;
   score: number;
-  custom_fields: unknown;
+  custom_fields: Record<string, Json> | null;
   verified_at: string | null;
   created_at: string;
 };
@@ -108,21 +110,19 @@ export const mergeDuplicates = createServerFn({ method: "POST" })
       const others = group.filter((c) => c.id !== primary.id);
 
       const tags = new Set<string>(primary.tags ?? []);
-      let custom: Record<string, unknown> = {
-        ...((primary.custom_fields as Record<string, unknown> | null) ?? {}),
-      };
-      const patch: Record<string, unknown> = {};
+      let custom: Record<string, Json> = { ...(primary.custom_fields ?? {}) };
+      const patch: Record<string, Json> = {};
 
       for (const dup of others) {
         for (const tag of dup.tags ?? []) tags.add(tag);
-        custom = { ...((dup.custom_fields as Record<string, unknown> | null) ?? {}), ...custom };
+        custom = { ...(dup.custom_fields ?? {}), ...custom };
         patch["first_name"] = patch["first_name"] ?? primary.first_name ?? dup.first_name;
         patch["last_name"] = patch["last_name"] ?? primary.last_name ?? dup.last_name;
         patch["phone"] = patch["phone"] ?? primary.phone ?? dup.phone;
         patch["company_id"] = patch["company_id"] ?? primary.company_id ?? dup.company_id;
         patch["list_id"] = patch["list_id"] ?? primary.list_id ?? dup.list_id;
         if (dup.in_crm) patch["in_crm"] = true;
-        if (dup.score > (patch["score"] as number | undefined ?? primary.score)) {
+        if (dup.score > ((patch["score"] as number | undefined) ?? primary.score)) {
           patch["score"] = dup.score;
         }
       }
