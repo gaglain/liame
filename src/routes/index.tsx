@@ -2,31 +2,40 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
+import { getPublicBranding, DEFAULT_BRANDING, type Branding } from "@/lib/branding.functions";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "Inboxly — Vérification d'emails, délivrabilité et CRM" },
-      {
-        name: "description",
-        content:
-          "Vérifiez vos listes email, obtenez un score de qualité 0-100 par contact et gardez vos bases propres. Crédits sans expiration.",
-      },
-      { property: "og:title", content: "Inboxly — Vérification d'emails et CRM" },
-      {
-        property: "og:description",
-        content:
-          "Plateforme emailing tout-en-un : vérification d'adresses, score de qualité par contact, CRM et crédits qui n'expirent jamais.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  loader: async (): Promise<Branding> => {
+    return getPublicBranding();
+  },
+  head: ({ loaderData }) => {
+    const branding = loaderData ?? DEFAULT_BRANDING;
+    const name = branding.appName;
+    return {
+      meta: [
+        { title: `${name} — Vérification d'emails, délivrabilité et CRM` },
+        {
+          name: "description",
+          content:
+            "Vérifiez vos listes email, obtenez un score de qualité 0-100 par contact et gardez vos bases propres. Gratuit et illimité.",
+        },
+        { property: "og:title", content: `${name} — Vérification d'emails et CRM` },
+        {
+          property: "og:description",
+          content:
+            "Plateforme emailing tout-en-un : vérification d'adresses, score de qualité par contact, CRM. Gratuit et illimité.",
+        },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+    };
+  },
   component: Landing,
 });
 
 function Landing() {
   const { t, locale, setLocale } = useI18n();
+  const branding = Route.useLoaderData();
 
   const features = [
     { title: t("f1_t"), desc: t("f1_d") },
@@ -39,7 +48,7 @@ function Landing() {
     <div className="min-h-screen bg-background">
       <header className="border-b border-border/70">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-          <span className="text-lg font-semibold tracking-tight">{t("brand")}</span>
+          <span className="text-lg font-semibold tracking-tight">{branding.appName}</span>
           <nav className="flex items-center gap-3">
             <a href="#features" className="hidden text-sm text-muted-foreground hover:text-foreground sm:block">
               {t("nav_features")}
@@ -94,7 +103,7 @@ function Landing() {
 
       <footer className="border-t border-border/70 py-8">
         <div className="mx-auto max-w-6xl px-4 text-sm text-muted-foreground">
-          © {new Date().getFullYear()} {t("brand")}
+          © {new Date().getFullYear()} {branding.appName}
         </div>
       </footer>
     </div>
