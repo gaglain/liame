@@ -171,7 +171,9 @@ export const importListCsv = createServerFn({ method: "POST" })
     }));
 
     for (let i = 0; i < rows.length; i += 500) {
-      const { error } = await supabase.from("contacts").insert(rows.slice(i, i + 500));
+      const { error } = await supabase
+        .from("contacts")
+        .upsert(rows.slice(i, i + 500), { onConflict: "user_id,email", ignoreDuplicates: true });
       if (error) throw new Error(error.message);
     }
 
