@@ -246,7 +246,9 @@ export const importFromIntegration = createServerFn({ method: "POST" })
         in_crm: false,
       }));
       for (let i = 0; i < rows.length; i += 500) {
-        const { error: insertError } = await supabase.from("contacts").insert(rows.slice(i, i + 500));
+        const { error: insertError } = await supabase
+          .from("contacts")
+          .upsert(rows.slice(i, i + 500), { onConflict: "user_id,email", ignoreDuplicates: true });
         if (insertError) throw new Error(insertError.message);
       }
     }

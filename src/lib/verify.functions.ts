@@ -149,7 +149,7 @@ export const verifyEmails = createServerFn({ method: "POST" })
 
     const rows = results.map((r) => ({
       user_id: userId,
-      list_id: listId,
+      ...(listId ? { list_id: listId } : {}),
       email: r.email,
       status: r.status,
       score: r.score,
@@ -157,12 +157,14 @@ export const verifyEmails = createServerFn({ method: "POST" })
       is_disposable: r.is_disposable,
       is_role_account: r.is_role_account,
       mx_found: r.mx_found,
-      in_crm: false,
       verified_at: new Date().toISOString(),
     }));
 
+    // One contact per email address: an existing contact is refreshed, never duplicated.
     for (let i = 0; i < rows.length; i += 500) {
-      const { error: insertError } = await supabase.from("contacts").insert(rows.slice(i, i + 500));
+      const { error: insertError } = await supabase
+        .from("contacts")
+        .upsert(rows.slice(i, i + 500), { onConflict: "user_id,email" });
       if (insertError) throw new Error(insertError.message);
     }
 

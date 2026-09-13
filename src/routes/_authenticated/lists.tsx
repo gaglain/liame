@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
 import { createList, deleteList, emptyList, getLists, importListCsv, renameList } from "@/lib/lists.functions";
+import { getDuplicates, mergeDuplicates } from "@/lib/dedupe.functions";
 
 export const Route = createFileRoute("/_authenticated/lists")({
   head: () => ({
@@ -50,6 +51,19 @@ function Lists() {
 
   const { data, isLoading } = useQuery({ queryKey: ["lists"], queryFn: () => fetchLists({}) });
   const lists = data?.lists ?? [];
+
+  const fetchDuplicates = useServerFn(getDuplicates);
+  const merge = useServerFn(mergeDuplicates);
+  const { data: dupes } = useQuery({ queryKey: ["duplicates"], queryFn: () => fetchDuplicates({}) });
+
+  const mergeMutation = useMutation({
+    mutationFn: (key?: string) => merge({ data: key ? { key } : {} }),
+    onSuccess: (result) => {
+      toast.success(`${result.removed} ${t("dedupe_removed")}`);
+      void queryClient.invalidateQueries();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
 
   const refresh = () => queryClient.invalidateQueries();
 
@@ -282,6 +296,67 @@ function Lists() {
             <p className="text-xs text-muted-foreground">
               {data?.unassigned} {t("lists_unassigned")}
             </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("dedupe_title")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">{t("dedupe_sub")}</p>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Badge variant="outline">
+              {dupes?.total ?? 0} {t("dedupe_total")}
+            </Badge>
+            <Badge variant="outline" className="border-primary/30 bg-accent text-accent-foreground">
+              {dupes?.unique ?? 0} {t("dedupe_unique")}
+            </Badge>
+            <Badge variant="outline">
+              {dupes?.duplicateCount ?? 0} {t("dedupe_dupes")}
+            </Badge>
+          </div>
+
+          {(dupes?.groupCount ?? 0) === 0 && <p className="text-sm text-muted-foreground">{t("dedupe_none")}</p>}
+
+          {(dupes?.groupCount ?? 0) > 0 && (
+            <>
+              <Button
+                onClick={() => {
+                  if (confirm(t("dedupe_confirm"))) mergeMutation.mutate(undefined);
+                }}
+                disabled={mergeMutation.isPending}
+              >
+                {t("dedupe_merge_all")}
+              </Button>
+              <div className="space-y-2">
+                {(dupes?.groups ?? []).map((group) => (
+                  <div
+                    key={group.key}
+                    className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <p className="truncate text-sm font-medium">{group.primary.email}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {t("dedupe_keep")} · {group.duplicates.map((d) => d.email).join(", ")}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="sm:justify-self-end"
+                      onClick={() => {
+                        if (confirm(t("dedupe_confirm"))) mergeMutation.mutate(group.key);
+                      }}
+                      disabled={mergeMutation.isPending}
+                    >
+                      {t("dedupe_merge")}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
