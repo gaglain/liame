@@ -414,13 +414,22 @@ export const enrichContacts = createServerFn({ method: "POST" })
       ),
     ];
 
-    const siteByDomain = new Map<string, Awaited<ReturnType<typeof readSite>>>();
+    const siteByDomain = new Map<string, Site | null>();
+    const aiByDomain = new Map<string, AiProfile | null>();
     const chunkSize = 6;
     for (let i = 0; i < domains.length; i += chunkSize) {
       const chunk = domains.slice(i, i + chunkSize);
       const results = await Promise.all(chunk.map((domain) => readSite(domain)));
       chunk.forEach((domain, index) => siteByDomain.set(domain, results[index] ?? null));
+      const profiles = await Promise.all(
+        chunk.map((domain) => {
+          const site = siteByDomain.get(domain);
+          return site ? aiCompanyProfile(domain, site) : Promise.resolve(null);
+        }),
+      );
+      chunk.forEach((domain, index) => aiByDomain.set(domain, profiles[index] ?? null));
     }
+
 
     const companyIdByDomain = new Map<string, string>();
     if (data.linkCompanies && domains.length) {
