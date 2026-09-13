@@ -89,6 +89,8 @@ const groups: NavGroup[] = [
     items: [
       { to: "/dashboard", key: "nav_verifier", icon: MailCheck },
       { to: "/lists", key: "nav_lists", icon: ListChecks },
+      { to: "/enrichment", key: "nav_enrichment", icon: Sparkles },
+
       { to: "/crm", key: "nav_crm", icon: ContactRound },
     ],
   },
