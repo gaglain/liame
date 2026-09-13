@@ -52,6 +52,19 @@ function Lists() {
   const { data, isLoading } = useQuery({ queryKey: ["lists"], queryFn: () => fetchLists({}) });
   const lists = data?.lists ?? [];
 
+  const fetchDuplicates = useServerFn(getDuplicates);
+  const merge = useServerFn(mergeDuplicates);
+  const { data: dupes } = useQuery({ queryKey: ["duplicates"], queryFn: () => fetchDuplicates({}) });
+
+  const mergeMutation = useMutation({
+    mutationFn: (key?: string) => merge({ data: key ? { key } : {} }),
+    onSuccess: (result) => {
+      toast.success(`${result.removed} ${t("dedupe_removed")}`);
+      void queryClient.invalidateQueries();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   const refresh = () => queryClient.invalidateQueries();
 
   const createMutation = useMutation({
