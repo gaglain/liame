@@ -22,6 +22,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedDeliverabilityRouteImport } from './routes/_authenticated/deliverability'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedOverviewRouteImport } from './routes/_authenticated/overview'
+import { Route as AuthenticatedSegmentsTrackingRouteImport } from './routes/_authenticated/segments-tracking'
 import { Route as AuthenticatedSendsRouteImport } from './routes/_authenticated/sends'
 import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -98,6 +99,12 @@ const AuthenticatedOverviewRoute = AuthenticatedOverviewRouteImport.update({
   path: '/overview',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSegmentsTrackingRoute =
+  AuthenticatedSegmentsTrackingRouteImport.update({
+    id: '/segments-tracking',
+    path: '/segments-tracking',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSendsRoute = AuthenticatedSendsRouteImport.update({
   id: '/sends',
   path: '/sends',
@@ -153,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
   '/lists': typeof AuthenticatedListsRoute
   '/overview': typeof AuthenticatedOverviewRoute
+  '/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
   '/sends': typeof AuthenticatedSendsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -175,6 +183,7 @@ export interface FileRoutesByTo {
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
   '/lists': typeof AuthenticatedListsRoute
   '/overview': typeof AuthenticatedOverviewRoute
+  '/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
   '/sends': typeof AuthenticatedSendsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -199,6 +208,7 @@ export interface FileRoutesById {
   '/_authenticated/deliverability': typeof AuthenticatedDeliverabilityRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/overview': typeof AuthenticatedOverviewRoute
+  '/_authenticated/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
   '/_authenticated/sends': typeof AuthenticatedSendsRoute
   '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -223,6 +233,7 @@ export interface FileRouteTypes {
     | '/deliverability'
     | '/lists'
     | '/overview'
+    | '/segments-tracking'
     | '/sends'
     | '/sequences'
     | '/settings'
@@ -245,6 +256,7 @@ export interface FileRouteTypes {
     | '/deliverability'
     | '/lists'
     | '/overview'
+    | '/segments-tracking'
     | '/sends'
     | '/sequences'
     | '/settings'
@@ -268,6 +280,7 @@ export interface FileRouteTypes {
     | '/_authenticated/deliverability'
     | '/_authenticated/lists'
     | '/_authenticated/overview'
+    | '/_authenticated/segments-tracking'
     | '/_authenticated/sends'
     | '/_authenticated/sequences'
     | '/_authenticated/settings'
@@ -381,6 +394,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOverviewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/segments-tracking': {
+      id: '/_authenticated/segments-tracking'
+      path: '/segments-tracking'
+      fullPath: '/segments-tracking'
+      preLoaderRoute: typeof AuthenticatedSegmentsTrackingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/sends': {
       id: '/_authenticated/sends'
       path: '/sends'
@@ -451,6 +471,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDeliverabilityRoute: typeof AuthenticatedDeliverabilityRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedOverviewRoute: typeof AuthenticatedOverviewRoute
+  AuthenticatedSegmentsTrackingRoute: typeof AuthenticatedSegmentsTrackingRoute
   AuthenticatedSendsRoute: typeof AuthenticatedSendsRoute
   AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -468,6 +489,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDeliverabilityRoute: AuthenticatedDeliverabilityRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedOverviewRoute: AuthenticatedOverviewRoute,
+  AuthenticatedSegmentsTrackingRoute: AuthenticatedSegmentsTrackingRoute,
   AuthenticatedSendsRoute: AuthenticatedSendsRoute,
   AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
