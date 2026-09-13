@@ -117,6 +117,7 @@ const groups: NavGroup[] = [
     icon: Settings,
     items: [
       { to: "/settings", key: "nav_settings", icon: Settings },
+      { to: "/mailboxes", key: "nav_mailboxes", icon: MailCheck },
       { to: "/keys", key: "nav_keys", icon: KeyRound },
     ],
   },
