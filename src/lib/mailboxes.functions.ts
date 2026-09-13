@@ -177,3 +177,113 @@ export const testMailbox = createServerFn({ method: "POST" })
 
     return { ok: result.ok, detail: result.detail.slice(0, 400) };
   });
+
+/** DNS-over-HTTPS resolution (Google, Cloudflare fallback). */
+async function dns(name: string, type: string): Promise<string[]> {
+  const parse = (json: { Answer?: { data: string }[] }) =>
+    (json.Answer ?? []).map((a) => a.data.replace(/^"|"$/g, "").replace(/"\s+"/g, ""));
+  try {
+    const res = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${type}`);
+    if (res.ok) return parse(await res.json());
+  } catch {
+    /* fall through */
+  }
+  try {
+    const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, {
+      headers: { accept: "application/dns-json" },
+    });
+    if (res.ok) return parse(await res.json());
+  } catch {
+    /* ignore */
+  }
+  return [];
+}
+
+const DKIM_SELECTORS = [
+  "inboxly",
+  "default",
+  "google",
+  "selector1",
+  "selector2",
+  "mail",
+  "k1",
+  "s1",
+  "s2",
+  "brevo1",
+  "resend",
+  "smtp",
+  "dkim",
+  "mandrill",
+  "zmail",
+];
+
+/**
+ * Checks the SPF / DKIM / DMARC setup of the domain a mailbox sends from,
+ * against live DNS. Returns the records found plus a 0-100 readiness score.
+ */
+export const checkMailboxAuth = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.string().uuid(), selector: z.string().trim().max(60).optional() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: box } = await supabase
+      .from("mailboxes")
+      .select("id, from_email, smtp_host, provider")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!box) throw new Error("mailbox_not_found");
+
+    const domain = (box.from_email ?? "").split("@")[1]?.toLowerCase() ?? "";
+    if (!domain) throw new Error("invalid_from_email");
+
+    const selectors = data.selector?.trim() ? [data.selector.trim(), ...DKIM_SELECTORS] : DKIM_SELECTORS;
+
+    const [mxRecords, txtRecords, dmarcRecords] = await Promise.all([
+      dns(domain, "MX"),
+      dns(domain, "TXT"),
+      dns(`_dmarc.${domain}`, "TXT"),
+    ]);
+
+    let dkimRecord: string | null = null;
+    let dkimSelector: string | null = null;
+    for (const sel of selectors) {
+      const records = await dns(`${sel}._domainkey.${domain}`, "TXT");
+      const hit = records.find((r) => /p=[A-Za-z0-9+/=]{80,}/.test(r));
+      if (hit) {
+        dkimRecord = hit;
+        dkimSelector = sel;
+        break;
+      }
+    }
+
+    const spfRecord = txtRecords.find((r) => r.toLowerCase().startsWith("v=spf1")) ?? null;
+    const dmarcRecord = dmarcRecords.find((r) => r.toLowerCase().startsWith("v=dmarc1")) ?? null;
+    const policy = dmarcRecord?.match(/p=(none|quarantine|reject)/i)?.[1]?.toLowerCase() ?? null;
+    const spfLookups = spfRecord ? (spfRecord.match(/\b(include|a|mx|exists|redirect)[:=]/gi) ?? []).length : 0;
+    const keyBits = /p=([A-Za-z0-9+/=]+)/.exec(dkimRecord ?? "")?.[1]
+      ? Math.round((/p=([A-Za-z0-9+/=]+)/.exec(dkimRecord ?? "")![1]!.length * 6) / 100) * 100
+      : 0;
+
+    let score = 0;
+    if (mxRecords.length > 0) score += 20;
+    if (spfRecord) score += 25;
+    if (spfRecord && spfLookups <= 10) score += 5;
+    if (dkimRecord) score += 30;
+    if (dmarcRecord) score += policy === "reject" ? 20 : policy === "quarantine" ? 16 : 10;
+
+    return {
+      domain,
+      mx: mxRecords.slice(0, 5),
+      spf: spfRecord,
+      spfLookups,
+      dkim: dkimRecord,
+      dkimSelector,
+      dkimKeyBits: keyBits,
+      dmarc: dmarcRecord,
+      dmarcPolicy: policy,
+      score: Math.min(100, score),
+    };
+  });
