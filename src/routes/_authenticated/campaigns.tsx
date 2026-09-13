@@ -629,51 +629,89 @@ function Campaigns() {
           ) : (
             <div className="space-y-3">
               {visibleCampaigns.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium">{c.name}</p>
-                    <p className="truncate text-sm text-muted-foreground">{c.subject}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {projectName(c.project_id) ? `${projectName(c.project_id)} · ` : ""}
-                      {t(`camp_status_${c.status}`)} · {c.recipients_count} {t("camp_recipients")} ·{" "}
-                      {c.daily_limit}/{fr ? "jour" : "day"} · {String(c.send_hour).padStart(2, "0")}
-                      {fr ? "h" : ":00"} · {c.opens} {t("camp_opens")} · {c.clicks} {t("camp_clicks")}
-                      {c.attachments && Array.isArray(c.attachments) && c.attachments.length > 0
-                        ? ` · ${c.attachments.length} ${fr ? "pièce(s) jointe(s)" : "attachment(s)"}`
-                        : ""}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      disabled={scheduleMutation.isPending}
-                      onClick={() =>
-                        scheduleMutation.mutate({
-                          id: c.id,
-                          dailyLimit: c.daily_limit || 100,
-                          sendHour: c.send_hour ?? 9,
-                        })
-                      }
-                    >
-                      {fr ? "Planifier l'envoi" : "Schedule sending"}
-                    </Button>
-                    <Button size="sm" variant="outline" asChild>
-                      <Link to="/campaign/$id" params={{ id: c.id }}>
-                        {fr ? "Résultats" : "Results"}
-                      </Link>
-                    </Button>
-                    {c.status === "scheduled" && (
-                      <Button size="sm" variant="outline" onClick={() => pauseMutation.mutate(c.id)}>
-                        {fr ? "Mettre en pause" : "Pause"}
+                <div key={c.id} className="rounded-lg border border-border p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium">{c.name}</p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {fr ? "Objet" : "Subject"} : {c.subject}
+                      </p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {fr ? "Liste" : "List"} : {listName(c.list_id) ?? t("camp_all_contacts")}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {projectName(c.project_id) ? `${projectName(c.project_id)} · ` : ""}
+                        {t(`camp_status_${c.status}`)} · {c.recipients_count} {t("camp_recipients")} ·{" "}
+                        {c.daily_limit}/{fr ? "jour" : "day"} · {String(c.send_hour).padStart(2, "0")}
+                        {fr ? "h" : ":00"} · {c.opens} {t("camp_opens")} · {c.clicks} {t("camp_clicks")}
+                        {c.attachments && Array.isArray(c.attachments) && c.attachments.length > 0
+                          ? ` · ${c.attachments.length} ${fr ? "pièce(s) jointe(s)" : "attachment(s)"}`
+                          : ""}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        disabled={scheduleMutation.isPending}
+                        onClick={() =>
+                          scheduleMutation.mutate({
+                            id: c.id,
+                            dailyLimit: c.daily_limit || 100,
+                            sendHour: c.send_hour ?? 9,
+                          })
+                        }
+                      >
+                        {fr ? "Planifier l'envoi" : "Schedule sending"}
                       </Button>
-                    )}
-                    <Button size="sm" variant="ghost" onClick={() => deleteMutation.mutate(c.id)}>
-                      {t("delete")}
-                    </Button>
+                      <Button size="sm" variant="outline" onClick={() => startEdit(c)}>
+                        {fr ? "Modifier" : "Edit"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setPreviewId(previewId === c.id ? null : c.id)}
+                      >
+                        {previewId === c.id
+                          ? fr
+                            ? "Masquer le message"
+                            : "Hide message"
+                          : fr
+                            ? "Voir le message"
+                            : "View message"}
+                      </Button>
+                      <Button size="sm" variant="outline" asChild>
+                        <Link to="/campaign/$id" params={{ id: c.id }}>
+                          {fr ? "Résultats" : "Results"}
+                        </Link>
+                      </Button>
+                      {c.status === "scheduled" && (
+                        <Button size="sm" variant="outline" onClick={() => pauseMutation.mutate(c.id)}>
+                          {fr ? "Mettre en pause" : "Pause"}
+                        </Button>
+                      )}
+                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => deleteMutation.mutate(c.id)}>
+                        {t("delete")}
+                      </Button>
+                    </div>
                   </div>
+                  {previewId === c.id && (
+                    <div className="mt-3 space-y-2 rounded-md border border-border bg-surface p-3">
+                      {c.preheader && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("camp_preheader")} : {c.preheader}
+                        </p>
+                      )}
+                      {c.html_body ? (
+                        <iframe
+                          title={c.name}
+                          srcDoc={c.html_body}
+                          className="h-[420px] w-full rounded-md border border-border bg-card"
+                        />
+                      ) : (
+                        <pre className="whitespace-pre-wrap text-sm text-foreground">{c.body}</pre>
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
