@@ -155,6 +155,7 @@ function Campaigns() {
       setBlocks([]);
       setClassicHtml("");
       setAttachments([]);
+      setEditId(null);
       toast.success(t("camp_saved"));
       invalidate();
     },
