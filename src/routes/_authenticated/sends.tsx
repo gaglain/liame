@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
 import { getSends } from "@/lib/sends.functions";
+import { sendDueEmails } from "@/lib/dispatch.functions";
 
 export const Route = createFileRoute("/_authenticated/sends")({
   head: () => ({
@@ -53,6 +55,8 @@ function formatDate(value: string | null, locale: string) {
 function Sends() {
   const { t, locale } = useI18n();
   const fetchSends = useServerFn(getSends);
+  const dispatch = useServerFn(sendDueEmails);
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<StatusFilter>("all");
   const [campaignId, setCampaignId] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -76,6 +80,15 @@ function Sends() {
   const sends = data?.sends ?? [];
   const counts = data?.counts ?? {};
 
+  const dispatchMutation = useMutation({
+    mutationFn: () => dispatch({ data: { max: 200 } }),
+    onSuccess: (result) => {
+      toast.success(`${result.sent} ${t("sends_dispatch_done")}${result.failed ? ` · ${result.failed} ${t("sends_dispatch_failed")}` : ""}`);
+      void queryClient.invalidateQueries();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   const toggleSort = (key: SortKey) => {
     if (sort === key) setDirection((d) => (d === "asc" ? "desc" : "asc"));
     else {
@@ -85,7 +98,7 @@ function Sends() {
   };
 
   const exportCsv = () => {
-    const header = ["email", "campaign", "status", "scheduled_for", "sent_at", "opened_at", "clicked_at"];
+    const header = ["email", "campaign", "status", "scheduled_for", "sent_at", "opened_at", "clicked_at", "opens", "clicks", "last_click_url"];
     const lines = sends.map((s) =>
       [
         s.email,
@@ -95,6 +108,9 @@ function Sends() {
         s.sent_at ?? "",
         s.opened_at ?? "",
         s.clicked_at ?? "",
+        s.opens_count ?? 0,
+        s.clicks_count ?? 0,
+        s.last_click_url ?? "",
       ]
         .map((v) => `"${String(v).replace(/"/g, '""')}"`)
         .join(","),
@@ -119,8 +135,8 @@ function Sends() {
         {[
           { label: t("sends_total"), value: data?.total ?? 0 },
           { label: t("st_sent"), value: counts["sent"] ?? 0 },
-          { label: t("camp_opens"), value: data?.opened ?? 0 },
-          { label: t("camp_clicks"), value: data?.clicked ?? 0 },
+          { label: t("camp_opens"), value: `${data?.opened ?? 0} / ${data?.totalOpens ?? 0}` },
+          { label: t("camp_clicks"), value: `${data?.clicked ?? 0} / ${data?.totalClicks ?? 0}` },
         ].map((s) => (
           <Card key={s.label} style={{ boxShadow: "var(--shadow-card)" }}>
             <CardContent className="pt-6">
@@ -134,9 +150,14 @@ function Sends() {
       <Card style={{ boxShadow: "var(--shadow-card)" }}>
         <CardHeader className="gap-3 sm:flex sm:items-center sm:justify-between">
           <CardTitle>{t("sends_log")}</CardTitle>
-          <Button variant="outline" size="sm" onClick={exportCsv} disabled={sends.length === 0}>
-            {t("dash_export")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => dispatchMutation.mutate()} disabled={dispatchMutation.isPending}>
+              {t("sends_dispatch")}
+            </Button>
+            <Button variant="outline" size="sm" onClick={exportCsv} disabled={sends.length === 0}>
+              {t("dash_export")}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
@@ -221,9 +242,9 @@ function Sends() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {[send.opened_at ? t("st_opened") : null, send.clicked_at ? t("st_clicked") : null]
-                        .filter(Boolean)
-                        .join(" · ") || "—"}
+                      {send.opens_count || send.clicks_count
+                        ? `${send.opens_count ?? 0} ${t("sends_opens_short")} · ${send.clicks_count ?? 0} ${t("sends_clicks_short")}`
+                        : "—"}
                     </TableCell>
                     <TableCell className="text-right">
                       <Link
