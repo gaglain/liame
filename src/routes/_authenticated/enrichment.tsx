@@ -86,22 +86,45 @@ function Enrichment() {
     setSelected((prev) => (prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id]));
 
   const csv = useMemo(() => {
-    const header = ["email", "first_name", "last_name", "company", "website", "company_linkedin", "linkedin_search"];
+    const header = [
+      "email",
+      "first_name",
+      "last_name",
+      "job_title",
+      "company",
+      "industry",
+      "city",
+      "country",
+      "confidence",
+      "website",
+      "company_linkedin",
+      "linkedin_search",
+      "google_search",
+      "twitter",
+    ];
     const lines = contacts.map((row) =>
       [
         row.email,
         row.first_name ?? "",
         row.last_name ?? "",
+        row.job_title ?? "",
         row.company_name ?? "",
+        row.industry ?? "",
+        row.city ?? "",
+        row.country ?? "",
+        row.confidence ?? "",
         row.company_website ?? "",
         row.company_linkedin ?? "",
         row.linkedin_search ?? "",
+        row.google_search ?? "",
+        row.twitter_url ?? "",
       ]
         .map((value) => `"${String(value).replace(/"/g, '""')}"`)
         .join(","),
     );
     return [header.join(","), ...lines].join("\n");
   }, [contacts]);
+
 
   const download = () => {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -214,14 +237,19 @@ function Enrichment() {
               <p className="text-sm text-muted-foreground">{t("enr_empty")}</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[820px] text-sm">
+                <table className="w-full min-w-[1080px] text-sm">
                   <thead>
                     <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
                       <th className="w-8 py-2" />
                       <th className="py-2">{t("enr_email")}</th>
                       <th className="py-2">{t("enr_name")}</th>
+                      <th className="py-2">{t("enr_job")}</th>
                       <th className="py-2">{t("enr_company")}</th>
+                      <th className="py-2">{t("enr_industry")}</th>
+                      <th className="py-2">{t("enr_city")}</th>
+                      <th className="py-2">{t("enr_confidence")}</th>
                       <th className="py-2">{t("enr_links")}</th>
+
                     </tr>
                   </thead>
                   <tbody>
@@ -239,6 +267,7 @@ function Enrichment() {
                           )}
                         </td>
                         <td className="py-2">{[row.first_name, row.last_name].filter(Boolean).join(" ") || "—"}</td>
+                        <td className="py-2">{row.job_title ?? "—"}</td>
                         <td className="py-2">
                           <div>{row.company_name ?? "—"}</div>
                           {row.company_website ? (
@@ -252,6 +281,23 @@ function Enrichment() {
                             </a>
                           ) : null}
                         </td>
+                        <td className="py-2">{row.industry ?? "—"}</td>
+                        <td className="py-2">
+                          {row.city ?? "—"}
+                          {row.country ? <div className="text-xs text-muted-foreground">{row.country}</div> : null}
+                        </td>
+                        <td className="py-2">
+                          {row.confidence == null ? (
+                            "—"
+                          ) : (
+                            <Badge
+                              variant={row.confidence >= 70 ? "default" : row.confidence >= 45 ? "secondary" : "outline"}
+                            >
+                              {row.confidence}%
+                            </Badge>
+                          )}
+                        </td>
+
                         <td className="py-2">
                           <div className="flex flex-wrap gap-2">
                             {row.linkedin_search ? (
@@ -272,6 +318,26 @@ function Enrichment() {
                                 rel="noreferrer"
                               >
                                 {t("enr_company_linkedin")} <ExternalLink className="h-3 w-3" />
+                              </a>
+                            ) : null}
+                            {row.google_search ? (
+                              <a
+                                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                                href={row.google_search}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {t("enr_google")} <ExternalLink className="h-3 w-3" />
+                              </a>
+                            ) : null}
+                            {row.twitter_url ? (
+                              <a
+                                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                                href={row.twitter_url}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {t("enr_twitter")} <ExternalLink className="h-3 w-3" />
                               </a>
                             ) : null}
                           </div>
