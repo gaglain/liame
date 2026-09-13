@@ -535,8 +535,13 @@ function Campaigns() {
               }
               onClick={() => saveMutation.mutate()}
             >
-              {t("camp_save")}
+              {editId ? (fr ? "Enregistrer les modifications" : "Save changes") : t("camp_save")}
             </Button>
+            {editId && (
+              <Button variant="outline" onClick={cancelEdit}>
+                {fr ? "Annuler la modification" : "Cancel editing"}
+              </Button>
+            )}
             <Input
               className="w-56"
               placeholder={fr ? "Nom du modèle" : "Template name"}
