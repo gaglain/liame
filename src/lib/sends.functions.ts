@@ -20,7 +20,7 @@ export const getSends = createServerFn({ method: "POST" })
     let query = supabase
       .from("campaign_recipients")
       .select(
-        "id, email, status, variant, scheduled_for, send_day, sent_at, opened_at, clicked_at, error, campaign_id, contact_id, campaigns(name, subject)",
+        "id, email, status, variant, scheduled_for, send_day, sent_at, opened_at, clicked_at, opens_count, clicks_count, last_click_url, error, campaign_id, contact_id, campaigns(name, subject)",
       )
       .eq("user_id", userId)
       .order(data.sort, { ascending: data.direction === "asc", nullsFirst: false })
@@ -35,7 +35,7 @@ export const getSends = createServerFn({ method: "POST" })
 
     const { data: all } = await supabase
       .from("campaign_recipients")
-      .select("status, opened_at, clicked_at")
+      .select("status, opened_at, clicked_at, opens_count, clicks_count")
       .eq("user_id", userId)
       .limit(50000);
 
@@ -56,6 +56,8 @@ export const getSends = createServerFn({ method: "POST" })
       total: (all ?? []).length,
       opened: (all ?? []).filter((r) => r.opened_at).length,
       clicked: (all ?? []).filter((r) => r.clicked_at).length,
+      totalOpens: (all ?? []).reduce((sum, r) => sum + (r.opens_count ?? 0), 0),
+      totalClicks: (all ?? []).reduce((sum, r) => sum + (r.clicks_count ?? 0), 0),
       campaigns: campaigns ?? [],
     };
   });

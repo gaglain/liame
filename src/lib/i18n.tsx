@@ -170,6 +170,11 @@ const dict: Dict = {
   lists_imported: { fr: "importés", en: "imported" },
   lists_skipped: { fr: "doublons ignorés", en: "duplicates skipped" },
   lists_unassigned: { fr: "contacts sans liste.", en: "contacts without a list." },
+  sends_dispatch: { fr: "Envoyer les emails dus", en: "Send due emails" },
+  sends_dispatch_done: { fr: "emails envoyés avec suivi réel", en: "emails sent with real tracking" },
+  sends_dispatch_failed: { fr: "échecs", en: "failed" },
+  sends_opens_short: { fr: "ouv.", en: "opens" },
+  sends_clicks_short: { fr: "clics", en: "clicks" },
   dedupe_title: { fr: "Dédoublonnage des contacts", en: "Contact deduplication" },
   dedupe_sub: {
     fr: "Une seule fiche par adresse email. Les variantes (points Gmail, alias +tag) sont regroupées.",

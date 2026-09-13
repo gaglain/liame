@@ -192,48 +192,63 @@ export type Database = {
         Row: {
           campaign_id: string
           clicked_at: string | null
+          clicks_count: number
           contact_id: string | null
           created_at: string
           email: string
           error: string | null
           id: string
+          last_click_url: string | null
           opened_at: string | null
+          opens_count: number
+          provider_message_id: string | null
           scheduled_for: string
           send_day: string
           sent_at: string | null
           status: string
+          track_token: string | null
           user_id: string
           variant: string
         }
         Insert: {
           campaign_id: string
           clicked_at?: string | null
+          clicks_count?: number
           contact_id?: string | null
           created_at?: string
           email: string
           error?: string | null
           id?: string
+          last_click_url?: string | null
           opened_at?: string | null
+          opens_count?: number
+          provider_message_id?: string | null
           scheduled_for?: string
           send_day?: string
           sent_at?: string | null
           status?: string
+          track_token?: string | null
           user_id: string
           variant?: string
         }
         Update: {
           campaign_id?: string
           clicked_at?: string | null
+          clicks_count?: number
           contact_id?: string | null
           created_at?: string
           email?: string
           error?: string | null
           id?: string
+          last_click_url?: string | null
           opened_at?: string | null
+          opens_count?: number
+          provider_message_id?: string | null
           scheduled_for?: string
           send_day?: string
           sent_at?: string | null
           status?: string
+          track_token?: string | null
           user_id?: string
           variant?: string
         }
@@ -1140,7 +1155,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      track_email_event: {
+        Args: { _kind: string; _token: string; _url?: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

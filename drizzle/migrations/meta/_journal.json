@@ -106,6 +106,13 @@
       "when": 1789287717947,
       "tag": "0014_unique_contact_email",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1789288021958,
+      "tag": "0015_email_open_click_tracking",
+      "breakpoints": true
     }
   ]
 }
