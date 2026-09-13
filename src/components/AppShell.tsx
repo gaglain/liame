@@ -13,6 +13,7 @@ import {
   MailCheck,
   Menu,
   Megaphone,
+  MousePointerClick,
   Send,
   Settings,
   ShieldCheck,
@@ -50,6 +51,7 @@ type AppPath =
   | "/dashboard"
   | "/campaigns"
   | "/sends"
+  | "/contacts-tracking"
   | "/sequences"
   | "/crm"
   | "/lists"
@@ -71,6 +73,7 @@ const groups: NavGroup[] = [
     items: [
       { to: "/campaigns", key: "nav_campaigns", icon: Send },
       { to: "/sends", key: "nav_sends", icon: MailCheck },
+      { to: "/contacts-tracking", key: "nav_contacts_tracking", icon: MousePointerClick },
       { to: "/sequences", key: "nav_sequences", icon: ListChecks },
       { to: "/ai", key: "nav_ai", icon: Bot },
     ],
