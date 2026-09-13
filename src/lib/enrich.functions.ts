@@ -358,7 +358,16 @@ export const getEnrichment = createServerFn({ method: "GET" })
         company_website: (custom["company_website"] as string | undefined) ?? null,
         company_linkedin: (custom["company_linkedin"] as string | undefined) ?? null,
         linkedin_search: (custom["linkedin_search"] as string | undefined) ?? null,
+        google_search: (custom["google_search"] as string | undefined) ?? null,
+        twitter_url:
+          (custom["twitter_url"] as string | undefined) ?? (custom["twitter_search"] as string | undefined) ?? null,
+        city: (custom["city"] as string | undefined) ?? null,
+        country: (custom["country"] as string | undefined) ?? null,
+        industry: (custom["industry"] as string | undefined) ?? null,
+        job_title: (custom["job_title"] as string | undefined) ?? null,
+        confidence: (custom["confidence"] as number | undefined) ?? null,
         job_hint: (custom["job_hint"] as string | undefined) ?? null,
+
       };
     });
 
