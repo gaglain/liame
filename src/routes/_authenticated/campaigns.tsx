@@ -317,7 +317,9 @@ function Campaigns() {
     <AppShell>
       <Card style={{ boxShadow: "var(--shadow-card)" }}>
         <CardHeader>
-          <CardTitle>{t("camp_new")}</CardTitle>
+          <CardTitle>
+            {editId ? (fr ? "Modifier la campagne" : "Edit campaign") : t("camp_new")}
+          </CardTitle>
           <p className="text-sm text-muted-foreground">
             {fr
               ? "Composez avec l'éditeur visuel ou l'éditeur classique, ajoutez vos pièces jointes et fixez un quota d'envoi journalier."
