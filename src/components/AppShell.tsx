@@ -67,6 +67,7 @@ type AppPath =
   | "/ai"
   | "/analytics"
   | "/settings"
+  | "/mailboxes"
   | "/keys";
 
 type NavItem = { to: AppPath; key: string; icon: LucideIcon };
@@ -116,6 +117,7 @@ const groups: NavGroup[] = [
     icon: Settings,
     items: [
       { to: "/settings", key: "nav_settings", icon: Settings },
+      { to: "/mailboxes", key: "nav_mailboxes", icon: MailCheck },
       { to: "/keys", key: "nav_keys", icon: KeyRound },
     ],
   },
