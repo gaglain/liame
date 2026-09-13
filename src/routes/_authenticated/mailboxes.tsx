@@ -36,7 +36,7 @@ export const Route = createFileRoute("/_authenticated/mailboxes")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: MailboxesPage;
+  component: MailboxesPage,
 });
 
 const PROVIDERS = [
