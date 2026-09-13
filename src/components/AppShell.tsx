@@ -16,6 +16,7 @@ import {
   MousePointerClick,
   Send,
   Settings,
+  Tags,
   ShieldCheck,
   UsersRound,
   X,
@@ -52,6 +53,7 @@ type AppPath =
   | "/campaigns"
   | "/sends"
   | "/contacts-tracking"
+  | "/segments-tracking"
   | "/sequences"
   | "/crm"
   | "/lists"
@@ -74,6 +76,7 @@ const groups: NavGroup[] = [
       { to: "/campaigns", key: "nav_campaigns", icon: Send },
       { to: "/sends", key: "nav_sends", icon: MailCheck },
       { to: "/contacts-tracking", key: "nav_contacts_tracking", icon: MousePointerClick },
+      { to: "/segments-tracking", key: "nav_segments_tracking", icon: Tags },
       { to: "/sequences", key: "nav_sequences", icon: ListChecks },
       { to: "/ai", key: "nav_ai", icon: Bot },
     ],
