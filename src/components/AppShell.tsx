@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ContactRound,
   Gauge,
+  KeyRound,
   ListChecks,
   MailCheck,
   Menu,
@@ -65,7 +66,8 @@ type AppPath =
   | "/authentication"
   | "/ai"
   | "/analytics"
-  | "/settings";
+  | "/settings"
+  | "/keys";
 
 type NavItem = { to: AppPath; key: string; icon: LucideIcon };
 type NavGroup = { key: string; icon: LucideIcon; items: NavItem[] };
