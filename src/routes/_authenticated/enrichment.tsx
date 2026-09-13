@@ -267,6 +267,7 @@ function Enrichment() {
                           )}
                         </td>
                         <td className="py-2">{[row.first_name, row.last_name].filter(Boolean).join(" ") || "—"}</td>
+                        <td className="py-2">{row.job_title ?? "—"}</td>
                         <td className="py-2">
                           <div>{row.company_name ?? "—"}</div>
                           {row.company_website ? (
@@ -280,6 +281,23 @@ function Enrichment() {
                             </a>
                           ) : null}
                         </td>
+                        <td className="py-2">{row.industry ?? "—"}</td>
+                        <td className="py-2">
+                          {row.city ?? "—"}
+                          {row.country ? <div className="text-xs text-muted-foreground">{row.country}</div> : null}
+                        </td>
+                        <td className="py-2">
+                          {row.confidence == null ? (
+                            "—"
+                          ) : (
+                            <Badge
+                              variant={row.confidence >= 70 ? "default" : row.confidence >= 45 ? "secondary" : "outline"}
+                            >
+                              {row.confidence}%
+                            </Badge>
+                          )}
+                        </td>
+
                         <td className="py-2">
                           <div className="flex flex-wrap gap-2">
                             {row.linkedin_search ? (
