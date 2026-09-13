@@ -115,7 +115,9 @@ export const Route = createFileRoute("/api/public/v1/contacts")({
           }));
 
         for (let i = 0; i < rows.length; i += 500) {
-          const { error } = await auth.supabaseAdmin.from("contacts").insert(rows.slice(i, i + 500));
+          const { error } = await auth.supabaseAdmin
+            .from("contacts")
+            .upsert(rows.slice(i, i + 500), { onConflict: "user_id,email", ignoreDuplicates: true });
           if (error) return json({ error: error.message }, 500);
         }
 
