@@ -320,6 +320,26 @@ function Enrichment() {
                                 {t("enr_company_linkedin")} <ExternalLink className="h-3 w-3" />
                               </a>
                             ) : null}
+                            {row.google_search ? (
+                              <a
+                                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                                href={row.google_search}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {t("enr_google")} <ExternalLink className="h-3 w-3" />
+                              </a>
+                            ) : null}
+                            {row.twitter_url ? (
+                              <a
+                                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                                href={row.twitter_url}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {t("enr_twitter")} <ExternalLink className="h-3 w-3" />
+                              </a>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
