@@ -238,6 +238,7 @@ const dict: Dict = {
   camp_opens: { fr: "ouvertures", en: "opens" },
   nav_sends: { fr: "Envois", en: "Sends" },
   nav_contacts_tracking: { fr: "Suivi par contact", en: "Contact tracking" },
+  nav_segments_tracking: { fr: "Suivi par segment", en: "Segment tracking" },
   ctrack_title: { fr: "Suivi par contact", en: "Contact tracking" },
   ctrack_sub: {
     fr: "Ouvertures, clics et historique complet par adresse email, liés aux statistiques de vos envois.",
