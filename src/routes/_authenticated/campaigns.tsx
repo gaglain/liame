@@ -67,6 +67,8 @@ function Campaigns() {
   const [blocks, setBlocks] = useState<EmailBlock[]>([]);
   const [classicHtml, setClassicHtml] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
     subject: "",
