@@ -57,6 +57,8 @@ type AppPath =
   | "/sequences"
   | "/crm"
   | "/lists"
+  | "/enrichment"
+
   | "/deliverability"
   | "/authentication"
   | "/ai"
