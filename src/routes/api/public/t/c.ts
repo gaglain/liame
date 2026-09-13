@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/public/t/c")({
           await supabaseAdmin.rpc("track_email_event", {
             _token: token,
             _kind: "click",
-            _url: destination?.toString().slice(0, 500) ?? null,
+            ...(destination ? { _url: destination.toString().slice(0, 500) } : {}),
           });
         }
 
