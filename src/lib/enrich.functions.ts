@@ -452,16 +452,36 @@ export const enrichContacts = createServerFn({ method: "POST" })
       const domain = row.email.split("@")[1]?.toLowerCase() ?? "";
       const professional = Boolean(domain) && !FREE_DOMAINS.has(domain);
       const site = professional ? (siteByDomain.get(domain) ?? null) : null;
+      const ai = professional ? (aiByDomain.get(domain) ?? null) : null;
       const guess = guessName(row.email);
 
-      const companyName = professional ? (site?.name ?? companyFromDomain(domain)) : null;
+      const companyName = professional ? (ai?.company_name ?? site?.name ?? companyFromDomain(domain)) : null;
       const fullName = [guess.first, guess.last].filter(Boolean).join(" ");
       const personQuery = [fullName || row.email.split("@")[0], companyName].filter(Boolean).join(" ");
+      const city = ai?.city ?? site?.city ?? null;
+      const industry = ai?.industry ?? null;
+      const jobTitle = jobFromLocal(row.email);
+
+      // Confidence: what we actually verified, not what we guessed.
+      let confidence = 20;
+      if (professional) confidence += 15;
+      if (site?.website) confidence += 15;
+      if (site?.name || ai?.company_name) confidence += 10;
+      if (guess.first && guess.last) confidence += 15;
+      else if (guess.first || guess.last) confidence += 7;
+      if (city) confidence += 8;
+      if (industry) confidence += 8;
+      if (site?.linkedin) confidence += 7;
+      if (jobTitle) confidence += 5;
+      if (guess.role) confidence -= 15;
+      if (ai?.confidence) confidence = Math.round((confidence + ai.confidence) / 2 + 5);
+      confidence = Math.max(5, Math.min(99, confidence));
 
       const custom: Record<string, Json> = { ...(row.custom_fields ?? {}) };
       custom["enriched_at"] = new Date().toISOString();
-      custom["enrichment_source"] = "free";
+      custom["enrichment_source"] = ai ? "web+ai" : "web";
       custom["email_type"] = guess.role ? "role" : professional ? "professional" : "personal";
+      custom["confidence"] = confidence;
       if (companyName) {
         custom["company_name"] = companyName;
         custom["company_domain"] = domain;
@@ -469,14 +489,25 @@ export const enrichContacts = createServerFn({ method: "POST" })
       }
       if (site?.website) custom["company_website"] = site.website;
       if (site?.description) custom["company_description"] = site.description.slice(0, 300);
+      if (city) custom["city"] = city;
+      if (site?.postalCode) custom["postal_code"] = site.postalCode;
+      if (ai?.country) custom["country"] = ai.country;
+      if (industry) custom["industry"] = industry;
+      if (jobTitle) custom["job_title"] = jobTitle;
+      if (site?.twitter) custom["twitter_url"] = site.twitter;
+      else if (companyName) custom["twitter_search"] = twitterSearchUrl(companyName);
       if (site?.linkedin) {
         custom["company_linkedin"] = site.linkedin;
         linkedinFound += 1;
       } else if (companyName) {
         custom["company_linkedin_search"] = linkedinCompanyUrl(companyName);
       }
-      if (!guess.role) custom["linkedin_search"] = linkedinPeopleUrl(personQuery);
+      if (!guess.role) {
+        custom["linkedin_search"] = linkedinPeopleUrl(personQuery);
+        custom["google_search"] = googleSearchUrl(`${personQuery} linkedin`);
+      }
       if (guess.role) custom["job_hint"] = "generic";
+
 
       const patch: Record<string, unknown> = { custom_fields: custom };
       if (!row.first_name && guess.first) {
