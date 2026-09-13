@@ -242,6 +242,57 @@ function Campaigns() {
   const templates = library?.templates ?? [];
   const media = library?.media ?? [];
   const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name ?? null;
+  const listName = (id: string | null) => lists.find((l) => l.id === id)?.name ?? null;
+
+  const startEdit = (c: (typeof campaigns)[number]) => {
+    setEditId(c.id);
+    const isVisual = c.editor_mode !== "classic";
+    setMode(isVisual ? "visual" : "classic");
+    if (isVisual) setBlocks(((c.design as unknown as EmailBlock[]) ?? []).slice(0, 200));
+    else setClassicHtml(c.html_body ?? c.body ?? "");
+    setAttachments(((c.attachments as unknown as Attachment[]) ?? []).slice(0, 10));
+    setForm({
+      name: c.name ?? "",
+      subject: c.subject ?? "",
+      subjectB: c.subject_b ?? "",
+      preheader: c.preheader ?? "",
+      fromName: c.from_name ?? "",
+      replyTo: c.reply_to ?? "",
+      listId: c.list_id ?? "",
+      projectId: c.project_id ?? "",
+      scheduledAt: c.scheduled_at ? new Date(c.scheduled_at).toISOString().slice(0, 16) : "",
+      dailyLimit: String(c.daily_limit ?? 100),
+      sendHour: String(c.send_hour ?? 9),
+      sequenceId: c.sequence_id ?? "",
+      sequenceDelayDays: String(c.sequence_delay_days ?? 0),
+      senderIdentityId: c.sender_identity_id ?? "",
+      mailboxId: c.mailbox_id ?? "",
+      abEnabled: Boolean(c.ab_enabled),
+      abSplit: String(c.ab_split ?? 50),
+      bodyB: c.body_b ?? "",
+    });
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    toast.success(fr ? "Campagne chargée pour modification." : "Campaign loaded for editing.");
+  };
+
+  const cancelEdit = () => {
+    setEditId(null);
+    setBlocks([]);
+    setClassicHtml("");
+    setAttachments([]);
+    setForm((prev) => ({
+      ...prev,
+      name: "",
+      subject: "",
+      subjectB: "",
+      preheader: "",
+      fromName: "",
+      replyTo: "",
+      listId: "",
+      scheduledAt: "",
+      bodyB: "",
+    }));
+  };
   const visibleCampaigns = filterProject
     ? campaigns.filter((c) => (filterProject === "none" ? !c.project_id : c.project_id === filterProject))
     : campaigns;
