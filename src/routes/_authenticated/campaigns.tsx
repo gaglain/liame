@@ -114,6 +114,7 @@ function Campaigns() {
     mutationFn: () =>
       save({
         data: {
+          ...(editId ? { id: editId } : {}),
           name: form.name.trim(),
           subject: form.subject.trim(),
           body: plain || form.subject.trim(),
