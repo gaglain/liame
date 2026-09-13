@@ -23,6 +23,7 @@ import { Route as AuthenticatedDeliverabilityRouteImport } from './routes/_authe
 import { Route as AuthenticatedEnrichmentRouteImport } from './routes/_authenticated/enrichment'
 import { Route as AuthenticatedKeysRouteImport } from './routes/_authenticated/keys'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
+import { Route as AuthenticatedMailboxesRouteImport } from './routes/_authenticated/mailboxes'
 import { Route as AuthenticatedOverviewRouteImport } from './routes/_authenticated/overview'
 import { Route as AuthenticatedSegmentsTrackingRouteImport } from './routes/_authenticated/segments-tracking'
 import { Route as AuthenticatedSendsRouteImport } from './routes/_authenticated/sends'
@@ -106,6 +107,11 @@ const AuthenticatedListsRoute = AuthenticatedListsRouteImport.update({
   path: '/lists',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMailboxesRoute = AuthenticatedMailboxesRouteImport.update({
+  id: '/mailboxes',
+  path: '/mailboxes',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedOverviewRoute = AuthenticatedOverviewRouteImport.update({
   id: '/overview',
   path: '/overview',
@@ -173,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/enrichment': typeof AuthenticatedEnrichmentRoute
   '/keys': typeof AuthenticatedKeysRoute
   '/lists': typeof AuthenticatedListsRoute
+  '/mailboxes': typeof AuthenticatedMailboxesRoute
   '/overview': typeof AuthenticatedOverviewRoute
   '/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
   '/sends': typeof AuthenticatedSendsRoute
@@ -198,6 +205,7 @@ export interface FileRoutesByTo {
   '/enrichment': typeof AuthenticatedEnrichmentRoute
   '/keys': typeof AuthenticatedKeysRoute
   '/lists': typeof AuthenticatedListsRoute
+  '/mailboxes': typeof AuthenticatedMailboxesRoute
   '/overview': typeof AuthenticatedOverviewRoute
   '/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
   '/sends': typeof AuthenticatedSendsRoute
@@ -225,6 +233,7 @@ export interface FileRoutesById {
   '/_authenticated/enrichment': typeof AuthenticatedEnrichmentRoute
   '/_authenticated/keys': typeof AuthenticatedKeysRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
+  '/_authenticated/mailboxes': typeof AuthenticatedMailboxesRoute
   '/_authenticated/overview': typeof AuthenticatedOverviewRoute
   '/_authenticated/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
   '/_authenticated/sends': typeof AuthenticatedSendsRoute
@@ -252,6 +261,7 @@ export interface FileRouteTypes {
     | '/enrichment'
     | '/keys'
     | '/lists'
+    | '/mailboxes'
     | '/overview'
     | '/segments-tracking'
     | '/sends'
@@ -277,6 +287,7 @@ export interface FileRouteTypes {
     | '/enrichment'
     | '/keys'
     | '/lists'
+    | '/mailboxes'
     | '/overview'
     | '/segments-tracking'
     | '/sends'
@@ -303,6 +314,7 @@ export interface FileRouteTypes {
     | '/_authenticated/enrichment'
     | '/_authenticated/keys'
     | '/_authenticated/lists'
+    | '/_authenticated/mailboxes'
     | '/_authenticated/overview'
     | '/_authenticated/segments-tracking'
     | '/_authenticated/sends'
@@ -425,6 +437,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedListsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/mailboxes': {
+      id: '/_authenticated/mailboxes'
+      path: '/mailboxes'
+      fullPath: '/mailboxes'
+      preLoaderRoute: typeof AuthenticatedMailboxesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/overview': {
       id: '/_authenticated/overview'
       path: '/overview'
@@ -510,6 +529,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEnrichmentRoute: typeof AuthenticatedEnrichmentRoute
   AuthenticatedKeysRoute: typeof AuthenticatedKeysRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
+  AuthenticatedMailboxesRoute: typeof AuthenticatedMailboxesRoute
   AuthenticatedOverviewRoute: typeof AuthenticatedOverviewRoute
   AuthenticatedSegmentsTrackingRoute: typeof AuthenticatedSegmentsTrackingRoute
   AuthenticatedSendsRoute: typeof AuthenticatedSendsRoute
@@ -530,6 +550,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEnrichmentRoute: AuthenticatedEnrichmentRoute,
   AuthenticatedKeysRoute: AuthenticatedKeysRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
+  AuthenticatedMailboxesRoute: AuthenticatedMailboxesRoute,
   AuthenticatedOverviewRoute: AuthenticatedOverviewRoute,
   AuthenticatedSegmentsTrackingRoute: AuthenticatedSegmentsTrackingRoute,
   AuthenticatedSendsRoute: AuthenticatedSendsRoute,

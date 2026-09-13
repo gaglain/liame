@@ -67,6 +67,7 @@ type AppPath =
   | "/ai"
   | "/analytics"
   | "/settings"
+  | "/mailboxes"
   | "/keys";
 
 type NavItem = { to: AppPath; key: string; icon: LucideIcon };
