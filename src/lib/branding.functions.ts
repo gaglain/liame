@@ -57,8 +57,8 @@ export const getBranding = createServerFn({ method: "GET" })
 
 export const getPublicBranding = createServerFn({ method: "GET" })
   .handler(async (): Promise<Branding> => {
-    const supabase = await import("@/integrations/supabase/client.server").then((m) => m.supabase);
-    const { data } = await supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
       .from("app_branding")
       .select("app_name, short_name, logo_data_url, favicon_data_url, app_icon_data_url, theme_color, background_color")
       .order("updated_at", { ascending: false })
