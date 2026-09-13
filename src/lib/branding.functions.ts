@@ -22,6 +22,26 @@ export const DEFAULT_BRANDING: Branding = {
   backgroundColor: "#FFFFFF",
 };
 
+function rowToBranding(data: {
+  app_name: string | null;
+  short_name: string | null;
+  logo_data_url: string | null;
+  favicon_data_url: string | null;
+  app_icon_data_url: string | null;
+  theme_color: string | null;
+  background_color: string | null;
+}): Branding {
+  return {
+    appName: data.app_name || DEFAULT_BRANDING.appName,
+    shortName: data.short_name || data.app_name || DEFAULT_BRANDING.shortName,
+    logoDataUrl: data.logo_data_url ?? null,
+    faviconDataUrl: data.favicon_data_url ?? null,
+    appIconDataUrl: data.app_icon_data_url ?? null,
+    themeColor: data.theme_color || DEFAULT_BRANDING.themeColor,
+    backgroundColor: data.background_color || DEFAULT_BRANDING.backgroundColor,
+  };
+}
+
 export const getBranding = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<Branding> => {
@@ -32,15 +52,21 @@ export const getBranding = createServerFn({ method: "GET" })
       .maybeSingle();
 
     if (!data) return DEFAULT_BRANDING;
-    return {
-      appName: data.app_name || DEFAULT_BRANDING.appName,
-      shortName: data.short_name || data.app_name || DEFAULT_BRANDING.shortName,
-      logoDataUrl: data.logo_data_url ?? null,
-      faviconDataUrl: data.favicon_data_url ?? null,
-      appIconDataUrl: data.app_icon_data_url ?? null,
-      themeColor: data.theme_color || DEFAULT_BRANDING.themeColor,
-      backgroundColor: data.background_color || DEFAULT_BRANDING.backgroundColor,
-    };
+    return rowToBranding(data);
+  });
+
+export const getPublicBranding = createServerFn({ method: "GET" })
+  .handler(async (): Promise<Branding> => {
+    const supabase = await import("@/integrations/supabase/client.server").then((m) => m.supabase);
+    const { data } = await supabase
+      .from("app_branding")
+      .select("app_name, short_name, logo_data_url, favicon_data_url, app_icon_data_url, theme_color, background_color")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!data) return DEFAULT_BRANDING;
+    return rowToBranding(data);
   });
 
 const imageDataUrl = z
