@@ -15,6 +15,8 @@ import {
   Megaphone,
   MousePointerClick,
   Send,
+  Sparkles,
+
   Settings,
   Tags,
   ShieldCheck,
@@ -57,6 +59,8 @@ type AppPath =
   | "/sequences"
   | "/crm"
   | "/lists"
+  | "/enrichment"
+
   | "/deliverability"
   | "/authentication"
   | "/ai"
@@ -87,6 +91,8 @@ const groups: NavGroup[] = [
     items: [
       { to: "/dashboard", key: "nav_verifier", icon: MailCheck },
       { to: "/lists", key: "nav_lists", icon: ListChecks },
+      { to: "/enrichment", key: "nav_enrichment", icon: Sparkles },
+
       { to: "/crm", key: "nav_crm", icon: ContactRound },
     ],
   },

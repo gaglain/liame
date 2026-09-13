@@ -20,6 +20,7 @@ import { Route as AuthenticatedContactsTrackingRouteImport } from './routes/_aut
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDeliverabilityRouteImport } from './routes/_authenticated/deliverability'
+import { Route as AuthenticatedEnrichmentRouteImport } from './routes/_authenticated/enrichment'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedOverviewRouteImport } from './routes/_authenticated/overview'
 import { Route as AuthenticatedSegmentsTrackingRouteImport } from './routes/_authenticated/segments-tracking'
@@ -89,6 +90,11 @@ const AuthenticatedDeliverabilityRoute =
     path: '/deliverability',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedEnrichmentRoute = AuthenticatedEnrichmentRouteImport.update({
+  id: '/enrichment',
+  path: '/enrichment',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedListsRoute = AuthenticatedListsRouteImport.update({
   id: '/lists',
   path: '/lists',
@@ -158,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
+  '/enrichment': typeof AuthenticatedEnrichmentRoute
   '/lists': typeof AuthenticatedListsRoute
   '/overview': typeof AuthenticatedOverviewRoute
   '/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
@@ -181,6 +188,7 @@ export interface FileRoutesByTo {
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
+  '/enrichment': typeof AuthenticatedEnrichmentRoute
   '/lists': typeof AuthenticatedListsRoute
   '/overview': typeof AuthenticatedOverviewRoute
   '/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
@@ -206,6 +214,7 @@ export interface FileRoutesById {
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deliverability': typeof AuthenticatedDeliverabilityRoute
+  '/_authenticated/enrichment': typeof AuthenticatedEnrichmentRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/overview': typeof AuthenticatedOverviewRoute
   '/_authenticated/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
@@ -231,6 +240,7 @@ export interface FileRouteTypes {
     | '/crm'
     | '/dashboard'
     | '/deliverability'
+    | '/enrichment'
     | '/lists'
     | '/overview'
     | '/segments-tracking'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
     | '/crm'
     | '/dashboard'
     | '/deliverability'
+    | '/enrichment'
     | '/lists'
     | '/overview'
     | '/segments-tracking'
@@ -278,6 +289,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crm'
     | '/_authenticated/dashboard'
     | '/_authenticated/deliverability'
+    | '/_authenticated/enrichment'
     | '/_authenticated/lists'
     | '/_authenticated/overview'
     | '/_authenticated/segments-tracking'
@@ -380,6 +392,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDeliverabilityRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/enrichment': {
+      id: '/_authenticated/enrichment'
+      path: '/enrichment'
+      fullPath: '/enrichment'
+      preLoaderRoute: typeof AuthenticatedEnrichmentRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/lists': {
       id: '/_authenticated/lists'
       path: '/lists'
@@ -469,6 +488,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDeliverabilityRoute: typeof AuthenticatedDeliverabilityRoute
+  AuthenticatedEnrichmentRoute: typeof AuthenticatedEnrichmentRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedOverviewRoute: typeof AuthenticatedOverviewRoute
   AuthenticatedSegmentsTrackingRoute: typeof AuthenticatedSegmentsTrackingRoute
@@ -487,6 +507,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDeliverabilityRoute: AuthenticatedDeliverabilityRoute,
+  AuthenticatedEnrichmentRoute: AuthenticatedEnrichmentRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedOverviewRoute: AuthenticatedOverviewRoute,
   AuthenticatedSegmentsTrackingRoute: AuthenticatedSegmentsTrackingRoute,
