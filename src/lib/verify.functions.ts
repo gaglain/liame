@@ -212,7 +212,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
     return {
       profile: profile ?? null,
       contacts: list,
-      lists: lists ?? [],
+      lists: (lists ?? []).filter((l: { id: string }) => list.some((c) => c.list_id === l.id)),
       stats: {
         total: list.length,
         valid: list.filter((c) => c.status === "valid").length,
@@ -227,6 +227,21 @@ const SelectionInput = z.object({
   statuses: z.array(z.enum(["valid", "risky", "invalid", "unknown"])).min(1),
   listId: z.string().uuid().optional(),
 });
+
+/** Remove lists that no longer hold a single contact, so their names stop showing up. */
+async function cleanupEmptyLists(supabase: any, userId: string) {
+  const { data: lists } = await supabase.from("contact_lists").select("id").eq("user_id", userId);
+  for (const l of lists ?? []) {
+    const { count } = await supabase
+      .from("contacts")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("list_id", l.id);
+    if (!count) {
+      await supabase.from("contact_lists").delete().eq("id", l.id).eq("user_id", userId);
+    }
+  }
+}
 
 /** Push only the chosen quality categories into the CRM. */
 export const importToCrm = createServerFn({ method: "POST" })
@@ -263,6 +278,7 @@ export const purgeContacts = createServerFn({ method: "POST" })
 
     const { data: deleted, error } = await query.select("id");
     if (error) throw new Error(error.message);
+    await cleanupEmptyLists(context.supabase, context.userId);
     return { deleted: deleted?.length ?? 0 };
   });
 
@@ -277,5 +293,6 @@ export const purgeAllContacts = createServerFn({ method: "POST" })
     if (data.keepCrm) query = query.eq("in_crm", false);
     const { data: deleted, error } = await query.select("id");
     if (error) throw new Error(error.message);
+    await cleanupEmptyLists(context.supabase, context.userId);
     return { deleted: deleted?.length ?? 0 };
   });
