@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
-import { getContactTracking, getContactHistory } from "@/lib/tracking.functions";
+import { getContactTracking, getContactHistory, resendUnopened } from "@/lib/tracking.functions";
 
 export const Route = createFileRoute("/_authenticated/contacts-tracking")({
   head: () => ({
