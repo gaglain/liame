@@ -295,6 +295,11 @@ function Dashboard() {
                   })
                 }
               >
+                {mutation.isPending && progress
+                  ? locale === "fr"
+                    ? `Vérification… ${progress.done}/${progress.total}`
+                    : `Verifying… ${progress.done}/${progress.total}`
+                  : null}
                 {mutation.isPending ? t("dash_running") : t("dash_run")}
               </Button>
             </div>
