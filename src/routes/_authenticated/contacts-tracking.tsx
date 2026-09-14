@@ -73,11 +73,36 @@ function ContactsTracking() {
   const contacts = data?.contacts ?? [];
   const totals = data?.totals;
 
+  const queryClient = useQueryClient();
+  const runResend = useServerFn(resendUnopened);
+  const resendMutation = useMutation({
+    mutationFn: (email?: string) => runResend({ data: email ? { email } : {} }),
+    onSuccess: (result) => {
+      if (!result.queued) toast.info(t("ctrack_resend_none"));
+      else toast.success(`${result.sent} ${t("ctrack_resend_done")}`);
+      queryClient.invalidateQueries({ queryKey: ["contacts-tracking"] });
+      queryClient.invalidateQueries({ queryKey: ["contact-history"] });
+      queryClient.invalidateQueries({ queryKey: ["sends"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const rate = (part: number, total: number) => (total > 0 ? `${Math.round((part / total) * 100)}%` : "—");
+
   return (
     <AppShell>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("ctrack_title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("ctrack_sub")}</p>
+      <div className="gap-3 sm:flex sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("ctrack_title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("ctrack_sub")}</p>
+        </div>
+        <Button
+          className="mt-3 sm:mt-0"
+          disabled={resendMutation.isPending}
+          onClick={() => resendMutation.mutate(undefined)}
+        >
+          {resendMutation.isPending ? t("ctrack_resend_running") : t("ctrack_resend")}
+        </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-4">
