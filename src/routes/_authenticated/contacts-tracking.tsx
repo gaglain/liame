@@ -157,6 +157,8 @@ function ContactsTracking() {
                       {t("camp_clicks")}
                     </button>
                   </TableHead>
+                  <TableHead>{t("ctrack_open_rate")}</TableHead>
+                  <TableHead>{t("ctrack_click_rate")}</TableHead>
                   <TableHead>
                     <button type="button" onClick={() => toggleSort("last_activity")} className="font-medium">
                       {t("ctrack_last_activity")}
