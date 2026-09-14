@@ -19,6 +19,7 @@ export const Route = createFileRoute("/")({
           content:
             "Vérifiez vos listes email, obtenez un score de qualité 0-100 par contact et gardez vos bases propres. Gratuit et illimité.",
         },
+        { name: "robots", content: "noindex, nofollow" },
         { property: "og:title", content: `${name} — Vérification d'emails et CRM` },
         {
           property: "og:description",
@@ -26,8 +27,10 @@ export const Route = createFileRoute("/")({
             "Plateforme emailing tout-en-un : vérification d'adresses, score de qualité par contact, CRM. Gratuit et illimité.",
         },
         { property: "og:type", content: "website" },
+        { property: "og:url", content: "https://liame.gaglain.fr/" },
         { name: "twitter:card", content: "summary_large_image" },
       ],
+      links: [{ rel: "canonical", href: "https://liame.gaglain.fr/" }],
     };
   },
   component: Landing,
