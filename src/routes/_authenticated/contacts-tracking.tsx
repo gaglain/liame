@@ -191,6 +191,8 @@ function ContactsTracking() {
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
+                    <TableCell className="text-muted-foreground">{rate(contact.opened, contact.sends)}</TableCell>
+                    <TableCell className="text-muted-foreground">{rate(contact.clicked, contact.sends)}</TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">
                       {formatDate(contact.last_activity, locale)}
                     </TableCell>
