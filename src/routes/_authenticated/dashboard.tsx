@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       {
         name: "description",
         content:
-          "Vérifiez vos adresses email en masse, suivez le score de qualité 0-100 de chaque contact et vos crédits.",
+          "Vérifiez vos adresses email en masse et suivez le score de qualité 0-100 de chaque contact.",
       },
       { property: "og:title", content: "Vérificateur d'emails — Inboxly" },
       {
@@ -64,6 +64,8 @@ function Dashboard() {
     unknown: false,
   });
   const [scopeList, setScopeList] = useState("");
+  const [resultStatus, setResultStatus] = useState("");
+  const [resultList, setResultList] = useState("");
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   const { data } = useQuery({
@@ -85,14 +87,17 @@ function Dashboard() {
         ),
       );
       let verified = 0;
+      let targetListId: string | undefined;
       setProgress({ done: 0, total: all.length });
       for (let i = 0; i < all.length; i += BATCH) {
         const result = await runVerify({
           data: {
             emails: all.slice(i, i + BATCH).join("\n"),
             ...(i === 0 && payload.listName ? { listName: payload.listName } : {}),
+            ...(targetListId ? { listId: targetListId } : {}),
           },
         });
+        targetListId = result.listId ?? targetListId;
         verified += result.verified;
         setProgress({ done: Math.min(i + BATCH, all.length), total: all.length });
       }
@@ -174,6 +179,10 @@ function Dashboard() {
       (!scopeList || c.list_id === scopeList),
   );
 
+  const filteredContacts = contacts.filter(
+    (c) => (!resultStatus || c.status === resultStatus) && (!resultList || c.list_id === resultList),
+  );
+
   const downloadCsv = (rows: typeof contacts, fileName: string) => {
     if (rows.length === 0) {
       toast.error(locale === "fr" ? "Rien à exporter" : "Nothing to export");
@@ -199,7 +208,7 @@ function Dashboard() {
     URL.revokeObjectURL(url);
   };
 
-  const exportCsv = () => downloadCsv(contacts, "inboxly-verification.csv");
+  const exportCsv = () => downloadCsv(filteredContacts, "inboxly-verification.csv");
 
   const signOut = async () => {
     await supabase.auth.signOut();
@@ -299,8 +308,7 @@ function Dashboard() {
                   ? locale === "fr"
                     ? `Vérification… ${progress.done}/${progress.total}`
                     : `Verifying… ${progress.done}/${progress.total}`
-                  : null}
-                {mutation.isPending ? t("dash_running") : t("dash_run")}
+                  : t("dash_run")}
               </Button>
             </div>
           </CardContent>
@@ -411,17 +419,45 @@ function Dashboard() {
         </Card>
 
         <Card style={{ boxShadow: "var(--shadow-card)" }}>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
             <CardTitle>{t("dash_results")}</CardTitle>
-            {contacts.length > 0 && (
-              <Button variant="outline" size="sm" onClick={exportCsv}>
-                {t("dash_export")}
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label={locale === "fr" ? "Filtrer par état" : "Filter by status"}
+                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                value={resultStatus}
+                onChange={(e) => setResultStatus(e.target.value)}
+              >
+                <option value="">{locale === "fr" ? "Tous les états" : "All statuses"}</option>
+                {(["valid", "risky", "invalid", "unknown"] as const).map((status) => (
+                  <option key={status} value={status}>{t(`st_${status}`)}</option>
+                ))}
+              </select>
+              <select
+                aria-label={locale === "fr" ? "Filtrer par liste" : "Filter by list"}
+                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                value={resultList}
+                onChange={(e) => setResultList(e.target.value)}
+              >
+                <option value="">{locale === "fr" ? "Toutes les listes" : "All lists"}</option>
+                {lists.map((list) => (
+                  <option key={list.id} value={list.id}>{list.name}</option>
+                ))}
+              </select>
+              {contacts.length > 0 && (
+                <Button variant="outline" size="sm" onClick={exportCsv}>
+                  {t("dash_export")} ({filteredContacts.length})
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent>
             {contacts.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">{t("dash_empty")}</p>
+            ) : filteredContacts.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                {locale === "fr" ? "Aucun résultat pour ces filtres." : "No results for these filters."}
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -436,7 +472,7 @@ function Dashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {contacts.map((c) => (
+                    {filteredContacts.map((c) => (
                       <tr key={c.id} className="border-b border-border/60">
                         <td className="py-2 pr-4 font-medium">{c.email}</td>
                         <td className="py-2 pr-4">

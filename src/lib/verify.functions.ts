@@ -109,6 +109,7 @@ async function verifyOne(raw: string, cache: Map<string, boolean>): Promise<Resu
 const Input = z.object({
   emails: z.string().min(1).max(8000000),
   listName: z.string().trim().max(80).optional(),
+  listId: z.string().uuid().optional(),
 });
 
 export const verifyEmails = createServerFn({ method: "POST" })
@@ -128,7 +129,7 @@ export const verifyEmails = createServerFn({ method: "POST" })
 
     if (emails.length === 0) return { verified: 0 };
 
-    let listId: string | null = null;
+    let listId: string | null = data.listId ?? null;
     if (data.listName) {
       const { data: list, error } = await supabase
         .from("contact_lists")
@@ -168,7 +169,7 @@ export const verifyEmails = createServerFn({ method: "POST" })
       if (insertError) throw new Error(insertError.message);
     }
 
-    return { verified: results.length };
+    return { verified: results.length, listId };
   });
 
 export const getWorkspace = createServerFn({ method: "GET" })
@@ -176,14 +177,8 @@ export const getWorkspace = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
 
-    const [{ data: profile }, { data: contacts }, { data: lists }] = await Promise.all([
+    const [{ data: profile }, { data: lists }] = await Promise.all([
       supabase.from("profiles").select("email, full_name, company, credits").eq("id", userId).maybeSingle(),
-      supabase
-        .from("contacts")
-        .select("id, email, status, score, reason, verified_at, in_crm, list_id, custom_fields")
-        .eq("user_id", userId)
-        .order("verified_at", { ascending: false })
-        .limit(5000),
       supabase
         .from("contact_lists")
         .select("id, name")
@@ -191,7 +186,29 @@ export const getWorkspace = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false }),
     ]);
 
-    const list = contacts ?? [];
+    const list: Array<{
+      id: string;
+      email: string;
+      status: string;
+      score: number;
+      reason: string | null;
+      verified_at: string | null;
+      in_crm: boolean;
+      list_id: string | null;
+    }> = [];
+    const pageSize = 1000;
+    for (let from = 0; ; from += pageSize) {
+      const { data: page, error } = await supabase
+        .from("contacts")
+        .select("id, email, status, score, reason, verified_at, in_crm, list_id")
+        .eq("user_id", userId)
+        .order("verified_at", { ascending: false })
+        .range(from, from + pageSize - 1);
+      if (error) throw new Error(error.message);
+      list.push(...(page ?? []));
+      if (!page || page.length < pageSize) break;
+    }
+
     return {
       profile: profile ?? null,
       contacts: list,
