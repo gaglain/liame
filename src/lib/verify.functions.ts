@@ -212,7 +212,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
     return {
       profile: profile ?? null,
       contacts: list,
-      lists: lists ?? [],
+      lists: (lists ?? []).filter((l: { id: string }) => list.some((c) => c.list_id === l.id)),
       stats: {
         total: list.length,
         valid: list.filter((c) => c.status === "valid").length,
@@ -278,6 +278,7 @@ export const purgeContacts = createServerFn({ method: "POST" })
 
     const { data: deleted, error } = await query.select("id");
     if (error) throw new Error(error.message);
+    await cleanupEmptyLists(context.supabase, context.userId);
     return { deleted: deleted?.length ?? 0 };
   });
 
@@ -292,5 +293,6 @@ export const purgeAllContacts = createServerFn({ method: "POST" })
     if (data.keepCrm) query = query.eq("in_crm", false);
     const { data: deleted, error } = await query.select("id");
     if (error) throw new Error(error.message);
+    await cleanupEmptyLists(context.supabase, context.userId);
     return { deleted: deleted?.length ?? 0 };
   });
