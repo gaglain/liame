@@ -210,16 +210,26 @@ function ContactsTracking() {
                         "—"
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="space-x-2 text-right whitespace-nowrap">
                       <Button variant="outline" size="sm" onClick={() => setSelectedEmail(contact.email)}>
                         {t("ctrack_view_history")}
                       </Button>
+                      {contact.opened < contact.sends && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={resendMutation.isPending}
+                          onClick={() => resendMutation.mutate(contact.email)}
+                        >
+                          {t("ctrack_resend_one")}
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
                 {contacts.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={9} className="py-10 text-center text-sm text-muted-foreground">
                       {isLoading ? t("sends_loading") : t("ctrack_empty")}
                     </TableCell>
                   </TableRow>
