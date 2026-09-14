@@ -64,14 +64,40 @@ function Dashboard() {
     unknown: false,
   });
   const [scopeList, setScopeList] = useState("");
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   const { data } = useQuery({
     queryKey: ["workspace"],
     queryFn: () => fetchWorkspace(),
   });
 
+  // Vérification illimitée : les adresses sont traitées par lots successifs
+  // pour qu'aucun volume ne dépasse le temps de traitement d'une requête.
+  const BATCH = 300;
   const mutation = useMutation({
-    mutationFn: (payload: { emails: string; listName?: string }) => runVerify({ data: payload }),
+    mutationFn: async (payload: { emails: string; listName?: string }) => {
+      const all = Array.from(
+        new Set(
+          payload.emails
+            .split(/[\s,;]+/)
+            .map((e) => e.trim().toLowerCase())
+            .filter(Boolean),
+        ),
+      );
+      let verified = 0;
+      setProgress({ done: 0, total: all.length });
+      for (let i = 0; i < all.length; i += BATCH) {
+        const result = await runVerify({
+          data: {
+            emails: all.slice(i, i + BATCH).join("\n"),
+            ...(i === 0 && payload.listName ? { listName: payload.listName } : {}),
+          },
+        });
+        verified += result.verified;
+        setProgress({ done: Math.min(i + BATCH, all.length), total: all.length });
+      }
+      return { verified };
+    },
     onSuccess: (result) => {
       setEmails("");
       setListName("");
@@ -86,6 +112,7 @@ function Dashboard() {
       const message = error instanceof Error ? error.message : "Error";
       toast.error(message.includes("insufficient_credits") ? t("no_credits") : message);
     },
+    onSettled: () => setProgress(null),
   });
 
   const selectedCats = (Object.keys(cats) as ("valid" | "risky" | "invalid" | "unknown")[]).filter(
@@ -268,6 +295,11 @@ function Dashboard() {
                   })
                 }
               >
+                {mutation.isPending && progress
+                  ? locale === "fr"
+                    ? `Vérification… ${progress.done}/${progress.total}`
+                    : `Verifying… ${progress.done}/${progress.total}`
+                  : null}
                 {mutation.isPending ? t("dash_running") : t("dash_run")}
               </Button>
             </div>
