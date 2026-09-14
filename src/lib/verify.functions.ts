@@ -228,6 +228,21 @@ const SelectionInput = z.object({
   listId: z.string().uuid().optional(),
 });
 
+/** Remove lists that no longer hold a single contact, so their names stop showing up. */
+async function cleanupEmptyLists(supabase: any, userId: string) {
+  const { data: lists } = await supabase.from("contact_lists").select("id").eq("user_id", userId);
+  for (const l of lists ?? []) {
+    const { count } = await supabase
+      .from("contacts")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("list_id", l.id);
+    if (!count) {
+      await supabase.from("contact_lists").delete().eq("id", l.id).eq("user_id", userId);
+    }
+  }
+}
+
 /** Push only the chosen quality categories into the CRM. */
 export const importToCrm = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
