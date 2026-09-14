@@ -127,6 +127,13 @@
       "when": 1789309824108,
       "tag": "0017_harden_definer_functions_and_api_keys_update",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1789388243216,
+      "tag": "0018_harden_campaign_recipients_update_and_token_scope",
+      "breakpoints": true
     }
   ]
 }
