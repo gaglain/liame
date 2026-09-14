@@ -131,3 +131,76 @@ export const getContactHistory = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { email, history: rows ?? [] };
   });
+
+const ResendInput = z.object({
+  email: z.string().trim().email().max(320).optional(),
+  olderThanHours: z.number().int().min(0).max(2160).default(24),
+  max: z.number().int().min(1).max(500).default(200),
+});
+
+/**
+ * Re-queue and send again every message that was delivered but never opened.
+ * Creates fresh recipient rows (new tracking token) so the relaunch is measured
+ * separately, then dispatches them immediately.
+ */
+export const resendUnopened = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => ResendInput.parse(input ?? {}))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const cutoff = new Date(Date.now() - data.olderThanHours * 3600_000).toISOString();
+
+    let query = supabase
+      .from("campaign_recipients")
+      .select("id, campaign_id, contact_id, email, variant, sent_at")
+      .eq("user_id", userId)
+      .is("opened_at", null)
+      .not("sent_at", "is", null)
+      .lte("sent_at", cutoff)
+      .order("sent_at", { ascending: true })
+      .limit(data.max);
+
+    if (data.email) query = query.eq("email", data.email.toLowerCase());
+
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+    if (!rows || rows.length === 0) return { queued: 0, sent: 0, failed: 0, skipped: 0 };
+
+    // Skip addresses that already have a pending relaunch for the same campaign.
+    const { data: pending } = await supabase
+      .from("campaign_recipients")
+      .select("campaign_id, email")
+      .eq("user_id", userId)
+      .eq("status", "pending")
+      .limit(5000);
+    const pendingKeys = new Set((pending ?? []).map((p) => `${p.campaign_id}:${p.email}`));
+
+    const now = new Date();
+    const seen = new Set<string>();
+    const inserts: Array<Record<string, unknown>> = [];
+    for (const row of rows) {
+      const key = `${row.campaign_id}:${row.email}`;
+      if (seen.has(key) || pendingKeys.has(key)) continue;
+      seen.add(key);
+      inserts.push({
+        user_id: userId,
+        campaign_id: row.campaign_id,
+        contact_id: row.contact_id,
+        email: row.email,
+        variant: row.variant,
+        status: "pending",
+        scheduled_for: now.toISOString(),
+        send_day: now.toISOString().slice(0, 10),
+        track_token: crypto.randomUUID().replace(/-/g, ""),
+      });
+    }
+
+    if (inserts.length === 0) return { queued: 0, sent: 0, failed: 0, skipped: 0 };
+
+    const { error: insertError } = await supabase.from("campaign_recipients").insert(inserts as never);
+    if (insertError) throw new Error(insertError.message);
+
+    const { dispatchDueEmails } = await import("@/lib/send-engine.server");
+    const result = await dispatchDueEmails({ userId, max: inserts.length });
+    return { queued: inserts.length, ...result };
+  });

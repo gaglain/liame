@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
-import { getContactTracking, getContactHistory } from "@/lib/tracking.functions";
+import { getContactTracking, getContactHistory, resendUnopened } from "@/lib/tracking.functions";
 
 export const Route = createFileRoute("/_authenticated/contacts-tracking")({
   head: () => ({
@@ -72,11 +73,36 @@ function ContactsTracking() {
   const contacts = data?.contacts ?? [];
   const totals = data?.totals;
 
+  const queryClient = useQueryClient();
+  const runResend = useServerFn(resendUnopened);
+  const resendMutation = useMutation({
+    mutationFn: (email?: string) => runResend({ data: email ? { email } : {} }),
+    onSuccess: (result) => {
+      if (!result.queued) toast.info(t("ctrack_resend_none"));
+      else toast.success(`${result.sent} ${t("ctrack_resend_done")}`);
+      queryClient.invalidateQueries({ queryKey: ["contacts-tracking"] });
+      queryClient.invalidateQueries({ queryKey: ["contact-history"] });
+      queryClient.invalidateQueries({ queryKey: ["sends"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const rate = (part: number, total: number) => (total > 0 ? `${Math.round((part / total) * 100)}%` : "—");
+
   return (
     <AppShell>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("ctrack_title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("ctrack_sub")}</p>
+      <div className="gap-3 sm:flex sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("ctrack_title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("ctrack_sub")}</p>
+        </div>
+        <Button
+          className="mt-3 sm:mt-0"
+          disabled={resendMutation.isPending}
+          onClick={() => resendMutation.mutate(undefined)}
+        >
+          {resendMutation.isPending ? t("ctrack_resend_running") : t("ctrack_resend")}
+        </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-4">
@@ -131,6 +157,8 @@ function ContactsTracking() {
                       {t("camp_clicks")}
                     </button>
                   </TableHead>
+                  <TableHead>{t("ctrack_open_rate")}</TableHead>
+                  <TableHead>{t("ctrack_click_rate")}</TableHead>
                   <TableHead>
                     <button type="button" onClick={() => toggleSort("last_activity")} className="font-medium">
                       {t("ctrack_last_activity")}
@@ -163,6 +191,8 @@ function ContactsTracking() {
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
+                    <TableCell className="text-muted-foreground">{rate(contact.opened, contact.sends)}</TableCell>
+                    <TableCell className="text-muted-foreground">{rate(contact.clicked, contact.sends)}</TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">
                       {formatDate(contact.last_activity, locale)}
                     </TableCell>
@@ -180,16 +210,26 @@ function ContactsTracking() {
                         "—"
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="space-x-2 text-right whitespace-nowrap">
                       <Button variant="outline" size="sm" onClick={() => setSelectedEmail(contact.email)}>
                         {t("ctrack_view_history")}
                       </Button>
+                      {contact.opened < contact.sends && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={resendMutation.isPending}
+                          onClick={() => resendMutation.mutate(contact.email)}
+                        >
+                          {t("ctrack_resend_one")}
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
                 {contacts.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={9} className="py-10 text-center text-sm text-muted-foreground">
                       {isLoading ? t("sends_loading") : t("ctrack_empty")}
                     </TableCell>
                   </TableRow>

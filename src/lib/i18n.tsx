@@ -265,6 +265,13 @@ const dict: Dict = {
   ctrack_history_for: { fr: "Historique de", en: "History of" },
   ctrack_history_empty: { fr: "Aucun envoi pour cette adresse.", en: "No sends for this address." },
   ctrack_empty: { fr: "Aucune donnée de suivi pour le moment.", en: "No tracking data yet." },
+  ctrack_open_rate: { fr: "Taux d'ouverture", en: "Open rate" },
+  ctrack_click_rate: { fr: "Taux de clic", en: "Click rate" },
+  ctrack_resend: { fr: "Relancer les non-ouverts", en: "Resend to unopened" },
+  ctrack_resend_one: { fr: "Relancer", en: "Resend" },
+  ctrack_resend_running: { fr: "Relance en cours…", en: "Resending…" },
+  ctrack_resend_done: { fr: "relances envoyées", en: "follow-ups sent" },
+  ctrack_resend_none: { fr: "Aucun courriel non ouvert à relancer.", en: "No unopened emails to resend." },
   segs_title: { fr: "Suivi par segment", en: "Segment tracking" },
   segs_sub: {
     fr: "Statistiques d'ouvertures et de clics regroupées par étiquette de contact, issues des mêmes données réelles que la page Envois.",
