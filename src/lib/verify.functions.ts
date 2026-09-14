@@ -202,12 +202,20 @@ export const getWorkspace = createServerFn({ method: "GET" })
         .from("contacts")
         .select("id, email, status, score, reason, verified_at, in_crm, list_id")
         .eq("user_id", userId)
-        .order("verified_at", { ascending: false })
+        .order("id", { ascending: true })
         .range(from, from + pageSize - 1);
       if (error) throw new Error(error.message);
       list.push(...(page ?? []));
       if (!page || page.length < pageSize) break;
     }
+
+    // Stable paging can still overlap if rows change mid-read: keep one row per id,
+    // then present newest verifications first.
+    const seen = new Set<string>();
+    const unique = list.filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)));
+    unique.sort((a, b) => (b.verified_at ?? "").localeCompare(a.verified_at ?? ""));
+    list.length = 0;
+    list.push(...unique);
 
     return {
       profile: profile ?? null,
