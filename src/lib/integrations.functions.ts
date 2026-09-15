@@ -306,6 +306,7 @@ export const importFromIntegration = createServerFn({ method: "POST" })
       .update({
         status: "connected",
         last_error: null,
+        ...(endpoint.path && !connection.contacts_path ? { contacts_path: endpoint.path } : {}),
         last_sync_at: new Date().toISOString(),
         imported_count: fresh.length,
         updated_at: new Date().toISOString(),
