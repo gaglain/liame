@@ -264,6 +264,7 @@ export const testIntegration = createServerFn({ method: "POST" })
         last_error: ok ? null : found.detail.slice(0, 500),
         // Remember the working path so importing uses it straight away.
         ...(ok && found.path && !connection.contacts_path ? { contacts_path: found.path } : {}),
+        ...(ok ? { auth_scheme: found.scheme, auth_header: found.header || "Authorization" } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", data.id)
