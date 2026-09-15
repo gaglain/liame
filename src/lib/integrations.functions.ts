@@ -130,6 +130,59 @@ async function callConnection(connection: Connection, path: string) {
   return { ok: response.ok, status: response.status, text };
 }
 
+/** Paths commonly exposing contacts, tried when the user left the field empty. */
+const CANDIDATE_PATHS = [
+  "/api/contacts/",
+  "/api/contacts",
+  "/api/v1/contacts",
+  "/api/v1/contacts/",
+  "/api/clients/",
+  "/api/customers/",
+];
+
+function parseJson(text: string): unknown | null {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch the contacts endpoint, discovering the path when it was not provided.
+ * Only a JSON response counts as a working endpoint: an HTML page (login screen,
+ * marketing home) means the path is wrong, not that the connection works.
+ */
+async function fetchContacts(connection: Connection, preferred?: string) {
+  const paths = [preferred, connection.contacts_path]
+    .map((p) => (p ?? "").trim())
+    .filter((p) => p.length > 0);
+  const tried = paths.length > 0 ? paths : CANDIDATE_PATHS;
+
+  let lastDetail = "";
+  for (const path of tried) {
+    let result: Awaited<ReturnType<typeof callConnection>>;
+    try {
+      result = await callConnection(connection, path);
+    } catch (error) {
+      lastDetail = error instanceof Error ? error.message : "request_failed";
+      continue;
+    }
+    if (!result.ok) {
+      lastDetail = `HTTP ${result.status} sur ${path} — ${result.text.slice(0, 200)}`;
+      continue;
+    }
+    const payload = parseJson(result.text);
+    if (payload === null) {
+      lastDetail = `${path} ne renvoie pas de JSON (page HTML). Indiquez le chemin exact des contacts de votre outil.`;
+      continue;
+    }
+    return { payload, path, detail: `HTTP ${result.status} — ${path}` };
+  }
+  return { payload: null as unknown, path: "", detail: lastDetail || "no_endpoint_found" };
+}
+
+
 export const testIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
@@ -143,27 +196,22 @@ export const testIntegration = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!connection) throw new Error("connection_not_found");
 
-    let ok = false;
-    let detail = "";
-    try {
-      const result = await callConnection(connection, connection.contacts_path || "");
-      ok = result.ok;
-      detail = ok ? `HTTP ${result.status}` : `HTTP ${result.status} — ${result.text.slice(0, 300)}`;
-    } catch (error) {
-      detail = error instanceof Error ? error.message : "request_failed";
-    }
+    const found = await fetchContacts(connection);
+    const ok = found.payload !== null;
 
     await supabase
       .from("api_connections")
       .update({
         status: ok ? "connected" : "error",
-        last_error: ok ? null : detail,
+        last_error: ok ? null : found.detail.slice(0, 500),
+        // Remember the working path so importing uses it straight away.
+        ...(ok && found.path && !connection.contacts_path ? { contacts_path: found.path } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", data.id)
       .eq("user_id", userId);
 
-    return { ok, detail };
+    return { ok, detail: found.detail };
   });
 
 /** Recursively collect every email-looking string in an API payload. */
@@ -205,18 +253,18 @@ export const importFromIntegration = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!connection) throw new Error("connection_not_found");
 
-    const result = await callConnection(connection, data.path || connection.contacts_path || "");
-    if (!result.ok) throw new Error(`HTTP ${result.status} — ${result.text.slice(0, 300)}`);
-
-    let payload: unknown;
-    try {
-      payload = JSON.parse(result.text);
-    } catch {
-      throw new Error("invalid_json_response");
+    const endpoint = await fetchContacts(connection, data.path);
+    if (endpoint.payload === null) {
+      await supabase
+        .from("api_connections")
+        .update({ status: "error", last_error: endpoint.detail.slice(0, 500), updated_at: new Date().toISOString() })
+        .eq("id", data.id)
+        .eq("user_id", userId);
+      throw new Error(endpoint.detail);
     }
 
     const found = new Set<string>();
-    collectEmails(payload, found);
+    collectEmails(endpoint.payload, found);
     const emails = [...found];
     if (emails.length === 0) return { imported: 0, skipped: 0 };
 
@@ -258,6 +306,7 @@ export const importFromIntegration = createServerFn({ method: "POST" })
       .update({
         status: "connected",
         last_error: null,
+        ...(endpoint.path && !connection.contacts_path ? { contacts_path: endpoint.path } : {}),
         last_sync_at: new Date().toISOString(),
         imported_count: fresh.length,
         updated_at: new Date().toISOString(),
