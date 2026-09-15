@@ -130,6 +130,59 @@ async function callConnection(connection: Connection, path: string) {
   return { ok: response.ok, status: response.status, text };
 }
 
+/** Paths commonly exposing contacts, tried when the user left the field empty. */
+const CANDIDATE_PATHS = [
+  "/api/contacts/",
+  "/api/contacts",
+  "/api/v1/contacts",
+  "/api/v1/contacts/",
+  "/api/clients/",
+  "/api/customers/",
+];
+
+function parseJson(text: string): unknown | null {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch the contacts endpoint, discovering the path when it was not provided.
+ * Only a JSON response counts as a working endpoint: an HTML page (login screen,
+ * marketing home) means the path is wrong, not that the connection works.
+ */
+async function fetchContacts(connection: Connection, preferred?: string) {
+  const paths = [preferred, connection.contacts_path]
+    .map((p) => (p ?? "").trim())
+    .filter((p) => p.length > 0);
+  const tried = paths.length > 0 ? paths : CANDIDATE_PATHS;
+
+  let lastDetail = "";
+  for (const path of tried) {
+    let result: Awaited<ReturnType<typeof callConnection>>;
+    try {
+      result = await callConnection(connection, path);
+    } catch (error) {
+      lastDetail = error instanceof Error ? error.message : "request_failed";
+      continue;
+    }
+    if (!result.ok) {
+      lastDetail = `HTTP ${result.status} sur ${path} — ${result.text.slice(0, 200)}`;
+      continue;
+    }
+    const payload = parseJson(result.text);
+    if (payload === null) {
+      lastDetail = `${path} ne renvoie pas de JSON (page HTML). Indiquez le chemin exact des contacts de votre outil.`;
+      continue;
+    }
+    return { payload, path, detail: `HTTP ${result.status} — ${path}` };
+  }
+  return { payload: null as unknown, path: "", detail: lastDetail || "no_endpoint_found" };
+}
+
+
 export const testIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
