@@ -166,9 +166,21 @@ function parseJson(text: string): unknown | null {
 function shortReason(status: number, text: string): string {
   const trimmed = text.trim();
   const isHtml = trimmed.startsWith("<") || /<html/i.test(trimmed.slice(0, 200));
-  if (status === 401 || status === 403) return "non autorisé (clé ou type d'authentification)";
   if (status === 404) return "introuvable";
   if (isHtml) return "page web au lieu de données";
+  // Prefer the API's own message: it distinguishes a bad key from a bad scheme.
+  const payload = parseJson(trimmed);
+  const message =
+    payload && typeof payload === "object"
+      ? String(
+          (payload as Record<string, unknown>)["detail"] ??
+            (payload as Record<string, unknown>)["message"] ??
+            (payload as Record<string, unknown>)["error"] ??
+            "",
+        )
+      : "";
+  if (message) return message.slice(0, 160);
+  if (status === 401 || status === 403) return "clé refusée par le service";
   return trimmed.slice(0, 120) || `HTTP ${status}`;
 }
 
