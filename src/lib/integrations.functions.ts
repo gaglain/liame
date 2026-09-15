@@ -253,18 +253,18 @@ export const importFromIntegration = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!connection) throw new Error("connection_not_found");
 
-    const result = await callConnection(connection, data.path || connection.contacts_path || "");
-    if (!result.ok) throw new Error(`HTTP ${result.status} — ${result.text.slice(0, 300)}`);
-
-    let payload: unknown;
-    try {
-      payload = JSON.parse(result.text);
-    } catch {
-      throw new Error("invalid_json_response");
+    const endpoint = await fetchContacts(connection, data.path);
+    if (endpoint.payload === null) {
+      await supabase
+        .from("api_connections")
+        .update({ status: "error", last_error: endpoint.detail.slice(0, 500), updated_at: new Date().toISOString() })
+        .eq("id", data.id)
+        .eq("user_id", userId);
+      throw new Error(endpoint.detail);
     }
 
     const found = new Set<string>();
-    collectEmails(payload, found);
+    collectEmails(endpoint.payload, found);
     const emails = [...found];
     if (emails.length === 0) return { imported: 0, skipped: 0 };
 
