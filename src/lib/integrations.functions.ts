@@ -133,7 +133,13 @@ async function callConnection(connection: Connection, path: string, scheme?: Aut
 
   const response = await fetch(url, { headers });
   const text = await response.text();
-  return { ok: response.ok, status: response.status, text };
+  return {
+    ok: response.ok,
+    status: response.status,
+    text,
+    // Servers advertise the expected scheme here (e.g. "Token", "Bearer").
+    authenticate: response.headers.get("www-authenticate") ?? "",
+  };
 }
 
 /** Paths commonly exposing contacts, tried when the user left the field empty. */
@@ -160,9 +166,21 @@ function parseJson(text: string): unknown | null {
 function shortReason(status: number, text: string): string {
   const trimmed = text.trim();
   const isHtml = trimmed.startsWith("<") || /<html/i.test(trimmed.slice(0, 200));
-  if (status === 401 || status === 403) return "non autorisé (clé ou type d'authentification)";
   if (status === 404) return "introuvable";
   if (isHtml) return "page web au lieu de données";
+  // Prefer the API's own message: it distinguishes a bad key from a bad scheme.
+  const payload = parseJson(trimmed);
+  const message =
+    payload && typeof payload === "object"
+      ? String(
+          (payload as Record<string, unknown>)["detail"] ??
+            (payload as Record<string, unknown>)["message"] ??
+            (payload as Record<string, unknown>)["error"] ??
+            "",
+        )
+      : "";
+  if (message) return message.slice(0, 160);
+  if (status === 401 || status === 403) return "clé refusée par le service";
   return trimmed.slice(0, 120) || `HTTP ${status}`;
 }
 
@@ -193,9 +211,11 @@ async function fetchContacts(connection: Connection, preferred?: string) {
   const attempts: string[] = [];
 
   nextPath: for (const path of tried) {
-    const schemes: AuthScheme[] = [configured, ...AUTH_SCHEMES.filter((s) => s !== configured)];
+    let schemes: AuthScheme[] = [configured, ...AUTH_SCHEMES.filter((s) => s !== configured)];
+    let advertised = "";
 
-    for (const scheme of schemes) {
+    for (let i = 0; i < schemes.length; i++) {
+      const scheme = schemes[i]!;
       const headers = scheme === "api_key_header" ? headerCandidates : [connection.auth_header || ""];
       for (const header of headers) {
         let result: Awaited<ReturnType<typeof callConnection>>;
@@ -210,6 +230,23 @@ async function fetchContacts(connection: Connection, preferred?: string) {
           continue nextPath;
         }
         if (!result.ok) {
+          const word = result.authenticate.trim().split(/[\s,]/)[0]?.toLowerCase() ?? "";
+          if (word && !advertised) {
+            advertised = word;
+            const expected: AuthScheme | null =
+              word === "token" ? "token" : word === "bearer" ? "bearer" : null;
+            // The service says which style it wants: stop guessing the others.
+            if (expected) {
+              const alreadyTried = scheme === expected;
+              attempts.push(
+                `${path} (${schemeLabel(expected, header)}) : ${shortReason(result.status, result.text)}`,
+              );
+              if (alreadyTried) continue nextPath;
+              schemes = [expected];
+              i = -1;
+              break;
+            }
+          }
           attempts.push(`${path} (${schemeLabel(scheme, header)}) : ${shortReason(result.status, result.text)}`);
           continue;
         }
