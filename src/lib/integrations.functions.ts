@@ -211,7 +211,7 @@ export const testIntegration = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("user_id", userId);
 
-    return { ok, detail };
+    return { ok, detail: found.detail };
   });
 
 /** Recursively collect every email-looking string in an API payload. */
