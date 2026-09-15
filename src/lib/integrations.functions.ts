@@ -171,27 +171,30 @@ async function fetchContacts(connection: Connection, preferred?: string) {
     .filter((p) => p.length > 0);
   const tried = paths.length > 0 ? paths : CANDIDATE_PATHS;
 
-  let lastDetail = "";
+  const attempts: string[] = [];
   for (const path of tried) {
     let result: Awaited<ReturnType<typeof callConnection>>;
     try {
       result = await callConnection(connection, path);
     } catch (error) {
-      lastDetail = error instanceof Error ? error.message : "request_failed";
+      attempts.push(`${path} : ${error instanceof Error ? error.message : "requête échouée"}`);
       continue;
     }
     if (!result.ok) {
-      lastDetail = `HTTP ${result.status} sur ${path} — ${result.text.slice(0, 200)}`;
+      attempts.push(`${path} : ${shortReason(result.status, result.text)}`);
       continue;
     }
     const payload = parseJson(result.text);
     if (payload === null) {
-      lastDetail = `${path} ne renvoie pas de JSON (page HTML). Indiquez le chemin exact des contacts de votre outil.`;
+      attempts.push(`${path} : page web au lieu de données`);
       continue;
     }
-    return { payload, path, detail: `HTTP ${result.status} — ${path}` };
+    return { payload, path, detail: `OK — ${path}` };
   }
-  return { payload: null as unknown, path: "", detail: lastDetail || "no_endpoint_found" };
+  const detail =
+    `Aucun endpoint de contacts trouvé. Essais : ${attempts.join(" ; ")}. ` +
+    `Indiquez le chemin exact des contacts de votre outil et vérifiez la clé.`;
+  return { payload: null as unknown, path: "", detail };
 }
 
 
