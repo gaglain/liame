@@ -110,18 +110,24 @@ type Connection = {
   secret_ciphertext: string | null;
 };
 
-async function callConnection(connection: Connection, path: string) {
+type AuthScheme = "bearer" | "token" | "api_key_header" | "query";
+
+const AUTH_SCHEMES: AuthScheme[] = ["bearer", "token", "api_key_header", "query"];
+
+async function callConnection(connection: Connection, path: string, scheme?: AuthScheme, header?: string) {
   const { decryptSecret } = await import("./mailboxCrypto.server");
   const token = connection.secret_ciphertext ? decryptSecret(connection.secret_ciphertext) : "";
   const url = new URL(
     path.startsWith("http") ? path : `${connection.base_url}/${path.replace(/^\/+/, "")}`,
   );
   const headers: Record<string, string> = { Accept: "application/json" };
+  const used = scheme ?? ((connection.auth_scheme as AuthScheme) || "bearer");
+  const headerName = header || connection.auth_header || "X-Api-Key";
 
   if (token) {
-    if (connection.auth_scheme === "bearer") headers["Authorization"] = `Bearer ${token}`;
-    else if (connection.auth_scheme === "token") headers["Authorization"] = `Token ${token}`;
-    else if (connection.auth_scheme === "api_key_header") headers[connection.auth_header || "X-Api-Key"] = token;
+    if (used === "bearer") headers["Authorization"] = `Bearer ${token}`;
+    else if (used === "token") headers["Authorization"] = `Token ${token}`;
+    else if (used === "api_key_header") headers[headerName] = token;
     else url.searchParams.set("api_key", token);
   }
 
@@ -160,10 +166,18 @@ function shortReason(status: number, text: string): string {
   return trimmed.slice(0, 120) || `HTTP ${status}`;
 }
 
+function schemeLabel(scheme: AuthScheme, header: string) {
+  if (scheme === "bearer") return "Bearer";
+  if (scheme === "token") return "Token";
+  if (scheme === "api_key_header") return header || "X-Api-Key";
+  return "api_key en paramètre";
+}
+
 /**
  * Fetch the contacts endpoint, discovering the path when it was not provided.
- * Only a JSON response counts as a working endpoint: an HTML page (login screen,
- * marketing home) means the path is wrong, not that the connection works.
+ * A 401/403 means the path exists but the key is presented the wrong way, so
+ * every authentication style is retried on that path before moving on.
+ * Only a JSON response counts as a working endpoint.
  */
 async function fetchContacts(connection: Connection, preferred?: string) {
   const paths = [preferred, connection.contacts_path]
@@ -171,30 +185,59 @@ async function fetchContacts(connection: Connection, preferred?: string) {
     .filter((p) => p.length > 0);
   const tried = paths.length > 0 ? paths : CANDIDATE_PATHS;
 
+  const configured = ((connection.auth_scheme as AuthScheme) || "bearer") as AuthScheme;
+  const headerCandidates = [
+    ...new Set([connection.auth_header || "X-Api-Key", "X-Api-Key", "X-API-KEY", "Api-Key", "apikey"]),
+  ].filter((h) => h.toLowerCase() !== "authorization");
+
   const attempts: string[] = [];
-  for (const path of tried) {
-    let result: Awaited<ReturnType<typeof callConnection>>;
-    try {
-      result = await callConnection(connection, path);
-    } catch (error) {
-      attempts.push(`${path} : ${error instanceof Error ? error.message : "requête échouée"}`);
-      continue;
+
+  nextPath: for (const path of tried) {
+    const schemes: AuthScheme[] = [configured, ...AUTH_SCHEMES.filter((s) => s !== configured)];
+
+    for (const scheme of schemes) {
+      const headers = scheme === "api_key_header" ? headerCandidates : [connection.auth_header || ""];
+      for (const header of headers) {
+        let result: Awaited<ReturnType<typeof callConnection>>;
+        try {
+          result = await callConnection(connection, path, scheme, header);
+        } catch (error) {
+          attempts.push(`${path} : ${error instanceof Error ? error.message : "requête échouée"}`);
+          continue nextPath;
+        }
+        if (result.status === 404) {
+          attempts.push(`${path} : introuvable`);
+          continue nextPath;
+        }
+        if (!result.ok) {
+          attempts.push(`${path} (${schemeLabel(scheme, header)}) : ${shortReason(result.status, result.text)}`);
+          continue;
+        }
+        const payload = parseJson(result.text);
+        if (payload === null) {
+          attempts.push(`${path} : page web au lieu de données`);
+          continue nextPath;
+        }
+        return {
+          payload,
+          path,
+          scheme,
+          header: scheme === "api_key_header" ? header : connection.auth_header || "Authorization",
+          detail: `OK — ${path} (${schemeLabel(scheme, header)})`,
+        };
+      }
     }
-    if (!result.ok) {
-      attempts.push(`${path} : ${shortReason(result.status, result.text)}`);
-      continue;
-    }
-    const payload = parseJson(result.text);
-    if (payload === null) {
-      attempts.push(`${path} : page web au lieu de données`);
-      continue;
-    }
-    return { payload, path, detail: `OK — ${path}` };
   }
   const detail =
     `Aucun endpoint de contacts trouvé. Essais : ${attempts.join(" ; ")}. ` +
     `Indiquez le chemin exact des contacts de votre outil et vérifiez la clé.`;
-  return { payload: null as unknown, path: "", detail };
+  return {
+    payload: null as unknown,
+    path: "",
+    scheme: configured,
+    header: connection.auth_header,
+    detail,
+  };
 }
 
 
