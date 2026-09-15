@@ -198,6 +198,19 @@ function schemeLabel(scheme: AuthScheme, header: string) {
  * Only a JSON response counts as a working endpoint.
  */
 async function fetchContacts(connection: Connection, preferred?: string) {
+  // Without a stored key every call comes back as "credentials not provided":
+  // say so plainly instead of listing failed paths.
+  if (!connection.secret_ciphertext) {
+    return {
+      payload: null as unknown,
+      path: "",
+      scheme: ((connection.auth_scheme as AuthScheme) || "token") as AuthScheme,
+      header: connection.auth_header,
+      detail:
+        "Aucune clé n'est enregistrée pour cette connexion. Ressaisissez la clé Orfeo dans le champ « Clé / jeton », puis enregistrez la connexion avant de la tester.",
+    };
+  }
+
   const paths = [preferred, connection.contacts_path]
     .map((p) => (p ?? "").trim())
     .filter((p) => p.length > 0);
