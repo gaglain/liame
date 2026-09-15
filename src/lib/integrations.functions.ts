@@ -366,6 +366,8 @@ export const importFromIntegration = createServerFn({ method: "POST" })
         status: "connected",
         last_error: null,
         ...(endpoint.path && !connection.contacts_path ? { contacts_path: endpoint.path } : {}),
+        auth_scheme: endpoint.scheme,
+        auth_header: endpoint.header || "Authorization",
         last_sync_at: new Date().toISOString(),
         imported_count: fresh.length,
         updated_at: new Date().toISOString(),
