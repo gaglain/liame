@@ -130,6 +130,7 @@ export function IntegrationsCard({ locale }: { locale: "fr" | "en" }) {
                   ...form,
                   provider: e.target.value as "orfeo" | "custom",
                   baseUrl: e.target.value === "orfeo" ? "https://orfeoapp.com" : "",
+                  contactsPath: e.target.value === "orfeo" ? "/api/contacts/" : "",
                 })
               }
             >
