@@ -196,21 +196,16 @@ export const testIntegration = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!connection) throw new Error("connection_not_found");
 
-    let ok = false;
-    let detail = "";
-    try {
-      const result = await callConnection(connection, connection.contacts_path || "");
-      ok = result.ok;
-      detail = ok ? `HTTP ${result.status}` : `HTTP ${result.status} — ${result.text.slice(0, 300)}`;
-    } catch (error) {
-      detail = error instanceof Error ? error.message : "request_failed";
-    }
+    const found = await fetchContacts(connection);
+    const ok = found.payload !== null;
 
     await supabase
       .from("api_connections")
       .update({
         status: ok ? "connected" : "error",
-        last_error: ok ? null : detail,
+        last_error: ok ? null : found.detail.slice(0, 500),
+        // Remember the working path so importing uses it straight away.
+        ...(ok && found.path && !connection.contacts_path ? { contacts_path: found.path } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", data.id)
