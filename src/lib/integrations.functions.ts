@@ -132,6 +132,8 @@ async function callConnection(connection: Connection, path: string) {
 
 /** Paths commonly exposing contacts, tried when the user left the field empty. */
 const CANDIDATE_PATHS = [
+  "/api/contact/",
+  "/api/person/",
   "/api/contacts/",
   "/api/contacts",
   "/api/v1/contacts",
