@@ -180,7 +180,7 @@ export function IntegrationsCard({ locale }: { locale: "fr" | "en" }) {
             />
           </div>
           <Button
-            disabled={!form.baseUrl.startsWith("http") || saveMutation.isPending}
+            disabled={!form.baseUrl.startsWith("http") || !form.secret.trim() || saveMutation.isPending}
             onClick={() => saveMutation.mutate()}
           >
             {fr ? "Enregistrer la connexion" : "Save connection"}
