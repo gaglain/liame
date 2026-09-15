@@ -133,7 +133,13 @@ async function callConnection(connection: Connection, path: string, scheme?: Aut
 
   const response = await fetch(url, { headers });
   const text = await response.text();
-  return { ok: response.ok, status: response.status, text };
+  return {
+    ok: response.ok,
+    status: response.status,
+    text,
+    // Servers advertise the expected scheme here (e.g. "Token", "Bearer").
+    authenticate: response.headers.get("www-authenticate") ?? "",
+  };
 }
 
 /** Paths commonly exposing contacts, tried when the user left the field empty. */
