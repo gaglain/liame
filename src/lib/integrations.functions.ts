@@ -150,6 +150,16 @@ function parseJson(text: string): unknown | null {
   }
 }
 
+/** Never surface raw HTML pages (login screens, tracking scripts) to the user. */
+function shortReason(status: number, text: string): string {
+  const trimmed = text.trim();
+  const isHtml = trimmed.startsWith("<") || /<html/i.test(trimmed.slice(0, 200));
+  if (status === 401 || status === 403) return "non autorisé (clé ou type d'authentification)";
+  if (status === 404) return "introuvable";
+  if (isHtml) return "page web au lieu de données";
+  return trimmed.slice(0, 120) || `HTTP ${status}`;
+}
+
 /**
  * Fetch the contacts endpoint, discovering the path when it was not provided.
  * Only a JSON response counts as a working endpoint: an HTML page (login screen,
