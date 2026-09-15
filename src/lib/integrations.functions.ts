@@ -150,6 +150,16 @@ function parseJson(text: string): unknown | null {
   }
 }
 
+/** Never surface raw HTML pages (login screens, tracking scripts) to the user. */
+function shortReason(status: number, text: string): string {
+  const trimmed = text.trim();
+  const isHtml = trimmed.startsWith("<") || /<html/i.test(trimmed.slice(0, 200));
+  if (status === 401 || status === 403) return "non autorisé (clé ou type d'authentification)";
+  if (status === 404) return "introuvable";
+  if (isHtml) return "page web au lieu de données";
+  return trimmed.slice(0, 120) || `HTTP ${status}`;
+}
+
 /**
  * Fetch the contacts endpoint, discovering the path when it was not provided.
  * Only a JSON response counts as a working endpoint: an HTML page (login screen,
@@ -161,27 +171,30 @@ async function fetchContacts(connection: Connection, preferred?: string) {
     .filter((p) => p.length > 0);
   const tried = paths.length > 0 ? paths : CANDIDATE_PATHS;
 
-  let lastDetail = "";
+  const attempts: string[] = [];
   for (const path of tried) {
     let result: Awaited<ReturnType<typeof callConnection>>;
     try {
       result = await callConnection(connection, path);
     } catch (error) {
-      lastDetail = error instanceof Error ? error.message : "request_failed";
+      attempts.push(`${path} : ${error instanceof Error ? error.message : "requête échouée"}`);
       continue;
     }
     if (!result.ok) {
-      lastDetail = `HTTP ${result.status} sur ${path} — ${result.text.slice(0, 200)}`;
+      attempts.push(`${path} : ${shortReason(result.status, result.text)}`);
       continue;
     }
     const payload = parseJson(result.text);
     if (payload === null) {
-      lastDetail = `${path} ne renvoie pas de JSON (page HTML). Indiquez le chemin exact des contacts de votre outil.`;
+      attempts.push(`${path} : page web au lieu de données`);
       continue;
     }
-    return { payload, path, detail: `HTTP ${result.status} — ${path}` };
+    return { payload, path, detail: `OK — ${path}` };
   }
-  return { payload: null as unknown, path: "", detail: lastDetail || "no_endpoint_found" };
+  const detail =
+    `Aucun endpoint de contacts trouvé. Essais : ${attempts.join(" ; ")}. ` +
+    `Indiquez le chemin exact des contacts de votre outil et vérifiez la clé.`;
+  return { payload: null as unknown, path: "", detail };
 }
 
 
