@@ -242,6 +242,20 @@ async function fetchContacts(connection: Connection, preferred?: string) {
           attempts.push(`${path} : introuvable`);
           continue nextPath;
         }
+        // A 403 means the key was accepted but the account may not read this
+        // resource: retrying other keys/styles would only hide the real cause.
+        if (result.status === 403) {
+          return {
+            payload: null as unknown,
+            path,
+            scheme,
+            header,
+            detail:
+              `Votre clé est reconnue, mais l'outil refuse l'accès à ${path} : ` +
+              `${shortReason(result.status, result.text)} ` +
+              `Demandez les droits de lecture des contacts pour cette clé dans l'outil.`,
+          };
+        }
         if (!result.ok) {
           const word = result.authenticate.trim().split(/[\s,]/)[0]?.toLowerCase() ?? "";
           if (word && !advertised) {
