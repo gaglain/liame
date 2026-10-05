@@ -6,6 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Input } from "@/components/ui/input";
+import { createInternalUser } from "@/lib/users.functions";
 
 export const Route = createFileRoute("/_authenticated/approvals")({
   head: () => ({
@@ -50,6 +54,24 @@ function Approvals() {
     qc.invalidateQueries({ queryKey: ["approvals"] });
   };
 
+  const createUser = useServerFn(createInternalUser);
+  const [nu, setNu] = useState({ email: "", password: "", fullName: "", admin: false });
+  const [creating, setCreating] = useState(false);
+  const submitUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    try {
+      await createUser({ data: { ...nu, fullName: nu.fullName || undefined } });
+      toast.success(fr ? "Compte créé et approuvé" : "Account created and approved");
+      setNu({ email: "", password: "", fullName: "", admin: false });
+      qc.invalidateQueries({ queryKey: ["approvals"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Error");
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const label = (s: string) =>
     s === "approved" ? (fr ? "Approuvé" : "Approved") : s === "rejected" ? (fr ? "Refusé" : "Declined") : fr ? "En attente" : "Pending";
 
@@ -61,6 +83,23 @@ function Approvals() {
           {fr ? "Aucun nouveau compte n'accède à l'application sans votre approbation." : "No new account can access the app without your approval."}
         </p>
       </header>
+      <Card>
+        <CardContent className="p-4">
+          <h2 className="mb-3 font-medium">{fr ? "Créer un compte utilisateur" : "Create a user account"}</h2>
+          <form onSubmit={submitUser} className="grid gap-3 sm:grid-cols-2">
+            <Input required type="email" placeholder="Email" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} />
+            <Input required type="text" minLength={8} maxLength={72} placeholder={fr ? "Mot de passe (8+ caractères)" : "Password (8+ chars)"} value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} />
+            <Input placeholder={fr ? "Nom complet (optionnel)" : "Full name (optional)"} value={nu.fullName} onChange={(e) => setNu({ ...nu, fullName: e.target.value })} />
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={nu.admin} onChange={(e) => setNu({ ...nu, admin: e.target.checked })} />
+              {fr ? "Administrateur" : "Administrator"}
+            </label>
+            <Button type="submit" disabled={creating} className="sm:col-span-2">
+              {creating ? "…" : fr ? "Créer le compte" : "Create account"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
       <Card>
         <CardContent className="divide-y divide-border p-0">
           {isLoading && <p className="p-4 text-sm text-muted-foreground">…</p>}
