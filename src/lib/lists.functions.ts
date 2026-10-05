@@ -270,8 +270,8 @@ export const importMappedCsv = createServerFn({ method: "POST" })
         phone: clean(r.phone) ?? prev?.phone ?? null,
       };
       if (prev) {
-        base.custom_fields = { ...((prev.custom_fields as Record<string, unknown>) ?? {}), ...custom };
-        base.tags = Array.from(new Set([...(prev.tags ?? []), ...(r.tags ?? [])]));
+        base["custom_fields"] = { ...((prev.custom_fields as Record<string, unknown>) ?? {}), ...custom };
+        base["tags"] = Array.from(new Set([...(prev.tags ?? []), ...(r.tags ?? [])]));
         updates.push(base);
       } else {
         fresh.push({
