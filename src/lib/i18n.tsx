@@ -198,6 +198,7 @@ const dict: Dict = {
   nav_analytics: { fr: "Analytics", en: "Analytics" },
   nav_settings: { fr: "Paramètres", en: "Settings" },
   nav_keys: { fr: "Clés", en: "Keys" },
+  nav_approvals: { fr: "Inscriptions", en: "Sign-ups" },
   nav_mailboxes: { fr: "Boîtes d'envoi", en: "Sending mailboxes" },
   keys_title: { fr: "Clés", en: "Keys" },
   keys_sub: {

@@ -70,7 +70,8 @@ type AppPath =
   | "/analytics"
   | "/settings"
   | "/mailboxes"
-  | "/keys";
+  | "/keys"
+  | "/approvals";
 
 type NavItem = { to: AppPath; key: string; icon: LucideIcon };
 type NavGroup = { key: string; icon: LucideIcon; items: NavItem[] };
@@ -122,6 +123,7 @@ const groups: NavGroup[] = [
       { to: "/settings", key: "nav_settings", icon: Settings },
       { to: "/mailboxes", key: "nav_mailboxes", icon: MailCheck },
       { to: "/keys", key: "nav_keys", icon: KeyRound },
+      { to: "/approvals", key: "nav_approvals", icon: UsersRound },
     ],
   },
 ];
