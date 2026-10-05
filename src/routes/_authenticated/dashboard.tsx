@@ -66,6 +66,7 @@ function Dashboard() {
   const [scopeList, setScopeList] = useState("");
   const [resultStatus, setResultStatus] = useState("");
   const [resultList, setResultList] = useState("");
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "verified_at", dir: -1 });
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   const { data } = useQuery({
