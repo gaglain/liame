@@ -508,16 +508,20 @@ function Dashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                      <th className="py-2 pr-4 font-medium">{t("col_email")}</th>
-                      <th className="py-2 pr-4 font-medium">{t("col_status")}</th>
-                      <th className="py-2 pr-4 font-medium">{t("col_score")}</th>
-                      <th className="py-2 pr-4 font-medium">{t("col_reason")}</th>
-                      <th className="py-2 pr-4 font-medium">CRM</th>
-                      <th className="py-2 font-medium">{t("col_date")}</th>
+                      {sortableTh("email", t("col_email"))}
+                      {sortableTh("status", t("col_status"))}
+                      {sortableTh("score", t("col_score"))}
+                      {sortableTh("reason", t("col_reason"))}
+                      {sortableTh("in_crm", "CRM")}
+                      {sortableTh("list", locale === "fr" ? "Liste" : "List")}
+                      {sortableTh("name", locale === "fr" ? "Nom" : "Name")}
+                      {sortableTh("phone", locale === "fr" ? "Téléphone" : "Phone")}
+                      {sortableTh("tags", "Tags")}
+                      {sortableTh("verified_at", t("col_date"), true)}
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredContacts.map((c) => (
+                    {sortedContacts.map((c) => (
                       <tr key={c.id} className="border-b border-border/60">
                         <td className="py-2 pr-4 font-medium">{c.email}</td>
                         <td className="py-2 pr-4">
@@ -529,6 +533,16 @@ function Dashboard() {
                         <td className="py-2 pr-4 text-muted-foreground">{t(reasonKey(c.reason))}</td>
                         <td className="py-2 pr-4 text-muted-foreground">
                           {c.in_crm ? "✓" : "—"}
+                        </td>
+                        <td className="py-2 pr-4 text-muted-foreground">
+                          {(c.list_id && listNameById.get(c.list_id)) || "—"}
+                        </td>
+                        <td className="py-2 pr-4 text-muted-foreground">
+                          {`${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() || "—"}
+                        </td>
+                        <td className="py-2 pr-4 text-muted-foreground">{c.phone || "—"}</td>
+                        <td className="py-2 pr-4 text-muted-foreground">
+                          {(c.tags ?? []).length > 0 ? c.tags.join(", ") : "—"}
                         </td>
                         <td className="py-2 text-muted-foreground">
                           {c.verified_at ? new Date(c.verified_at).toLocaleString(locale) : "—"}
