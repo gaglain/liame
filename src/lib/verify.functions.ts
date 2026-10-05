@@ -175,18 +175,33 @@ export const verifyEmails = createServerFn({ method: "POST" })
 /** Verify the next batch of not-yet-verified contacts of a list; returns 0 when done. */
 export const verifyListContacts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ listId: z.string().uuid() }).parse(input))
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        listId: z.string().uuid(),
+        all: z.boolean().optional(),
+        afterId: z.string().uuid().optional(),
+      })
+      .parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: pending, error } = await supabase
+    let q = supabase
       .from("contacts")
       .select("id, email")
       .eq("user_id", userId)
       .eq("list_id", data.listId)
-      .eq("status", "unknown")
+      .order("id", { ascending: true })
       .limit(200);
+    if (data.all) {
+      if (data.afterId) q = q.gt("id", data.afterId);
+    } else {
+      q = q.eq("status", "unknown");
+    }
+    const { data: pending, error } = await q;
     if (error) throw new Error(error.message);
-    if (!pending?.length) return { verified: 0 };
+    if (!pending?.length) return { verified: 0, lastId: null as string | null };
+    const lastId = pending[pending.length - 1]!.id as string;
 
     const cache = new Map<string, boolean>();
     const now = new Date().toISOString();
@@ -212,7 +227,7 @@ export const verifyListContacts = createServerFn({ method: "POST" })
         }),
       );
     }
-    return { verified: pending.length };
+    return { verified: pending.length, lastId };
   });
 
 export const getWorkspace = createServerFn({ method: "GET" })
