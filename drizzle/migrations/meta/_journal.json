@@ -134,6 +134,13 @@
       "when": 1789388243216,
       "tag": "0018_harden_campaign_recipients_update_and_token_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1791203469437,
+      "tag": "0019_account_approvals",
+      "breakpoints": true
     }
   ]
 }
