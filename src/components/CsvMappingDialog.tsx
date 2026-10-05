@@ -143,7 +143,7 @@ export function CsvMappingDialog({
                 <p className="truncate text-xs text-muted-foreground">{body.slice(0, 2).map((r) => r[i]).filter(Boolean).join(" · ") || "—"}</p>
               </div>
               <div className="space-y-2">
-                <Select value={mapping[i]} onValueChange={(v) => setMapping((m) => m.map((x, j) => (j === i ? v : v === "email" && x === "email" ? "ignore" : x)))}>
+                <Select value={mapping[i] ?? "ignore"} onValueChange={(v) => setMapping((m) => m.map((x, j) => (j === i ? v : v === "email" && x === "email" ? "ignore" : x)))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="email">Email</SelectItem>
