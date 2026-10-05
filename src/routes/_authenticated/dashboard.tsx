@@ -180,8 +180,47 @@ function Dashboard() {
       (!scopeList || c.list_id === scopeList),
   );
 
+  const listNameById = new Map(lists.map((l) => [l.id, l.name]));
+
   const filteredContacts = contacts.filter(
     (c) => (!resultStatus || c.status === resultStatus) && (!resultList || c.list_id === resultList),
+  );
+
+  const sortValue = (c: (typeof contacts)[number], key: string): string | number => {
+    switch (key) {
+      case "email": return c.email;
+      case "status": return c.status;
+      case "score": return c.score;
+      case "reason": return c.reason ?? "";
+      case "in_crm": return c.in_crm ? 1 : 0;
+      case "list": return (c.list_id && listNameById.get(c.list_id)) || "";
+      case "name": return `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim();
+      case "phone": return c.phone ?? "";
+      case "tags": return (c.tags ?? []).join(", ");
+      default: return c.verified_at ?? "";
+    }
+  };
+
+  const sortedContacts = [...filteredContacts].sort((a, b) => {
+    const va = sortValue(a, sort.key);
+    const vb = sortValue(b, sort.key);
+    const cmp =
+      typeof va === "number" && typeof vb === "number"
+        ? va - vb
+        : String(va).localeCompare(String(vb), locale);
+    return cmp * sort.dir;
+  });
+
+  const toggleSort = (key: string) =>
+    setSort((prev) => (prev.key === key ? { key, dir: prev.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
+
+  const sortableTh = (key: string, label: string, last = false) => (
+    <th className={`py-2 ${last ? "" : "pr-4"} font-medium`}>
+      <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => toggleSort(key)}>
+        {label}
+        <span aria-hidden>{sort.key === key ? (sort.dir === 1 ? "▲" : "▼") : "↕"}</span>
+      </button>
+    </th>
   );
 
   const downloadCsv = (rows: typeof contacts, fileName: string) => {
