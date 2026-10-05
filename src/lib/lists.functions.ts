@@ -7,16 +7,25 @@ export const getLists = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
 
-    const [{ data: lists }, { data: contacts }] = await Promise.all([
-      supabase
-        .from("contact_lists")
-        .select("id, name, created_at")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false }),
-      supabase.from("contacts").select("list_id, status, in_crm").eq("user_id", userId).limit(50000),
-    ]);
+    const { data: lists } = await supabase
+      .from("contact_lists")
+      .select("id, name, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
 
-    const rows = contacts ?? [];
+    // The backend returns at most 1000 rows per request: read every page.
+    const rows: { list_id: string | null; status: string; in_crm: boolean }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data: page, error } = await supabase
+        .from("contacts")
+        .select("list_id, status, in_crm")
+        .eq("user_id", userId)
+        .order("id", { ascending: true })
+        .range(from, from + 999);
+      if (error) throw new Error(error.message);
+      rows.push(...(page ?? []));
+      if (!page || page.length < 1000) break;
+    }
     const summary = (lists ?? []).map((list) => {
       const own = rows.filter((c) => c.list_id === list.id);
       return {

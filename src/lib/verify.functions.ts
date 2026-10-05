@@ -172,6 +172,49 @@ export const verifyEmails = createServerFn({ method: "POST" })
     return { verified: results.length, listId };
   });
 
+/** Verify the next batch of not-yet-verified contacts of a list; returns 0 when done. */
+export const verifyListContacts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ listId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: pending, error } = await supabase
+      .from("contacts")
+      .select("id, email")
+      .eq("user_id", userId)
+      .eq("list_id", data.listId)
+      .eq("status", "unknown")
+      .limit(200);
+    if (error) throw new Error(error.message);
+    if (!pending?.length) return { verified: 0 };
+
+    const cache = new Map<string, boolean>();
+    const now = new Date().toISOString();
+    for (let i = 0; i < pending.length; i += 40) {
+      const chunk = pending.slice(i, i + 40);
+      await Promise.all(
+        chunk.map(async (c) => {
+          const r = await verifyOne(c.email, cache);
+          const { error: upErr } = await supabase
+            .from("contacts")
+            .update({
+              status: r.status,
+              score: r.score,
+              reason: r.reason,
+              is_disposable: r.is_disposable,
+              is_role_account: r.is_role_account,
+              mx_found: r.mx_found,
+              verified_at: now,
+            })
+            .eq("id", c.id)
+            .eq("user_id", userId);
+          if (upErr) throw new Error(upErr.message);
+        }),
+      );
+    }
+    return { verified: pending.length };
+  });
+
 export const getWorkspace = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
