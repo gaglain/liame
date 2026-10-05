@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
-import { createList, deleteList, emptyList, getLists, importListCsv, renameList } from "@/lib/lists.functions";
+import { createList, deleteList, emptyList, getLists, getImportFields, importMappedCsv, renameList } from "@/lib/lists.functions";
+import { CsvMappingDialog, type MappedImport } from "@/components/CsvMappingDialog";
 import { getDuplicates, mergeDuplicates } from "@/lib/dedupe.functions";
 
 export const Route = createFileRoute("/_authenticated/lists")({
@@ -40,7 +41,10 @@ function Lists() {
   const rename = useServerFn(renameList);
   const remove = useServerFn(deleteList);
   const empty = useServerFn(emptyList);
-  const importCsv = useServerFn(importListCsv);
+  const importCsv = useServerFn(importMappedCsv);
+  const fetchFields = useServerFn(getImportFields);
+  const [csvText, setCsvText] = useState<string | null>(null);
+  const { data: fieldsData } = useQuery({ queryKey: ["import-fields"], queryFn: () => fetchFields({}) });
 
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -106,16 +110,22 @@ function Lists() {
   });
 
   const importMutation = useMutation({
-    mutationFn: (content: string) =>
+    mutationFn: (mapped: MappedImport) =>
       importCsv({
         data: {
-          content,
+          ...mapped,
           ...(target !== "new" ? { listId: target } : {}),
           ...(target === "new" && importName.trim() ? { listName: importName.trim() } : {}),
         },
       }),
     onSuccess: (result) => {
-      toast.success(`${result.imported} ${t("lists_imported")} · ${result.skipped} ${t("lists_skipped")}`);
+      toast.success(
+        locale === "fr"
+          ? `${result.imported} contacts créés · ${result.updated} mis à jour`
+          : `${result.imported} contacts created · ${result.updated} updated`,
+      );
+      setCsvText(null);
+      queryClient.invalidateQueries({ queryKey: ["import-fields"] });
       setImportName("");
       if (fileRef.current) fileRef.current.value = "";
       refresh();
@@ -125,8 +135,7 @@ function Lists() {
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
-    const content = await file.text();
-    importMutation.mutate(content);
+    setCsvText(await file.text());
   };
 
   const formatDate = (value: string) =>
@@ -195,6 +204,18 @@ function Lists() {
               disabled={importMutation.isPending}
             />
             <p className="text-xs text-muted-foreground">{t("lists_import_hint")}</p>
+            {csvText !== null && (
+              <CsvMappingDialog
+                text={csvText}
+                fields={fieldsData?.fields ?? []}
+                pending={importMutation.isPending}
+                onCancel={() => {
+                  setCsvText(null);
+                  if (fileRef.current) fileRef.current.value = "";
+                }}
+                onConfirm={(mapped) => importMutation.mutate(mapped)}
+              />
+            )}
           </CardContent>
         </Card>
       </div>

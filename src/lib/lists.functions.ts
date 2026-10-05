@@ -179,3 +179,124 @@ export const importListCsv = createServerFn({ method: "POST" })
 
     return { imported: rows.length, skipped: emails.length - rows.length, listId };
   });
+
+/** Custom field definitions available as CSV import targets. */
+export const getImportFields = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("custom_fields")
+      .select("key, label")
+      .eq("user_id", context.userId)
+      .order("label");
+    return { fields: data ?? [] };
+  });
+
+const MappedInput = z.object({
+  listId: z.string().uuid().optional(),
+  listName: z.string().trim().min(1).max(80).optional(),
+  newFields: z.array(z.object({ key: z.string().regex(/^[a-z0-9_]{1,40}$/), label: z.string().trim().min(1).max(80) })).max(100),
+  rows: z
+    .array(
+      z.object({
+        email: z.string().max(255),
+        first_name: z.string().max(200).optional(),
+        last_name: z.string().max(200).optional(),
+        phone: z.string().max(60).optional(),
+        tags: z.array(z.string().max(60)).max(50).optional(),
+        custom: z.record(z.string(), z.string().max(2000)).optional(),
+      }),
+    )
+    .max(200000),
+});
+
+/** Import CSV rows whose columns were mapped to contact fields or (new) custom fields. */
+export const importMappedCsv = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => MappedInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    if (data.newFields.length) {
+      const { error } = await supabase.from("custom_fields").upsert(
+        data.newFields.map((f) => ({ user_id: userId, key: f.key, label: f.label, field_type: "text" })),
+        { onConflict: "user_id,key" },
+      );
+      if (error) throw new Error(error.message);
+    }
+
+    const byEmail = new Map<string, (typeof data.rows)[number]>();
+    for (const r of data.rows) {
+      const email = r.email.trim().toLowerCase();
+      if (EMAIL.test(email) && !byEmail.has(email)) byEmail.set(email, { ...r, email });
+    }
+    const emails = [...byEmail.keys()];
+    if (emails.length === 0) return { imported: 0, updated: 0, listId: data.listId ?? null };
+
+    let listId = data.listId ?? null;
+    if (!listId) {
+      const { data: list, error } = await supabase
+        .from("contact_lists")
+        .insert({ user_id: userId, name: data.listName ?? "Import CSV" })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      listId = list.id;
+    }
+
+    type Prev = { custom_fields: unknown; tags: string[]; first_name: string | null; last_name: string | null; phone: string | null };
+    const existing = new Map<string, Prev>();
+    for (let i = 0; i < emails.length; i += 500) {
+      const { data: found } = await supabase
+        .from("contacts")
+        .select("email, custom_fields, tags, first_name, last_name, phone")
+        .eq("user_id", userId)
+        .in("email", emails.slice(i, i + 500));
+      for (const row of found ?? []) existing.set(row.email, row as Prev);
+    }
+
+    const clean = (v?: string) => (v && v.trim() ? v.trim() : undefined);
+    const fresh: Record<string, unknown>[] = [];
+    const updates: Record<string, unknown>[] = [];
+    for (const r of byEmail.values()) {
+      const prev = existing.get(r.email);
+      const custom = Object.fromEntries(Object.entries(r.custom ?? {}).filter(([, v]) => v.trim() !== ""));
+      const base: Record<string, unknown> = {
+        user_id: userId,
+        email: r.email,
+        list_id: listId,
+        first_name: clean(r.first_name) ?? prev?.first_name ?? null,
+        last_name: clean(r.last_name) ?? prev?.last_name ?? null,
+        phone: clean(r.phone) ?? prev?.phone ?? null,
+      };
+      if (prev) {
+        base["custom_fields"] = { ...((prev.custom_fields as Record<string, unknown>) ?? {}), ...custom };
+        base["tags"] = Array.from(new Set([...(prev.tags ?? []), ...(r.tags ?? [])]));
+        updates.push(base);
+      } else {
+        fresh.push({
+          ...base,
+          custom_fields: custom,
+          tags: r.tags ?? [],
+          status: "unknown",
+          score: 0,
+          reason: "imported",
+          is_disposable: false,
+          is_role_account: false,
+          mx_found: false,
+          in_crm: false,
+        });
+      }
+    }
+
+    for (const batch of [fresh, updates]) {
+      for (let i = 0; i < batch.length; i += 500) {
+        const { error } = await supabase
+          .from("contacts")
+          .upsert(batch.slice(i, i + 500) as never, { onConflict: "user_id,email" });
+        if (error) throw new Error(error.message);
+      }
+    }
+
+    return { imported: fresh.length, updated: updates.length, listId };
+  });
