@@ -243,6 +243,11 @@ function Lists() {
               disabled={importMutation.isPending}
             />
             <p className="text-xs text-muted-foreground">{t("lists_import_hint")}</p>
+            {importProgress && (
+              <p className="text-sm font-medium text-primary">
+                {locale === "fr" ? "Import en cours" : "Importing"} : {importProgress.done} / {importProgress.total}
+              </p>
+            )}
             {csvText !== null && (
               <CsvMappingDialog
                 text={csvText}
