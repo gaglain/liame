@@ -9,6 +9,7 @@ import {
   purgeAllContacts,
   purgeContacts,
   verifyEmails,
+  verifyListContacts,
 } from "@/lib/verify.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,6 +69,35 @@ function Dashboard() {
   const [resultList, setResultList] = useState("");
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "verified_at", dir: -1 });
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const runVerifyList = useServerFn(verifyListContacts);
+  const [sourceList, setSourceList] = useState("");
+  const [reverifyAll, setReverifyAll] = useState(false);
+  const [listProgress, setListProgress] = useState<number | null>(null);
+  const listVerify = useMutation({
+    mutationFn: async () => {
+      let done = 0;
+      let afterId: string | undefined;
+      setListProgress(0);
+      for (;;) {
+        const r = await runVerifyList({
+          data: { listId: sourceList, ...(reverifyAll ? { all: true } : {}), ...(afterId ? { afterId } : {}) },
+        });
+        if (!r.verified) break;
+        done += r.verified;
+        afterId = r.lastId ?? undefined;
+        setListProgress(done);
+        if (done % 2000 < 200) queryClient.invalidateQueries({ queryKey: ["workspace"] });
+      }
+      return done;
+    },
+    onSuccess: (n) => {
+      toast.success(locale === "fr" ? `${n} contact(s) vérifié(s)` : `${n} contact(s) verified`);
+      setResultList(sourceList);
+      queryClient.invalidateQueries();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Error"),
+    onSettled: () => setListProgress(null),
+  });
 
   const { data } = useQuery({
     queryKey: ["workspace"],
@@ -292,6 +322,32 @@ function Dashboard() {
               placeholder={"jean@exemple.com\nmarie@exemple.fr"}
               onChange={(e) => setEmails(e.target.value)}
             />
+            <div className="rounded-md border border-border bg-muted/40 p-3">
+              <p className="mb-2 text-sm font-medium">
+                {locale === "fr" ? "Vérifier une liste importée" : "Verify an imported list"}
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <select
+                  className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+                  value={sourceList}
+                  onChange={(e) => setSourceList(e.target.value)}
+                >
+                  <option value="">{locale === "fr" ? "Choisir une liste…" : "Choose a list…"}</option>
+                  {lists.map((l) => (
+                    <option key={l.id} value={l.id}>{l.name}</option>
+                  ))}
+                </select>
+                <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                  <input type="checkbox" checked={reverifyAll} onChange={(e) => setReverifyAll(e.target.checked)} />
+                  {locale === "fr" ? "Revérifier aussi les déjà vérifiés" : "Also re-verify verified ones"}
+                </label>
+                <Button disabled={!sourceList || listVerify.isPending} onClick={() => listVerify.mutate()}>
+                  {listVerify.isPending
+                    ? `${locale === "fr" ? "Vérification…" : "Verifying…"} ${listProgress ?? 0}`
+                    : locale === "fr" ? "Vérifier la liste" : "Verify list"}
+                </Button>
+              </div>
+            </div>
             <div className="flex flex-wrap items-center gap-3">
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm hover:border-primary hover:text-primary">
                 <input
