@@ -244,14 +244,15 @@ export const importMappedCsv = createServerFn({ method: "POST" })
       listId = list.id;
     }
 
-    const existing = new Map<string, { custom_fields: unknown; tags: string[] }>();
+    type Prev = { custom_fields: unknown; tags: string[]; first_name: string | null; last_name: string | null; phone: string | null };
+    const existing = new Map<string, Prev>();
     for (let i = 0; i < emails.length; i += 500) {
       const { data: found } = await supabase
         .from("contacts")
-        .select("email, custom_fields, tags")
+        .select("email, custom_fields, tags, first_name, last_name, phone")
         .eq("user_id", userId)
         .in("email", emails.slice(i, i + 500));
-      for (const row of found ?? []) existing.set(row.email, { custom_fields: row.custom_fields, tags: row.tags ?? [] });
+      for (const row of found ?? []) existing.set(row.email, row as Prev);
     }
 
     const clean = (v?: string) => (v && v.trim() ? v.trim() : undefined);
@@ -260,10 +261,14 @@ export const importMappedCsv = createServerFn({ method: "POST" })
     for (const r of byEmail.values()) {
       const prev = existing.get(r.email);
       const custom = Object.fromEntries(Object.entries(r.custom ?? {}).filter(([, v]) => v.trim() !== ""));
-      const base: Record<string, unknown> = { user_id: userId, email: r.email, list_id: listId };
-      if (clean(r.first_name)) base.first_name = clean(r.first_name);
-      if (clean(r.last_name)) base.last_name = clean(r.last_name);
-      if (clean(r.phone)) base.phone = clean(r.phone);
+      const base: Record<string, unknown> = {
+        user_id: userId,
+        email: r.email,
+        list_id: listId,
+        first_name: clean(r.first_name) ?? prev?.first_name ?? null,
+        last_name: clean(r.last_name) ?? prev?.last_name ?? null,
+        phone: clean(r.phone) ?? prev?.phone ?? null,
+      };
       if (prev) {
         base.custom_fields = { ...((prev.custom_fields as Record<string, unknown>) ?? {}), ...custom };
         base.tags = Array.from(new Set([...(prev.tags ?? []), ...(r.tags ?? [])]));
