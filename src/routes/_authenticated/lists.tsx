@@ -14,6 +14,7 @@ import { useI18n } from "@/lib/i18n";
 import { createList, deleteList, emptyList, getLists, getImportFields, importMappedCsv, renameList } from "@/lib/lists.functions";
 import { CsvMappingDialog, type MappedImport } from "@/components/CsvMappingDialog";
 import { getDuplicates, mergeDuplicates } from "@/lib/dedupe.functions";
+import { verifyListContacts } from "@/lib/verify.functions";
 
 export const Route = createFileRoute("/_authenticated/lists")({
   head: () => ({
@@ -109,15 +110,31 @@ function Lists() {
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null);
   const importMutation = useMutation({
-    mutationFn: (mapped: MappedImport) =>
-      importCsv({
-        data: {
-          ...mapped,
-          ...(target !== "new" ? { listId: target } : {}),
-          ...(target === "new" && importName.trim() ? { listName: importName.trim() } : {}),
-        },
-      }),
+    mutationFn: async (mapped: MappedImport) => {
+      // No ceiling: rows are sent in successive batches into the same list.
+      const BATCH = 2000;
+      let listId: string | undefined = target !== "new" ? target : undefined;
+      let imported = 0;
+      let updated = 0;
+      setImportProgress({ done: 0, total: mapped.rows.length });
+      for (let i = 0; i < mapped.rows.length; i += BATCH) {
+        const result = await importCsv({
+          data: {
+            rows: mapped.rows.slice(i, i + BATCH),
+            newFields: i === 0 ? mapped.newFields : [],
+            ...(listId ? { listId } : importName.trim() ? { listName: importName.trim() } : {}),
+          },
+        });
+        listId = result.listId ?? listId;
+        imported += result.imported;
+        updated += result.updated;
+        setImportProgress({ done: Math.min(i + BATCH, mapped.rows.length), total: mapped.rows.length });
+      }
+      return { imported, updated };
+    },
+    onSettled: () => setImportProgress(null),
     onSuccess: (result) => {
       toast.success(
         locale === "fr"
@@ -128,6 +145,28 @@ function Lists() {
       queryClient.invalidateQueries({ queryKey: ["import-fields"] });
       setImportName("");
       if (fileRef.current) fileRef.current.value = "";
+      refresh();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const verifyBatch = useServerFn(verifyListContacts);
+  const [verifying, setVerifying] = useState<{ id: string; done: number } | null>(null);
+  const verifyMutation = useMutation({
+    mutationFn: async (id: string) => {
+      let done = 0;
+      setVerifying({ id, done });
+      for (;;) {
+        const r = await verifyBatch({ data: { listId: id } });
+        if (r.verified === 0) break;
+        done += r.verified;
+        setVerifying({ id, done });
+      }
+      return done;
+    },
+    onSettled: () => setVerifying(null),
+    onSuccess: (done) => {
+      toast.success(locale === "fr" ? `${done} adresse(s) vérifiée(s)` : `${done} address(es) verified`);
       refresh();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -204,6 +243,11 @@ function Lists() {
               disabled={importMutation.isPending}
             />
             <p className="text-xs text-muted-foreground">{t("lists_import_hint")}</p>
+            {importProgress && (
+              <p className="text-sm font-medium text-primary">
+                {locale === "fr" ? "Import en cours" : "Importing"} : {importProgress.done} / {importProgress.total}
+              </p>
+            )}
             {csvText !== null && (
               <CsvMappingDialog
                 text={csvText}
@@ -281,6 +325,15 @@ function Lists() {
                   }}
                 >
                   {t("lists_rename")}
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={verifying !== null}
+                  onClick={() => verifyMutation.mutate(list.id)}
+                >
+                  {verifying?.id === list.id
+                    ? `${locale === "fr" ? "Vérification" : "Verifying"}… ${verifying.done}`
+                    : locale === "fr" ? "Vérifier les adresses" : "Verify addresses"}
                 </Button>
                 <Button
                   size="sm"
