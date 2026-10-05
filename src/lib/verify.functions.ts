@@ -227,7 +227,7 @@ export const verifyListContacts = createServerFn({ method: "POST" })
         }),
       );
     }
-    return { verified: pending.length };
+    return { verified: pending.length, lastId };
   });
 
 export const getWorkspace = createServerFn({ method: "GET" })
