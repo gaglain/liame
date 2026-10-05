@@ -238,12 +238,16 @@ export const getWorkspace = createServerFn({ method: "GET" })
       verified_at: string | null;
       in_crm: boolean;
       list_id: string | null;
+      first_name: string | null;
+      last_name: string | null;
+      phone: string | null;
+      tags: string[];
     }> = [];
     const pageSize = 1000;
     for (let from = 0; ; from += pageSize) {
       const { data: page, error } = await supabase
         .from("contacts")
-        .select("id, email, status, score, reason, verified_at, in_crm, list_id")
+        .select("id, email, status, score, reason, verified_at, in_crm, list_id, first_name, last_name, phone, tags")
         .eq("user_id", userId)
         .order("id", { ascending: true })
         .range(from, from + pageSize - 1);
