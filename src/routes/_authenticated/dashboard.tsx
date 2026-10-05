@@ -66,6 +66,7 @@ function Dashboard() {
   const [scopeList, setScopeList] = useState("");
   const [resultStatus, setResultStatus] = useState("");
   const [resultList, setResultList] = useState("");
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "verified_at", dir: -1 });
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   const { data } = useQuery({
@@ -179,8 +180,47 @@ function Dashboard() {
       (!scopeList || c.list_id === scopeList),
   );
 
+  const listNameById = new Map(lists.map((l) => [l.id, l.name]));
+
   const filteredContacts = contacts.filter(
     (c) => (!resultStatus || c.status === resultStatus) && (!resultList || c.list_id === resultList),
+  );
+
+  const sortValue = (c: (typeof contacts)[number], key: string): string | number => {
+    switch (key) {
+      case "email": return c.email;
+      case "status": return c.status;
+      case "score": return c.score;
+      case "reason": return c.reason ?? "";
+      case "in_crm": return c.in_crm ? 1 : 0;
+      case "list": return (c.list_id && listNameById.get(c.list_id)) || "";
+      case "name": return `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim();
+      case "phone": return c.phone ?? "";
+      case "tags": return (c.tags ?? []).join(", ");
+      default: return c.verified_at ?? "";
+    }
+  };
+
+  const sortedContacts = [...filteredContacts].sort((a, b) => {
+    const va = sortValue(a, sort.key);
+    const vb = sortValue(b, sort.key);
+    const cmp =
+      typeof va === "number" && typeof vb === "number"
+        ? va - vb
+        : String(va).localeCompare(String(vb), locale);
+    return cmp * sort.dir;
+  });
+
+  const toggleSort = (key: string) =>
+    setSort((prev) => (prev.key === key ? { key, dir: prev.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
+
+  const sortableTh = (key: string, label: string, last = false) => (
+    <th className={`py-2 ${last ? "" : "pr-4"} font-medium`}>
+      <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => toggleSort(key)}>
+        {label}
+        <span aria-hidden>{sort.key === key ? (sort.dir === 1 ? "▲" : "▼") : "↕"}</span>
+      </button>
+    </th>
   );
 
   const downloadCsv = (rows: typeof contacts, fileName: string) => {
@@ -189,13 +229,18 @@ function Dashboard() {
       return;
     }
     const table = [
-      ["email", "status", "score", "reason", "in_crm", "verified_at"],
+      ["email", "status", "score", "reason", "in_crm", "list", "first_name", "last_name", "phone", "tags", "verified_at"],
       ...rows.map((c) => [
         c.email,
         c.status,
         String(c.score),
         c.reason ?? "",
         c.in_crm ? "yes" : "no",
+        (c.list_id && listNameById.get(c.list_id)) || "",
+        c.first_name ?? "",
+        c.last_name ?? "",
+        c.phone ?? "",
+        (c.tags ?? []).join("; "),
         c.verified_at ?? "",
       ]),
     ];
@@ -463,16 +508,20 @@ function Dashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                      <th className="py-2 pr-4 font-medium">{t("col_email")}</th>
-                      <th className="py-2 pr-4 font-medium">{t("col_status")}</th>
-                      <th className="py-2 pr-4 font-medium">{t("col_score")}</th>
-                      <th className="py-2 pr-4 font-medium">{t("col_reason")}</th>
-                      <th className="py-2 pr-4 font-medium">CRM</th>
-                      <th className="py-2 font-medium">{t("col_date")}</th>
+                      {sortableTh("email", t("col_email"))}
+                      {sortableTh("status", t("col_status"))}
+                      {sortableTh("score", t("col_score"))}
+                      {sortableTh("reason", t("col_reason"))}
+                      {sortableTh("in_crm", "CRM")}
+                      {sortableTh("list", locale === "fr" ? "Liste" : "List")}
+                      {sortableTh("name", locale === "fr" ? "Nom" : "Name")}
+                      {sortableTh("phone", locale === "fr" ? "Téléphone" : "Phone")}
+                      {sortableTh("tags", "Tags")}
+                      {sortableTh("verified_at", t("col_date"), true)}
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredContacts.map((c) => (
+                    {sortedContacts.map((c) => (
                       <tr key={c.id} className="border-b border-border/60">
                         <td className="py-2 pr-4 font-medium">{c.email}</td>
                         <td className="py-2 pr-4">
@@ -484,6 +533,16 @@ function Dashboard() {
                         <td className="py-2 pr-4 text-muted-foreground">{t(reasonKey(c.reason))}</td>
                         <td className="py-2 pr-4 text-muted-foreground">
                           {c.in_crm ? "✓" : "—"}
+                        </td>
+                        <td className="py-2 pr-4 text-muted-foreground">
+                          {(c.list_id && listNameById.get(c.list_id)) || "—"}
+                        </td>
+                        <td className="py-2 pr-4 text-muted-foreground">
+                          {`${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() || "—"}
+                        </td>
+                        <td className="py-2 pr-4 text-muted-foreground">{c.phone || "—"}</td>
+                        <td className="py-2 pr-4 text-muted-foreground">
+                          {(c.tags ?? []).length > 0 ? c.tags.join(", ") : "—"}
                         </td>
                         <td className="py-2 text-muted-foreground">
                           {c.verified_at ? new Date(c.verified_at).toLocaleString(locale) : "—"}
