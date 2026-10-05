@@ -42,7 +42,10 @@ function Approvals() {
       .from("account_approvals")
       .update({ status, decided_at: new Date().toISOString() })
       .eq("user_id", user_id);
-    if (error) return toast.error(error.message);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     toast.success(fr ? "Mis à jour" : "Updated");
     qc.invalidateQueries({ queryKey: ["approvals"] });
   };
