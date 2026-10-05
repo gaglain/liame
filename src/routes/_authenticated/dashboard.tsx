@@ -229,13 +229,18 @@ function Dashboard() {
       return;
     }
     const table = [
-      ["email", "status", "score", "reason", "in_crm", "verified_at"],
+      ["email", "status", "score", "reason", "in_crm", "list", "first_name", "last_name", "phone", "tags", "verified_at"],
       ...rows.map((c) => [
         c.email,
         c.status,
         String(c.score),
         c.reason ?? "",
         c.in_crm ? "yes" : "no",
+        (c.list_id && listNameById.get(c.list_id)) || "",
+        c.first_name ?? "",
+        c.last_name ?? "",
+        c.phone ?? "",
+        (c.tags ?? []).join("; "),
         c.verified_at ?? "",
       ]),
     ];
