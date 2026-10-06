@@ -141,6 +141,13 @@
       "when": 1791203469437,
       "tag": "0019_account_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1791279392981,
+      "tag": "0020_migration",
+      "breakpoints": true
     }
   ]
 }
