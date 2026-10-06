@@ -6,7 +6,12 @@ import { getPublicBranding, DEFAULT_BRANDING, type Branding } from "@/lib/brandi
 
 export const Route = createFileRoute("/")({
   loader: async (): Promise<Branding> => {
-    return getPublicBranding();
+    try {
+      return await getPublicBranding();
+    } catch {
+      // Network hiccup (e.g. reload during a request): keep the page visible.
+      return DEFAULT_BRANDING;
+    }
   },
   head: ({ loaderData }) => {
     const branding = loaderData ?? DEFAULT_BRANDING;
