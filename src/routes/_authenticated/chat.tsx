@@ -102,7 +102,7 @@ function Chat() {
       .insert({ channel_id: active, user_id: me.id, author_name: me.name, body })
       .select()
       .single();
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data]));
   };
 
@@ -111,7 +111,7 @@ function Chat() {
     const name = newChannel.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 40);
     if (!name || !me) return;
     const { data, error } = await supabase.from("chat_channels").insert({ name, created_by: me.id }).select().single();
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     setNewChannel("");
     setActive(data.id);
   };
