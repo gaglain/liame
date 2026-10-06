@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/contacts-tracking")({
   component: ContactsTracking,
 });
 
-type SortKey = "email" | "sends" | "opens" | "clicks" | "last_activity";
+type SortKey = "email" | "sends" | "opens" | "clicks" | "last_activity" | "engagement";
 
 function formatDate(value: string | null, locale: string) {
   if (!value) return "—";
@@ -157,6 +157,11 @@ function ContactsTracking() {
                       {t("camp_clicks")}
                     </button>
                   </TableHead>
+                  <TableHead>
+                    <button type="button" onClick={() => toggleSort("engagement")} className="font-medium">
+                      {locale === "fr" ? "Engagement" : "Engagement"}
+                    </button>
+                  </TableHead>
                   <TableHead>{t("ctrack_open_rate")}</TableHead>
                   <TableHead>{t("ctrack_click_rate")}</TableHead>
                   <TableHead>
@@ -190,6 +195,21 @@ function ContactsTracking() {
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={
+                          contact.engagement >= 60
+                            ? "border-success/30 bg-success/12 text-success"
+                            : contact.engagement >= 30
+                              ? "border-warning/40 bg-warning/15 text-warning-foreground"
+                              : "text-muted-foreground"
+                        }
+                        title={locale === "fr" ? "Ouvertures 40 % · clics 40 % · récence 20 %" : "Opens 40% · clicks 40% · recency 20%"}
+                      >
+                        {contact.engagement}/100
+                      </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{rate(contact.opened, contact.sends)}</TableCell>
                     <TableCell className="text-muted-foreground">{rate(contact.clicked, contact.sends)}</TableCell>

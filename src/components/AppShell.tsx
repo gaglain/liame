@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { NotificationBell } from "@/components/NotificationBell";
 import { BrandingEffects, useBranding } from "@/lib/branding";
 import type { Branding } from "@/lib/branding.functions";
 
@@ -271,6 +272,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Badge>
             </div>
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              <NotificationBell fr={locale === "fr"} />
               <Button variant="outline" size="sm" onClick={() => setLocale(locale === "fr" ? "en" : "fr")}>
                 {locale === "fr" ? "EN" : "FR"}
               </Button>
