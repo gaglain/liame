@@ -14,6 +14,7 @@ import {
   ListChecks,
   MailCheck,
   Menu,
+  MessagesSquare,
   Megaphone,
   MousePointerClick,
   Send,
@@ -72,12 +73,14 @@ type AppPath =
   | "/settings"
   | "/mailboxes"
   | "/keys"
-  | "/approvals";
+  | "/approvals"
+  | "/chat";
 
 type NavItem = { to: AppPath; key: string; icon: LucideIcon };
 type NavGroup = { key: string; icon: LucideIcon; items: NavItem[] };
 
 const overview: NavItem = { to: "/overview", key: "nav_overview", icon: Gauge };
+const chat: NavItem = { to: "/chat", key: "nav_chat", icon: MessagesSquare };
 
 const groups: NavGroup[] = [
   {
@@ -164,6 +167,7 @@ function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
   return (
     <nav aria-label={t("nav_main")} className="space-y-1 px-3 py-4">
       {navLink(overview)}
+      {navLink(chat)}
       {groups.map((group) => {
         const GroupIcon = group.icon;
         const containsActive = group.items.some((item) => item.to === pathname);

@@ -123,6 +123,7 @@ const dict: Dict = {
 
   // Navigation
   nav_overview: { fr: "Tableau de bord", en: "Dashboard" },
+  nav_chat: { fr: "Discussion d'équipe", en: "Team chat" },
   nav_verifier: { fr: "Vérificateur", en: "Verifier" },
   nav_campaigns: { fr: "Campagnes", en: "Campaigns" },
   nav_sequences: { fr: "Séquences", en: "Sequences" },
