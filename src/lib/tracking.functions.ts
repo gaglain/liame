@@ -4,7 +4,7 @@ import { z } from "zod";
 
 const SearchInput = z.object({
   search: z.string().trim().max(160).optional(),
-  sort: z.enum(["email", "sends", "opens", "clicks", "last_activity"]).default("last_activity"),
+  sort: z.enum(["email", "sends", "opens", "clicks", "last_activity", "engagement"]).default("last_activity"),
   direction: z.enum(["asc", "desc"]).default("desc"),
 });
 
@@ -20,6 +20,7 @@ export type ContactTrackingRow = {
   last_clicked_at: string | null;
   last_click_url: string | null;
   last_activity: string | null;
+  engagement: number;
 };
 
 /** Per-address engagement aggregates across every campaign send. */
@@ -54,6 +55,7 @@ export const getContactTracking = createServerFn({ method: "POST" })
         last_clicked_at: null,
         last_click_url: null,
         last_activity: null,
+        engagement: 0,
       };
       existing.sends += 1;
       if (row.opened_at) existing.opened += 1;
@@ -79,6 +81,13 @@ export const getContactTracking = createServerFn({ method: "POST" })
         .filter((v): v is string => Boolean(v))
         .sort()
         .at(-1) ?? null,
+      // Score 0-100 : 40 % taux d'ouverture, 40 % taux de clic, 20 % récence.
+      engagement: (() => {
+        const last = [c.last_clicked_at, c.last_opened_at].filter(Boolean).sort().at(-1);
+        const days = last ? (Date.now() - new Date(last).getTime()) / 86400000 : Infinity;
+        const recency = days <= 7 ? 1 : days <= 30 ? 0.6 : days <= 90 ? 0.3 : 0;
+        return Math.round(100 * (0.4 * (c.opened / c.sends) + 0.4 * (c.clicked / c.sends) + 0.2 * recency));
+      })(),
     }));
 
     const dir = data.direction === "asc" ? 1 : -1;
@@ -92,6 +101,8 @@ export const getContactTracking = createServerFn({ method: "POST" })
           return (a.opens - b.opens) * dir;
         case "clicks":
           return (a.clicks - b.clicks) * dir;
+        case "engagement":
+          return (a.engagement - b.engagement) * dir;
         default:
           return ((a.last_activity ?? "").localeCompare(b.last_activity ?? "")) * dir;
       }

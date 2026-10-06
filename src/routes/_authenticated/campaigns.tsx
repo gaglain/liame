@@ -705,7 +705,7 @@ function Campaigns() {
                         {projectName(c.project_id) ? `${projectName(c.project_id)} · ` : ""}
                         {t(`camp_status_${c.status}`)} · {c.recipients_count} {t("camp_recipients")} ·{" "}
                         {c.daily_limit}/{fr ? "jour" : "day"} · {String(c.send_hour).padStart(2, "0")}
-                        {fr ? "h" : ":00"} · {c.opens} {t("camp_opens")} · {c.clicks} {t("camp_clicks")}
+                        {fr ? "h" : ":00"} · {c.opens} {t("camp_opens")} ({c.recipients_count ? Math.round((c.opens / c.recipients_count) * 100) : 0} %) · {c.clicks} {t("camp_clicks")} ({c.recipients_count ? Math.round((c.clicks / c.recipients_count) * 100) : 0} %)
                         {c.attachments && Array.isArray(c.attachments) && c.attachments.length > 0
                           ? ` · ${c.attachments.length} ${fr ? "pièce(s) jointe(s)" : "attachment(s)"}`
                           : ""}
