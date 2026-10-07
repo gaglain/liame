@@ -131,7 +131,13 @@ async function callConnection(connection: Connection, path: string, scheme?: Aut
     else url.searchParams.set("api_key", token);
   }
 
-  const response = await fetch(url, { headers });
+  let response = await fetch(url, { headers });
+  for (let attempt = 0; response.status === 429 && attempt < 8; attempt++) {
+    const ra = Number(response.headers.get("retry-after"));
+    const wait = Number.isFinite(ra) && ra > 0 ? ra * 1000 + 300 : 1500 * (attempt + 1);
+    await new Promise((r) => setTimeout(r, Math.min(wait, 15000)));
+    response = await fetch(url, { headers });
+  }
   const text = await response.text();
   return {
     ok: response.ok,
