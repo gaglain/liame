@@ -74,7 +74,8 @@ type AppPath =
   | "/mailboxes"
   | "/keys"
   | "/approvals"
-  | "/chat";
+  | "/chat"
+  | "/orfeo";
 
 type NavItem = { to: AppPath; key: string; icon: LucideIcon };
 type NavGroup = { key: string; icon: LucideIcon; items: NavItem[] };
@@ -105,6 +106,7 @@ const groups: NavGroup[] = [
       { to: "/enrichment", key: "nav_enrichment", icon: Sparkles },
 
       { to: "/crm", key: "nav_crm", icon: ContactRound },
+      { to: "/orfeo", key: "nav_orfeo", icon: KeyRound },
     ],
   },
   {
