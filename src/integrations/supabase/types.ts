@@ -314,6 +314,7 @@ export type Database = {
           mailbox_id: string | null
           name: string
           opens: number
+          orfeo_record_id: string | null
           preheader: string | null
           project_id: string | null
           recipients_count: number
@@ -351,6 +352,7 @@ export type Database = {
           mailbox_id?: string | null
           name: string
           opens?: number
+          orfeo_record_id?: string | null
           preheader?: string | null
           project_id?: string | null
           recipients_count?: number
@@ -388,6 +390,7 @@ export type Database = {
           mailbox_id?: string | null
           name?: string
           opens?: number
+          orfeo_record_id?: string | null
           preheader?: string | null
           project_id?: string | null
           recipients_count?: number
@@ -418,6 +421,13 @@ export type Database = {
             columns: ["mailbox_id"]
             isOneToOne: false
             referencedRelation: "mailboxes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaigns_orfeo_record_id_fkey"
+            columns: ["orfeo_record_id"]
+            isOneToOne: false
+            referencedRelation: "orfeo_records"
             referencedColumns: ["id"]
           },
           {
@@ -1000,6 +1010,47 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      orfeo_records: {
+        Row: {
+          connection_id: string | null
+          data: Json
+          external_id: string
+          id: string
+          label: string
+          resource: string
+          synced_at: string
+          user_id: string
+        }
+        Insert: {
+          connection_id?: string | null
+          data?: Json
+          external_id: string
+          id?: string
+          label?: string
+          resource: string
+          synced_at?: string
+          user_id: string
+        }
+        Update: {
+          connection_id?: string | null
+          data?: Json
+          external_id?: string
+          id?: string
+          label?: string
+          resource?: string
+          synced_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orfeo_records_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "api_connections"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {

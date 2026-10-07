@@ -512,3 +512,71 @@ export const exploreIntegration = createServerFn({ method: "POST" })
     }
     return { ok: true as const, status: r.status, path, json: JSON.stringify(payload).slice(0, 2_000_000) };
   });
+
+/** Copy every page of an Orfeo resource into the app (orfeo_records). */
+export const syncOrfeoResource = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.string().uuid(), path: z.string().trim().min(1).max(1000) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: connection } = await supabase
+      .from("api_connections")
+      .select("base_url, contacts_path, auth_scheme, auth_header, secret_ciphertext")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!connection) throw new Error("connection_not_found");
+    const base = new URL(connection.base_url);
+    const start = data.path.startsWith("http") ? new URL(data.path) : new URL(data.path, base.origin);
+    start.search = "";
+    const resource = start.pathname.replace(/^\/api\//, "").replace(/\/+$/, "").split("/")[0] || "root";
+    let next: string | null = start.toString();
+    let total = 0;
+    for (let page = 0; next && page < 500; page++) {
+      const u = new URL(next);
+      if (u.host !== base.host) break;
+      const r = await callConnection(connection, u.toString());
+      const payload = parseJson(r.text) as { results?: unknown[]; next?: string | null } | unknown[] | null;
+      if (!r.ok || !payload) throw new Error(shortReason(r.status, r.text));
+      const items = (Array.isArray(payload) ? payload : payload.results ?? []) as Record<string, unknown>[];
+      next = Array.isArray(payload) ? null : payload.next ?? null;
+      const rows = items
+        .filter((it) => it && (it["id"] ?? it["pk"] ?? it["url"]) !== undefined)
+        .map((it) => ({
+          user_id: userId,
+          connection_id: data.id,
+          resource,
+          external_id: String(it["id"] ?? it["pk"] ?? it["url"]),
+          label: String(it["name"] ?? it["title"] ?? it["label"] ?? it["nom"] ?? it["titre"] ?? it["email"] ?? it["id"] ?? "").slice(0, 300),
+          data: it as never,
+          synced_at: new Date().toISOString(),
+        }));
+      if (rows.length) {
+        const { error } = await supabase.from("orfeo_records").upsert(rows, { onConflict: "user_id,resource,external_id" });
+        if (error) throw new Error(error.message);
+        total += rows.length;
+      }
+    }
+    return { resource, total };
+  });
+
+export const listOrfeoRecords = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const all: { id: string; resource: string; label: string; synced_at: string }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await context.supabase
+        .from("orfeo_records")
+        .select("id, resource, label, synced_at")
+        .eq("user_id", context.userId)
+        .order("resource")
+        .order("label")
+        .range(from, from + 999);
+      if (error) throw new Error(error.message);
+      all.push(...(data ?? []));
+      if (!data || data.length < 1000 || all.length >= 20000) break;
+    }
+    return { records: all };
+  });

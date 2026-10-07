@@ -1,3 +1,4 @@
+import { listOrfeoRecords } from "@/lib/integrations.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -85,6 +86,7 @@ function Campaigns() {
     sequenceDelayDays: "0",
     senderIdentityId: "",
     mailboxId: "",
+    orfeoRecordId: "",
     abEnabled: false,
     abSplit: "50",
     bodyB: "",
@@ -96,6 +98,8 @@ function Campaigns() {
   const fetchMailboxes = useServerFn(getMailboxes);
   const { data: mailboxData } = useQuery({ queryKey: ["mailboxes"], queryFn: () => fetchMailboxes() });
   const mailboxes = mailboxData?.mailboxes ?? [];
+  const fetchOrfeo = useServerFn(listOrfeoRecords);
+  const { data: orfeoData } = useQuery({ queryKey: ["orfeo-records"], queryFn: () => fetchOrfeo() });
   const [newProject, setNewProject] = useState("");
   const [filterProject, setFilterProject] = useState("");
   const [templateName, setTemplateName] = useState("");
@@ -135,6 +139,7 @@ function Campaigns() {
           ...(form.scheduledAt ? { scheduledAt: form.scheduledAt } : {}),
           ...(form.senderIdentityId ? { senderIdentityId: form.senderIdentityId } : {}),
           ...(form.mailboxId ? { mailboxId: form.mailboxId } : {}),
+          ...(form.orfeoRecordId ? { orfeoRecordId: form.orfeoRecordId } : {}),
           abEnabled: form.abEnabled,
           abSplit: Math.min(95, Math.max(5, Number(form.abSplit) || 50)),
           ...(form.abEnabled && form.bodyB.trim() ? { bodyB: form.bodyB.trim() } : {}),
@@ -269,6 +274,7 @@ function Campaigns() {
       sequenceDelayDays: String(c.sequence_delay_days ?? 0),
       senderIdentityId: c.sender_identity_id ?? "",
       mailboxId: c.mailbox_id ?? "",
+      orfeoRecordId: c.orfeo_record_id ?? "",
       abEnabled: Boolean(c.ab_enabled),
       abSplit: String(c.ab_split ?? 50),
       bodyB: c.body_b ?? "",
@@ -406,6 +412,19 @@ function Campaigns() {
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
+                </option>
+              ))}
+            </select>
+            <select
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              value={form.orfeoRecordId}
+              onChange={(e) => setForm({ ...form, orfeoRecordId: e.target.value })}
+              title={fr ? "Variables : {{orfeo.titre}}, {{orfeo.<champ>}}" : "Variables: {{orfeo.titre}}, {{orfeo.<field>}}"}
+            >
+              <option value="">{fr ? "Sans fiche Orfeo (spectacle, lieu…)" : "No Orfeo record"}</option>
+              {(orfeoData?.records ?? []).map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.resource} · {r.label}
                 </option>
               ))}
             </select>
