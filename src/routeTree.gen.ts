@@ -28,6 +28,7 @@ import { Route as AuthenticatedEnrichmentRouteImport } from './routes/_authentic
 import { Route as AuthenticatedKeysRouteImport } from './routes/_authenticated/keys'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedMailboxesRouteImport } from './routes/_authenticated/mailboxes'
+import { Route as AuthenticatedOrfeoRouteImport } from './routes/_authenticated/orfeo'
 import { Route as AuthenticatedOverviewRouteImport } from './routes/_authenticated/overview'
 import { Route as AuthenticatedSegmentsTrackingRouteImport } from './routes/_authenticated/segments-tracking'
 import { Route as AuthenticatedSendsRouteImport } from './routes/_authenticated/sends'
@@ -136,6 +137,11 @@ const AuthenticatedMailboxesRoute = AuthenticatedMailboxesRouteImport.update({
   path: '/mailboxes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedOrfeoRoute = AuthenticatedOrfeoRouteImport.update({
+  id: '/orfeo',
+  path: '/orfeo',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedOverviewRoute = AuthenticatedOverviewRouteImport.update({
   id: '/overview',
   path: '/overview',
@@ -208,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/keys': typeof AuthenticatedKeysRoute
   '/lists': typeof AuthenticatedListsRoute
   '/mailboxes': typeof AuthenticatedMailboxesRoute
+  '/orfeo': typeof AuthenticatedOrfeoRoute
   '/overview': typeof AuthenticatedOverviewRoute
   '/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
   '/sends': typeof AuthenticatedSendsRoute
@@ -238,6 +245,7 @@ export interface FileRoutesByTo {
   '/keys': typeof AuthenticatedKeysRoute
   '/lists': typeof AuthenticatedListsRoute
   '/mailboxes': typeof AuthenticatedMailboxesRoute
+  '/orfeo': typeof AuthenticatedOrfeoRoute
   '/overview': typeof AuthenticatedOverviewRoute
   '/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
   '/sends': typeof AuthenticatedSendsRoute
@@ -270,6 +278,7 @@ export interface FileRoutesById {
   '/_authenticated/keys': typeof AuthenticatedKeysRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/mailboxes': typeof AuthenticatedMailboxesRoute
+  '/_authenticated/orfeo': typeof AuthenticatedOrfeoRoute
   '/_authenticated/overview': typeof AuthenticatedOverviewRoute
   '/_authenticated/segments-tracking': typeof AuthenticatedSegmentsTrackingRoute
   '/_authenticated/sends': typeof AuthenticatedSendsRoute
@@ -302,6 +311,7 @@ export interface FileRouteTypes {
     | '/keys'
     | '/lists'
     | '/mailboxes'
+    | '/orfeo'
     | '/overview'
     | '/segments-tracking'
     | '/sends'
@@ -332,6 +342,7 @@ export interface FileRouteTypes {
     | '/keys'
     | '/lists'
     | '/mailboxes'
+    | '/orfeo'
     | '/overview'
     | '/segments-tracking'
     | '/sends'
@@ -363,6 +374,7 @@ export interface FileRouteTypes {
     | '/_authenticated/keys'
     | '/_authenticated/lists'
     | '/_authenticated/mailboxes'
+    | '/_authenticated/orfeo'
     | '/_authenticated/overview'
     | '/_authenticated/segments-tracking'
     | '/_authenticated/sends'
@@ -521,6 +533,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMailboxesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/orfeo': {
+      id: '/_authenticated/orfeo'
+      path: '/orfeo'
+      fullPath: '/orfeo'
+      preLoaderRoute: typeof AuthenticatedOrfeoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/overview': {
       id: '/_authenticated/overview'
       path: '/overview'
@@ -610,6 +629,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedKeysRoute: typeof AuthenticatedKeysRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedMailboxesRoute: typeof AuthenticatedMailboxesRoute
+  AuthenticatedOrfeoRoute: typeof AuthenticatedOrfeoRoute
   AuthenticatedOverviewRoute: typeof AuthenticatedOverviewRoute
   AuthenticatedSegmentsTrackingRoute: typeof AuthenticatedSegmentsTrackingRoute
   AuthenticatedSendsRoute: typeof AuthenticatedSendsRoute
@@ -634,6 +654,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedKeysRoute: AuthenticatedKeysRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedMailboxesRoute: AuthenticatedMailboxesRoute,
+  AuthenticatedOrfeoRoute: AuthenticatedOrfeoRoute,
   AuthenticatedOverviewRoute: AuthenticatedOverviewRoute,
   AuthenticatedSegmentsTrackingRoute: AuthenticatedSegmentsTrackingRoute,
   AuthenticatedSendsRoute: AuthenticatedSendsRoute,
