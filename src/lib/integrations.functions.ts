@@ -354,6 +354,109 @@ function collectEmails(value: unknown, found: Set<string>, depth = 0) {
   }
 }
 
+
+/** Fetch every page of an Orfeo list endpoint (Django REST pagination). */
+async function orfeoAll(connection: Connection, path: string): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  let next: string | null = `${new URL(connection.base_url).origin}${path}`;
+  for (let page = 0; next && page < 300; page++) {
+    const r = await callConnection(connection, next, "token");
+    if (!r.ok) throw new Error(shortReason(r.status, r.text));
+    const payload = parseJson(r.text) as { results?: Record<string, unknown>[]; next?: string | null } | null;
+    if (!payload) throw new Error("Réponse Orfeo illisible");
+    out.push(...(payload.results ?? []));
+    next = payload.next ?? null;
+  }
+  return out;
+}
+
+/**
+ * Orfeo keeps emails in a separate resource (entitycontactinfo, type=mail)
+ * linked to the contact by `entity`; the contact list itself has no email.
+ */
+async function importOrfeoContacts(
+  supabase: any,
+  userId: string,
+  connectionId: string,
+  connection: Connection,
+  listName?: string,
+) {
+  const [people, mails] = await Promise.all([
+    orfeoAll(connection, "/api/contact/?page_size=1000"),
+    orfeoAll(connection, "/api/entitycontactinfo/?type=mail&page_size=1000"),
+  ]);
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const p of people) byId.set(String(p["pk"]), p);
+
+  const rows = new Map<string, Record<string, unknown>>();
+  for (const m of mails) {
+    const email = String(m["value"] ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(email) || rows.has(email)) continue;
+    const person = byId.get(String(m["entity"] ?? ""));
+    const sc = m["structure_contact"] as { structure?: string } | null;
+    const structures = (person?.["structures"] as string[] | undefined) ?? (sc?.structure ? [sc.structure] : []);
+    rows.set(email, {
+      user_id: userId,
+      email,
+      status: "unknown",
+      in_crm: false,
+      first_name: (person?.["first_name"] as string) || null,
+      last_name: (person?.["last_name"] as string) || null,
+      tags: structures.slice(0, 10),
+      custom_fields: {
+        orfeo_id: String(m["entity"] ?? ""),
+        ...(structures[0] ? { structure: structures[0] } : {}),
+      },
+    });
+  }
+  const all = [...rows.values()];
+  if (all.length === 0) return { imported: 0, skipped: 0, listId: null };
+
+  const known = new Set<string>();
+  const emails = [...rows.keys()];
+  for (let i = 0; i < emails.length; i += 500) {
+    const { data: existing } = await supabase
+      .from("contacts")
+      .select("email")
+      .eq("user_id", userId)
+      .in("email", emails.slice(i, i + 500));
+    for (const c of existing ?? []) known.add(c.email);
+  }
+  const fresh = all.filter((r) => !known.has(r["email"] as string));
+
+  let listId: string | null = null;
+  if (fresh.length > 0) {
+    const { data: list, error } = await supabase
+      .from("contact_lists")
+      .insert({ user_id: userId, name: listName || `Orfeo ${new Date().toISOString().slice(0, 10)}` })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    listId = list.id;
+    for (let i = 0; i < fresh.length; i += 500) {
+      const { error: insertError } = await supabase
+        .from("contacts")
+        .upsert(fresh.slice(i, i + 500).map((r) => ({ ...r, list_id: listId })), { onConflict: "user_id,email", ignoreDuplicates: true });
+      if (insertError) throw new Error(insertError.message);
+    }
+  }
+
+  await supabase
+    .from("api_connections")
+    .update({
+      status: "connected",
+      last_error: null,
+      auth_scheme: "token",
+      last_sync_at: new Date().toISOString(),
+      imported_count: fresh.length,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", connectionId)
+    .eq("user_id", userId);
+
+  return { imported: fresh.length, skipped: all.length - fresh.length, listId };
+}
+
 /** Pull contacts from the connected tool into a new list. */
 export const importFromIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -375,6 +478,10 @@ export const importFromIntegration = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .maybeSingle();
     if (!connection) throw new Error("connection_not_found");
+
+    if (/orfeoapp\.com/i.test(connection.base_url) && !data.path) {
+      return importOrfeoContacts(supabase, userId, data.id, connection, data.listName);
+    }
 
     const endpoint = await fetchContacts(connection, data.path);
     if (endpoint.payload === null) {
