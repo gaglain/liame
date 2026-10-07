@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -243,6 +244,9 @@ export function IntegrationsCard({ locale }: { locale: "fr" | "en" }) {
                       onClick={() => importMutation.mutate(c.id)}
                     >
                       {fr ? "Importer les contacts" : "Import contacts"}
+                    </Button>
+                    <Button size="sm" variant="secondary" asChild>
+                      <Link to="/orfeo">{fr ? "Toutes les données" : "All data"}</Link>
                     </Button>
                     <Button
                       size="sm"
