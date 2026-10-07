@@ -10,7 +10,7 @@ export const getCampaigns = createServerFn({ method: "GET" })
       supabase
         .from("campaigns")
         .select(
-          "id, name, subject, subject_b, body, body_b, html_body, html_body_b, ab_enabled, ab_split, sender_identity_id, mailbox_id, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, send_hour, sequence_id, sequence_delay_days, sending_domain_id, project_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
+          "id, name, subject, subject_b, body, body_b, html_body, html_body_b, ab_enabled, ab_split, sender_identity_id, mailbox_id, orfeo_record_id, design, editor_mode, preheader, from_name, reply_to, attachments, daily_limit, send_hour, sequence_id, sequence_delay_days, sending_domain_id, project_id, status, list_id, scheduled_at, sent_at, recipients_count, opens, clicks, bounces, unsubscribes, created_at",
         )
         .eq("user_id", userId)
         .order("created_at", { ascending: false }),
@@ -66,6 +66,7 @@ const CampaignInput = z.object({
   htmlBodyB: z.string().max(200000).optional(),
   senderIdentityId: z.string().uuid().optional(),
   mailboxId: z.string().uuid().optional(),
+  orfeoRecordId: z.string().uuid().optional(),
 });
 
 export const saveCampaign = createServerFn({ method: "POST" })
@@ -100,6 +101,7 @@ export const saveCampaign = createServerFn({ method: "POST" })
       html_body_b: data.htmlBodyB ?? null,
       sender_identity_id: data.senderIdentityId ?? null,
       mailbox_id: data.mailboxId ?? null,
+      orfeo_record_id: data.orfeoRecordId ?? null,
     };
 
     if (data.id) {

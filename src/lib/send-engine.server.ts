@@ -149,6 +149,7 @@ type Campaign = {
   from_name: string | null;
   reply_to: string | null;
   mailbox_id: string | null;
+  orfeo_record_id: string | null;
   user_id: string;
 };
 
@@ -184,6 +185,7 @@ export async function dispatchDueEmails(options: { userId?: string; max?: number
 
   const campaignCache = new Map<string, Campaign | null>();
   const mailboxCache = new Map<string, Mailbox | null>();
+  const orfeoCache = new Map<string, Record<string, unknown>>();
   let sent = 0;
   let failed = 0;
   let skipped = 0;
@@ -194,7 +196,7 @@ export async function dispatchDueEmails(options: { userId?: string; max?: number
       const { data } = await supabaseAdmin
         .from("campaigns")
         .select(
-          "id, user_id, subject, subject_b, body, body_b, html_body, html_body_b, editor_mode, from_name, reply_to, mailbox_id",
+          "id, user_id, subject, subject_b, body, body_b, html_body, html_body_b, editor_mode, from_name, reply_to, mailbox_id, orfeo_record_id",
         )
         .eq("id", row.campaign_id)
         .maybeSingle();
@@ -235,7 +237,27 @@ export async function dispatchDueEmails(options: { userId?: string; max?: number
       await supabaseAdmin.from("campaign_recipients").update({ track_token: token }).eq("id", row.id);
     }
 
-    const { subject, html } = contentFor(campaign, row.variant);
+    let { subject, html } = contentFor(campaign, row.variant);
+    if (campaign.orfeo_record_id) {
+      let vars = orfeoCache.get(campaign.orfeo_record_id);
+      if (vars === undefined) {
+        const { data } = await supabaseAdmin
+          .from("orfeo_records")
+          .select("label, data")
+          .eq("id", campaign.orfeo_record_id)
+          .maybeSingle();
+        vars = data ? { titre: data.label, ...((data.data as Record<string, unknown>) ?? {}) } : {};
+        orfeoCache.set(campaign.orfeo_record_id, vars);
+      }
+      const v = vars;
+      const fill = (s: string) =>
+        s.replace(/\{\{\s*orfeo\.([\w.-]+)\s*\}\}/g, (_m, k: string) => {
+          const val = v[k];
+          return val === null || val === undefined ? "" : typeof val === "object" ? JSON.stringify(val) : String(val);
+        });
+      subject = fill(subject);
+      html = fill(html);
+    }
 
     try {
       const messageId = await sendOne({
