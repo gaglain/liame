@@ -1,13 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
-import { exploreIntegration, getIntegrations } from "@/lib/integrations.functions";
+import { exploreIntegration, getIntegrations, listOrfeoRecords, syncOrfeoResource } from "@/lib/integrations.functions";
 
 export const Route = createFileRoute("/_authenticated/orfeo")({
   head: () => ({
@@ -52,6 +53,26 @@ function Explorer() {
     enabled: !!connId,
     queryFn: () => explore({ data: { id: connId, path } }),
   });
+
+  const qc = useQueryClient();
+  const sync = useServerFn(syncOrfeoResource);
+  const fetchRecords = useServerFn(listOrfeoRecords);
+  const { data: synced } = useQuery({ queryKey: ["orfeo-records"], queryFn: () => fetchRecords() });
+  const syncedCounts: Record<string, number> = {};
+  for (const r of synced?.records ?? []) syncedCounts[r.resource] = (syncedCounts[r.resource] ?? 0) + 1;
+  const [syncing, setSyncing] = useState(false);
+  const runSync = async () => {
+    setSyncing(true);
+    try {
+      const res = await sync({ data: { id: connId, path } });
+      toast.success(fr ? `${res.total} élément(s) « ${res.resource} » synchronisé(s).` : `${res.total} "${res.resource}" item(s) synced.`);
+      qc.invalidateQueries({ queryKey: ["orfeo-records"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error");
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const go = (p: string) => {
     setHistory((h) => [...h, path]);
@@ -119,6 +140,16 @@ function Explorer() {
         </CardContent></Card>
       )}
 
+      {Object.keys(syncedCounts).length > 0 && (
+        <Card><CardContent className="flex flex-wrap gap-2 pt-6 text-sm">
+          <span className="text-muted-foreground">{fr ? "Déjà dans l'app :" : "Already in app:"}</span>
+          {Object.entries(syncedCounts).map(([r, n]) => (
+            <span key={r} className="rounded-md bg-muted px-2 py-0.5">{r} · {n}</span>
+          ))}
+          <span className="text-muted-foreground">{fr ? "— utilisables dans vos campagnes avec {{orfeo.champ}}" : "— usable in campaigns via {{orfeo.field}}"}</span>
+        </CardContent></Card>
+      )}
+
       {resources && (
         <Card><CardContent className="grid gap-2 pt-6 sm:grid-cols-3">
           {resources.map(([name, url]) => (
@@ -137,6 +168,9 @@ function Explorer() {
             {typeof obj?.["previous"] === "string" && <Button size="sm" variant="outline" onClick={() => go(obj["previous"] as string)}>{fr ? "Page précédente" : "Previous"}</Button>}
             {typeof obj?.["next"] === "string" && <Button size="sm" variant="outline" onClick={() => go(obj["next"] as string)}>{fr ? "Page suivante" : "Next"}</Button>}
             <Button size="sm" variant="outline" onClick={exportCsv}>{fr ? "Exporter cette page (CSV)" : "Export page (CSV)"}</Button>
+            <Button size="sm" disabled={syncing} onClick={runSync}>
+              {syncing ? (fr ? "Synchronisation…" : "Syncing…") : fr ? "Synchroniser toute la rubrique dans l'app" : "Sync whole section into app"}
+            </Button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
