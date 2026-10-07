@@ -107,6 +107,7 @@ const groups: NavGroup[] = [
 
       { to: "/crm", key: "nav_crm", icon: ContactRound },
       { to: "/orfeo", key: "nav_orfeo", icon: KeyRound },
+      { to: "/places", key: "nav_places", icon: MapPin },
     ],
   },
   {
