@@ -234,11 +234,17 @@ export const pushSuppressionsToOrfeo = createServerFn({ method: "POST" })
       else if (connection.auth_scheme === "api_key_header") headers[connection.auth_header || "X-Api-Key"] = token;
       else if (connection.auth_scheme === "query") url.searchParams.set("api_key", token);
       else headers["Authorization"] = `Bearer ${token}`;
-      const res = await fetch(url, {
+      const init = {
         method: "PATCH",
         headers,
         body: JSON.stringify(it.reason === "invalid" || it.reason === "bounced" ? bodyI : bodyU),
-      });
+      };
+      let res = await fetch(url, init);
+      for (let a = 0; res.status === 429 && a < 8; a++) {
+        const ra = Number(res.headers.get("retry-after"));
+        await new Promise((r) => setTimeout(r, Math.min(Number.isFinite(ra) && ra > 0 ? ra * 1000 + 300 : 1500 * (a + 1), 15000)));
+        res = await fetch(url, init);
+      }
       if (res.ok) ok++;
       else {
         const t = (await res.text()).slice(0, 200).replace(/<[^>]+>/g, " ");
