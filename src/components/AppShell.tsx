@@ -55,6 +55,7 @@ function BrandMark({ branding }: { branding: Branding }) {
 }
 
 type AppPath =
+  | "/places"
   | "/overview"
   | "/dashboard"
   | "/campaigns"
