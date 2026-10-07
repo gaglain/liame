@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
 import { getSendingCalendar } from "@/lib/calendar.functions";
+import { getOrfeoTourDates } from "@/lib/orfeo.functions";
 
 export const Route = createFileRoute("/_authenticated/calendar")({
   head: () => ({
@@ -48,6 +49,13 @@ function CalendarPage() {
     queryKey: ["sending-calendar", from, days, campaignId],
     queryFn: () => fetchCalendar({ data: { from, days, ...(campaignId ? { campaignId } : {}) } }),
   });
+
+  const fetchTour = useServerFn(getOrfeoTourDates);
+  const { data: tour } = useQuery({
+    queryKey: ["orfeo-tour", from, days],
+    queryFn: () => fetchTour({ data: { from, days } }),
+  });
+  const tourEvents = tour?.events ?? [];
 
   const dayList = data?.days ?? [];
   const max = Math.max(1, ...dayList.map((d) => d.total));
@@ -283,6 +291,29 @@ function CalendarPage() {
               ? "Les chiffres viennent des mêmes données réelles que les pages Envois et Suivi par contact."
               : "Figures come from the same real data as the Sends and Contact tracking pages."}
           </p>
+        </CardContent>
+      </Card>
+      <Card style={{ boxShadow: "var(--shadow-card)" }}>
+        <CardHeader><CardTitle>{fr ? "Dates de tournée (Orfeo)" : "Tour dates (Orfeo)"}</CardTitle></CardHeader>
+        <CardContent>
+          {tourEvents.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {fr
+                ? "Aucune date sur cette période. Synchronisez la rubrique des dates ou représentations depuis la page Données Orfeo."
+                : "No dates in this period. Sync the dates/performances section from the Orfeo data page."}
+            </p>
+          ) : (
+            <ul className="divide-y divide-border text-sm">
+              {tourEvents.map((e, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-2 py-2">
+                  <Badge variant="outline">{e.date}{e.time ? ` ${e.time}` : ""}</Badge>
+                  <span className="font-medium">{e.label}</span>
+                  {(e.place || e.city) && <span className="text-muted-foreground">{[e.place, e.city].filter(Boolean).join(" · ")}</span>}
+                  <span className="text-xs text-muted-foreground">{e.resource}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
     </AppShell>

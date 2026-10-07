@@ -124,6 +124,7 @@ const dict: Dict = {
   // Navigation
   nav_overview: { fr: "Tableau de bord", en: "Dashboard" },
   nav_orfeo: { fr: "Données Orfeo", en: "Orfeo data" },
+  nav_places: { fr: "Contacts par lieu", en: "Contacts by place" },
   nav_chat: { fr: "Discussion d'équipe", en: "Team chat" },
   nav_verifier: { fr: "Vérificateur", en: "Verifier" },
   nav_campaigns: { fr: "Campagnes", en: "Campaigns" },

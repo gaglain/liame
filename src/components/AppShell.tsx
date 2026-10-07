@@ -26,6 +26,7 @@ import {
   UsersRound,
   X,
   type LucideIcon,
+  MapPin,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ function BrandMark({ branding }: { branding: Branding }) {
 }
 
 type AppPath =
+  | "/places"
   | "/overview"
   | "/dashboard"
   | "/campaigns"
@@ -107,6 +109,7 @@ const groups: NavGroup[] = [
 
       { to: "/crm", key: "nav_crm", icon: ContactRound },
       { to: "/orfeo", key: "nav_orfeo", icon: KeyRound },
+      { to: "/places", key: "nav_places", icon: MapPin },
     ],
   },
   {
