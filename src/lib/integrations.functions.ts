@@ -477,3 +477,38 @@ export const deleteApiKey = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/**
+ * Read-only explorer: GET any resource of a connected tool with the stored key.
+ * Paths are confined to the connection's own host. Without a path, the API root
+ * is read (Django REST APIs such as Orfeo list every available resource there).
+ */
+export const exploreIntegration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.string().uuid(), path: z.string().trim().max(1000).optional() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: connection } = await supabase
+      .from("api_connections")
+      .select("base_url, contacts_path, auth_scheme, auth_header, secret_ciphertext")
+      .eq("id", data.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!connection) throw new Error("connection_not_found");
+    const base = new URL(connection.base_url);
+    let path = data.path || "/api/";
+    if (path.startsWith("http")) {
+      const u = new URL(path);
+      if (u.host !== base.host) throw new Error("Adresse en dehors de l'outil connecté");
+      path = u.pathname + u.search;
+    }
+    const target = `${base.origin}/${path.replace(/^\/+/, "")}`;
+    const r = await callConnection(connection, target);
+    const payload = parseJson(r.text);
+    if (!r.ok || payload === null) {
+      return { ok: false as const, status: r.status, error: shortReason(r.status, r.text), path };
+    }
+    return { ok: true as const, status: r.status, path, json: JSON.stringify(payload).slice(0, 2_000_000) };
+  });
