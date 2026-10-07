@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
+import { SuppressionsSync } from "@/components/OrfeoSuppressions";
 import { exploreIntegration, getIntegrations, listOrfeoRecords, syncOrfeoResource } from "@/lib/integrations.functions";
 
 export const Route = createFileRoute("/_authenticated/orfeo")({
@@ -201,6 +202,7 @@ function Explorer() {
           <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap text-xs">{JSON.stringify(parsed, null, 2)}</pre>
         </CardContent></Card>
       )}
+      {connId && <SuppressionsSync connectionId={connId} />}
     </AppShell>
   );
 }
