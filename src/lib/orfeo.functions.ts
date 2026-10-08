@@ -99,9 +99,9 @@ export const getContactPlaces = createServerFn({ method: "GET" })
       contacts: contacts.map((c) => {
         const cf = flat((c.custom_fields as Record<string, unknown>) ?? {});
         const o = byEmail.get(c.email);
-        const city = o?.city || pick(cf, CITY);
-        const postal = o?.postal || pick(cf, POSTAL);
-        let dept = o?.dept || pick(cf, DEPT);
+        const city = pick(cf, CITY) || o?.city || "";
+        const postal = pick(cf, POSTAL) || o?.postal || "";
+        let dept = pick(cf, DEPT) || o?.dept || "";
         if (!dept && /^\d{5}$/.test(postal)) dept = postal.slice(0, 2);
         return {
           id: c.id,
@@ -111,9 +111,9 @@ export const getContactPlaces = createServerFn({ method: "GET" })
           city,
           postal,
           dept,
-          region: o?.region || pick(cf, REGION),
-          country: o?.country || pick(cf, COUNTRY),
-          place: o?.place || pick(cf, PLACE),
+          region: pick(cf, REGION) || o?.region || "",
+          country: pick(cf, COUNTRY) || o?.country || "",
+          place: [pick(cf, PLACE), o?.place ?? ""].find((v) => v && !/^\d+$/.test(v)) ?? "",
           inOrfeo: Boolean(o),
         };
       }),

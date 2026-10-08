@@ -12,6 +12,7 @@ import {
   deleteIntegration,
   getIntegrations,
   importFromIntegration,
+  enrichOrfeoContacts,
   saveIntegration,
   testIntegration,
 } from "@/lib/integrations.functions";
@@ -31,6 +32,8 @@ export function IntegrationsCard({ locale }: { locale: "fr" | "en" }) {
   const save = useServerFn(saveIntegration);
   const test = useServerFn(testIntegration);
   const importNow = useServerFn(importFromIntegration);
+  const enrichNow = useServerFn(enrichOrfeoContacts);
+  const [enriching, setEnriching] = useState("");
   const remove = useServerFn(deleteIntegration);
   const newKey = useServerFn(createApiKey);
   const removeKey = useServerFn(deleteApiKey);
@@ -244,6 +247,25 @@ export function IntegrationsCard({ locale }: { locale: "fr" | "en" }) {
                       onClick={() => importMutation.mutate(c.id)}
                     >
                       {fr ? "Importer les contacts" : "Import contacts"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!!enriching}
+                      onClick={async () => {
+                        setEnriching(c.id);
+                        try {
+                          const r = await enrichNow({ data: { id: c.id } });
+                          toast.success(fr ? `${r.updated} fiche(s) contact complétée(s) avec les données Orfeo.` : `${r.updated} contact(s) enriched from Orfeo.`);
+                          queryClient.invalidateQueries();
+                        } catch (e) {
+                          toast.error(e instanceof Error ? e.message : "Error");
+                        } finally {
+                          setEnriching("");
+                        }
+                      }}
+                    >
+                      {enriching === c.id ? "…" : fr ? "Relier les données au CRM" : "Link data to CRM"}
                     </Button>
                     <Button size="sm" variant="secondary" asChild>
                       <Link to="/orfeo">{fr ? "Toutes les données" : "All data"}</Link>
