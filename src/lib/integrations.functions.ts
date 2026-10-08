@@ -701,7 +701,7 @@ export const listOrfeoRecords = createServerFn({ method: "GET" })
  * region/department/country) and write the result onto each CRM contact.
  */
 async function enrichFromOrfeo(supabase: any, userId: string, connectionId: string, connection: Connection | null) {
-  const recs: { resource: string; external_id: string; data: Record<string, any> }[] = [];
+  const recs: { resource: string; external_id: string; data: any }[] = [];
   for (let from = 0; from < 200000; from += 1000) {
     const { data, error } = await supabase
       .from("orfeo_records")
@@ -727,7 +727,7 @@ async function enrichFromOrfeo(supabase: any, userId: string, connectionId: stri
   if (connection) {
     try {
       const live = await orfeoAll(connection, "/api/structure/?page_size=1000");
-      for (const s of live) structures.set(String(s["pk"]), s as Record<string, any>);
+      for (const s of live) structures.set(String(s["pk"]), s as any);
       for (let i = 0; i < live.length; i += 500) {
         await supabase.from("orfeo_records").upsert(
           live.slice(i, i + 500).map((s) => ({
@@ -746,18 +746,18 @@ async function enrichFromOrfeo(supabase: any, userId: string, connectionId: stri
     }
   }
   // Person → structure links from structureperson records.
-  const personLink = new Map<string, Record<string, any>>();
+  const personLink = new Map<string, any>();
   for (const l of links.values()) if (l.person && !personLink.has(String(l.person))) personLink.set(String(l.person), l);
 
-  const name = (m: Map<string, Record<string, any>>, id: unknown) => (id == null ? "" : String(m.get(String(id))?.name ?? ""));
-  const info = new Map<string, { person?: Record<string, any>; structure?: Record<string, any>; title?: string; phone?: string }>();
+  const name = (m: Map<string, any>, id: unknown) => (id == null ? "" : String(m.get(String(id))?.name ?? ""));
+  const info = new Map<string, { person?: any; structure?: any; title?: string; phone?: string }>();
   const phones = new Map<string, string>();
   for (const r of recs) {
     if (r.resource !== "entitycontactinfo" || r.data?.type !== "phone") continue;
     const k = r.data.structure_contact ? `sc:${r.data.structure_contact}` : `e:${r.data.entity}`;
     if (!phones.has(k)) phones.set(k, String(r.data.value ?? ""));
   }
-  const addMail = (email: string, v: { person?: Record<string, any>; structure?: Record<string, any>; title?: string; phone?: string }) => {
+  const addMail = (email: string, v: { person?: any; structure?: any; title?: string; phone?: string }) => {
     const e = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(e)) return;
     const cur = info.get(e);
@@ -783,10 +783,10 @@ async function enrichFromOrfeo(supabase: any, userId: string, connectionId: stri
     }
   }
   for (const s of structures.values()) {
-    for (const ci of (s.contact_infos ?? []) as Record<string, any>[]) if (ci.type === "mail") addMail(String(ci.value ?? ""), { structure: s });
+    for (const ci of (s.contact_infos ?? []) as any[]) if (ci.type === "mail") addMail(String(ci.value ?? ""), { structure: s });
   }
   for (const l of links.values()) {
-    for (const ci of (l.contact_infos ?? []) as Record<string, any>[]) {
+    for (const ci of (l.contact_infos ?? []) as any[]) {
       if (ci.type === "mail") addMail(String(ci.value ?? ""), { person: persons.get(String(l.person)), structure: structures.get(String(l.structure)), title: l.title });
     }
   }
