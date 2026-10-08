@@ -38,6 +38,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedCampaignIdRouteImport } from './routes/_authenticated/campaign.$id'
 import { Route as AuthenticatedContactIdRouteImport } from './routes/_authenticated/contact.$id'
 import { Route as ApiPublicCronDispatchEmailsRouteImport } from './routes/api/public/cron/dispatch-emails'
+import { Route as ApiPublicInboundTokenRouteImport } from './routes/api/public/inbound/$token'
 import { Route as ApiPublicTCRouteImport } from './routes/api/public/t/c'
 import { Route as ApiPublicTORouteImport } from './routes/api/public/t/o'
 import { Route as ApiPublicV1ContactsRouteImport } from './routes/api/public/v1/contacts'
@@ -191,6 +192,11 @@ const ApiPublicCronDispatchEmailsRoute =
     path: '/api/public/cron/dispatch-emails',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicInboundTokenRoute = ApiPublicInboundTokenRouteImport.update({
+  id: '/api/public/inbound/$token',
+  path: '/api/public/inbound/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTCRoute = ApiPublicTCRouteImport.update({
   id: '/api/public/t/c',
   path: '/api/public/t/c',
@@ -236,6 +242,7 @@ export interface FileRoutesByFullPath {
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
   '/api/public/v1/contacts': typeof ApiPublicV1ContactsRoute
@@ -269,6 +276,7 @@ export interface FileRoutesByTo {
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
   '/api/public/v1/contacts': typeof ApiPublicV1ContactsRoute
@@ -304,6 +312,7 @@ export interface FileRoutesById {
   '/_authenticated/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/_authenticated/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
   '/api/public/v1/contacts': typeof ApiPublicV1ContactsRoute
@@ -339,6 +348,7 @@ export interface FileRouteTypes {
     | '/campaign/$id'
     | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
     | '/api/public/v1/contacts'
@@ -372,6 +382,7 @@ export interface FileRouteTypes {
     | '/campaign/$id'
     | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
     | '/api/public/v1/contacts'
@@ -406,6 +417,7 @@ export interface FileRouteTypes {
     | '/_authenticated/campaign/$id'
     | '/_authenticated/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
     | '/api/public/v1/contacts'
@@ -417,6 +429,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   PendingRoute: typeof PendingRoute
   ApiPublicCronDispatchEmailsRoute: typeof ApiPublicCronDispatchEmailsRoute
+  ApiPublicInboundTokenRoute: typeof ApiPublicInboundTokenRoute
   ApiPublicTCRoute: typeof ApiPublicTCRoute
   ApiPublicTORoute: typeof ApiPublicTORoute
   ApiPublicV1ContactsRoute: typeof ApiPublicV1ContactsRoute
@@ -627,6 +640,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronDispatchEmailsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/inbound/$token': {
+      id: '/api/public/inbound/$token'
+      path: '/api/public/inbound/$token'
+      fullPath: '/api/public/inbound/$token'
+      preLoaderRoute: typeof ApiPublicInboundTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/t/c': {
       id: '/api/public/t/c'
       path: '/api/public/t/c'
@@ -714,6 +734,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   PendingRoute: PendingRoute,
   ApiPublicCronDispatchEmailsRoute: ApiPublicCronDispatchEmailsRoute,
+  ApiPublicInboundTokenRoute: ApiPublicInboundTokenRoute,
   ApiPublicTCRoute: ApiPublicTCRoute,
   ApiPublicTORoute: ApiPublicTORoute,
   ApiPublicV1ContactsRoute: ApiPublicV1ContactsRoute,
