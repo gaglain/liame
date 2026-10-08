@@ -162,6 +162,13 @@
       "when": 1791368631552,
       "tag": "0022_orfeo_records",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1791453835359,
+      "tag": "0023_mail_messages",
+      "breakpoints": true
     }
   ]
 }

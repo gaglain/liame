@@ -871,12 +871,91 @@ export type Database = {
           },
         ]
       }
+      mail_messages: {
+        Row: {
+          body_html: string | null
+          body_text: string | null
+          cc: string | null
+          contact_id: string | null
+          created_at: string
+          direction: string
+          error: string | null
+          from_email: string
+          from_name: string | null
+          id: string
+          mailbox_id: string | null
+          provider_message_id: string | null
+          sent_by: string | null
+          source: string
+          status: string
+          subject: string
+          to_email: string
+          user_id: string
+        }
+        Insert: {
+          body_html?: string | null
+          body_text?: string | null
+          cc?: string | null
+          contact_id?: string | null
+          created_at?: string
+          direction: string
+          error?: string | null
+          from_email: string
+          from_name?: string | null
+          id?: string
+          mailbox_id?: string | null
+          provider_message_id?: string | null
+          sent_by?: string | null
+          source?: string
+          status?: string
+          subject?: string
+          to_email: string
+          user_id: string
+        }
+        Update: {
+          body_html?: string | null
+          body_text?: string | null
+          cc?: string | null
+          contact_id?: string | null
+          created_at?: string
+          direction?: string
+          error?: string | null
+          from_email?: string
+          from_name?: string | null
+          id?: string
+          mailbox_id?: string | null
+          provider_message_id?: string | null
+          sent_by?: string | null
+          source?: string
+          status?: string
+          subject?: string
+          to_email?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mail_messages_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mail_messages_mailbox_id_fkey"
+            columns: ["mailbox_id"]
+            isOneToOne: false
+            referencedRelation: "mailboxes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mailboxes: {
         Row: {
           created_at: string
           from_email: string
           from_name: string
           id: string
+          inbound_token: string | null
           is_default: boolean
           label: string
           last_checked_at: string | null
@@ -895,6 +974,7 @@ export type Database = {
           from_email: string
           from_name?: string
           id?: string
+          inbound_token?: string | null
           is_default?: boolean
           label?: string
           last_checked_at?: string | null
@@ -913,6 +993,7 @@ export type Database = {
           from_email?: string
           from_name?: string
           id?: string
+          inbound_token?: string | null
           is_default?: boolean
           label?: string
           last_checked_at?: string | null
