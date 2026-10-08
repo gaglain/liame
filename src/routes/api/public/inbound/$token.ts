@@ -1,0 +1,66 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+/**
+ * Inbound mail webhook. Point a provider's inbound parsing (Brevo, Mailgun,
+ * SendGrid, Postmark…) or a forward/BCC rule at /api/public/inbound/<token>.
+ * The secret token identifies the mailbox; unknown tokens are rejected.
+ */
+type Parsed = { from: string; fromName?: string; to: string; cc?: string; subject: string; html?: string; text?: string; id?: string };
+
+const addr = (v: unknown): string => {
+  const s = typeof v === "string" ? v : Array.isArray(v) ? addr(v[0]) : v && typeof v === "object" ? String((v as any).Address ?? (v as any).address ?? (v as any).email ?? (v as any).Email ?? "") : "";
+  const m = s.match(/[^\s<>"',;]+@[^\s<>"',;]+/);
+  return m ? m[0].toLowerCase() : "";
+};
+
+function parse(body: Record<string, any>): Parsed[] {
+  if (Array.isArray(body.items)) {
+    return body.items.map((i: any) => ({
+      from: addr(i.From ?? i.from), fromName: i.From?.Name, to: addr(i.To ?? i.to), cc: (i.Cc ?? []).map(addr).join(", "),
+      subject: String(i.Subject ?? ""), html: i.RawHtmlBody ?? i.ExtractedMarkdownMessage, text: i.RawTextBody, id: i.MessageId,
+    }));
+  }
+  return [{
+    from: addr(body.from ?? body.sender ?? body.From ?? body.FromFull), fromName: body.FromName,
+    to: addr(body.to ?? body.recipient ?? body.To ?? body.ToFull), cc: body.cc ?? body.Cc,
+    subject: String(body.subject ?? body.Subject ?? ""),
+    html: body.html ?? body["body-html"] ?? body.HtmlBody, text: body.text ?? body["body-plain"] ?? body.TextBody,
+    id: body["Message-Id"] ?? body.MessageID ?? body.message_id,
+  }];
+}
+
+export const Route = createFileRoute("/api/public/inbound/$token")({
+  server: {
+    handlers: {
+      POST: async ({ request, params }) => {
+        if (!/^[a-f0-9]{32}$/.test(params.token)) return new Response("not found", { status: 404 });
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: mb } = await supabaseAdmin.from("mailboxes").select("id, user_id, from_email").eq("inbound_token", params.token).maybeSingle();
+        if (!mb) return new Response("not found", { status: 404 });
+        let body: Record<string, any> = {};
+        const ct = request.headers.get("content-type") ?? "";
+        if (ct.includes("json")) body = await request.json().catch(() => ({}));
+        else { const f = await request.formData().catch(() => null); f?.forEach((v, k) => { if (typeof v === "string") body[k] = v; }); }
+        const own = mb.from_email.toLowerCase();
+        let saved = 0;
+        for (const m of parse(body).slice(0, 50)) {
+          if (!m.from) continue;
+          const out = m.from === own;
+          const other = out ? m.to : m.from;
+          const { data: c } = await supabaseAdmin.from("contacts").select("id").eq("user_id", mb.user_id).eq("email", other).maybeSingle();
+          await supabaseAdmin.from("mail_messages").insert({
+            user_id: mb.user_id, mailbox_id: mb.id, contact_id: c?.id ?? null, direction: out ? "out" : "in", source: "inbound",
+            from_email: m.from, from_name: m.fromName ?? null, to_email: m.to || own, cc: m.cc || null,
+            subject: m.subject.slice(0, 500), body_html: m.html?.slice(0, 500000) ?? null, body_text: m.text?.slice(0, 200000) ?? null,
+            status: "received", provider_message_id: m.id ?? null,
+          });
+          if (!out) {
+            await supabaseAdmin.from("notifications").insert({ user_id: mb.user_id, kind: "reply", title: `Nouveau message de ${m.from}`, body: m.subject.slice(0, 200), link: "/inbox" });
+          }
+          saved++;
+        }
+        return Response.json({ ok: true, saved });
+      },
+    },
+  },
+});
