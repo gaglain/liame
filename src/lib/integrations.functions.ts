@@ -460,7 +460,9 @@ async function importOrfeoContacts(
     .eq("id", connectionId)
     .eq("user_id", userId);
 
-  return { imported: fresh.length, skipped: all.length - fresh.length, listId };
+  let enriched = 0;
+  try { enriched = (await enrichFromOrfeo(supabase, userId, connectionId, connection)).updated; } catch { /* optional */ }
+  return { imported: fresh.length, skipped: all.length - fresh.length, listId, enriched };
 }
 
 /** Pull contacts from the connected tool into a new list. */
@@ -692,4 +694,161 @@ export const listOrfeoRecords = createServerFn({ method: "GET" })
       if (!data || data.length < 1000 || all.length >= 20000) break;
     }
     return { records: all };
+  });
+
+/**
+ * Link synced Orfeo records together (person ↔ structure ↔ contact infos ↔
+ * region/department/country) and write the result onto each CRM contact.
+ */
+async function enrichFromOrfeo(supabase: any, userId: string, connectionId: string, connection: Connection | null) {
+  const recs: { resource: string; external_id: string; data: Record<string, any> }[] = [];
+  for (let from = 0; from < 200000; from += 1000) {
+    const { data, error } = await supabase
+      .from("orfeo_records")
+      .select("resource, external_id, data")
+      .eq("user_id", userId)
+      .in("resource", ["person", "structure", "structureperson", "entitycontactinfo", "region", "department", "country", "project", "planning_event"])
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw new Error(error.message);
+    recs.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+
+  const by = (r: string) => new Map(recs.filter((x) => x.resource === r).map((x) => [String(x.data?.pk ?? x.external_id), x.data]));
+  const persons = by("person");
+  const structures = by("structure");
+  const links = by("structureperson");
+  const regions = by("region");
+  const depts = by("department");
+  const countries = by("country");
+
+  // Structures: live fetch when possible, plus places embedded in projects / dates.
+  if (connection) {
+    try {
+      const live = await orfeoAll(connection, "/api/structure/?page_size=1000");
+      for (const s of live) structures.set(String(s["pk"]), s as Record<string, any>);
+      for (let i = 0; i < live.length; i += 500) {
+        await supabase.from("orfeo_records").upsert(
+          live.slice(i, i + 500).map((s) => ({
+            user_id: userId, connection_id: connectionId, resource: "structure", external_id: String(s["pk"]),
+            label: String(s["name"] ?? s["pk"]).slice(0, 200), data: s, synced_at: new Date().toISOString(),
+          })),
+          { onConflict: "user_id,resource,external_id" },
+        );
+      }
+    } catch { /* key may lack access: fall back to embedded places */ }
+  }
+  for (const r of recs) {
+    if ((r.resource === "project" || r.resource === "planning_event") && r.data?.place?.pk) {
+      const k = String(r.data.place.pk);
+      if (!structures.has(k)) structures.set(k, r.data.place);
+    }
+  }
+  // Person → structure links from structureperson records.
+  const personLink = new Map<string, Record<string, any>>();
+  for (const l of links.values()) if (l.person && !personLink.has(String(l.person))) personLink.set(String(l.person), l);
+
+  const name = (m: Map<string, Record<string, any>>, id: unknown) => (id == null ? "" : String(m.get(String(id))?.name ?? ""));
+  const info = new Map<string, { person?: Record<string, any>; structure?: Record<string, any>; title?: string; phone?: string }>();
+  const phones = new Map<string, string>();
+  for (const r of recs) {
+    if (r.resource !== "entitycontactinfo" || r.data?.type !== "phone") continue;
+    const k = r.data.structure_contact ? `sc:${r.data.structure_contact}` : `e:${r.data.entity}`;
+    if (!phones.has(k)) phones.set(k, String(r.data.value ?? ""));
+  }
+  const addMail = (email: string, v: { person?: Record<string, any>; structure?: Record<string, any>; title?: string; phone?: string }) => {
+    const e = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(e)) return;
+    const cur = info.get(e);
+    if (!cur || (!cur.structure && v.structure) || (!cur.person && v.person)) info.set(e, { ...cur, ...Object.fromEntries(Object.entries(v).filter(([, x]) => x)) });
+  };
+  for (const r of recs) {
+    if (r.resource !== "entitycontactinfo" || r.data?.type !== "mail") continue;
+    const d = r.data;
+    if (d.structure_contact) {
+      const l = links.get(String(d.structure_contact));
+      addMail(String(d.value ?? ""), {
+        person: l ? persons.get(String(l.person)) : undefined,
+        structure: l ? structures.get(String(l.structure)) : undefined,
+        title: l?.title, phone: phones.get(`sc:${d.structure_contact}`) || (l ? phones.get(`e:${l.person}`) : undefined),
+      });
+    } else if (d.entity) {
+      const id = String(d.entity);
+      const person = persons.get(id);
+      const l = personLink.get(id);
+      const structure = structures.get(id) ?? (l ? structures.get(String(l.structure)) : undefined)
+        ?? (person?.structures?.[0] ? structures.get(String(person.structures[0]?.pk ?? person.structures[0])) : undefined);
+      addMail(String(d.value ?? ""), { person, structure, title: l?.title, phone: phones.get(`e:${id}`) });
+    }
+  }
+  for (const s of structures.values()) {
+    for (const ci of (s.contact_infos ?? []) as Record<string, any>[]) if (ci.type === "mail") addMail(String(ci.value ?? ""), { structure: s });
+  }
+  for (const l of links.values()) {
+    for (const ci of (l.contact_infos ?? []) as Record<string, any>[]) {
+      if (ci.type === "mail") addMail(String(ci.value ?? ""), { person: persons.get(String(l.person)), structure: structures.get(String(l.structure)), title: l.title });
+    }
+  }
+
+  const emails = [...info.keys()];
+  let updated = 0;
+  for (let i = 0; i < emails.length; i += 300) {
+    const { data: existing } = await supabase
+      .from("contacts")
+      .select("email, first_name, last_name, phone, tags, custom_fields")
+      .eq("user_id", userId)
+      .in("email", emails.slice(i, i + 300));
+    const rows = (existing ?? []).map((c: any) => {
+      const v = info.get(c.email)!;
+      const s = v.structure ?? {};
+      const p = v.person ?? {};
+      const zip = String(s.zipcode ?? "");
+      const extra: Record<string, string> = {
+        orfeo_person_id: p.pk ? String(p.pk) : "",
+        orfeo_structure_id: s.pk ? String(s.pk) : "",
+        civilite: String(p.civility?.name ?? ""),
+        fonction: String(v.title ?? ""),
+        structure: String(s.name ?? ""),
+        adresse: [s.address1, s.address2].filter(Boolean).join(", "),
+        code_postal: zip,
+        ville: String(s.city ?? ""),
+        departement: name(depts, s.department_id) || (/^\d{5}$/.test(zip) ? zip.slice(0, 2) : ""),
+        region: name(regions, s.region),
+        pays: name(countries, s.country_id ?? s.country),
+      };
+      const clean = Object.fromEntries(Object.entries(extra).filter(([, x]) => x));
+      const tags = [...new Set([...(c.tags ?? []).filter((t: string) => !/^\d+$/.test(t)), s.name, v.title].filter(Boolean))].slice(0, 20);
+      return {
+        user_id: userId,
+        email: c.email,
+        first_name: c.first_name || p.first_name || null,
+        last_name: c.last_name || p.last_name || null,
+        phone: c.phone || v.phone || null,
+        tags,
+        in_crm: true,
+        custom_fields: { ...(c.custom_fields ?? {}), ...clean },
+      };
+    });
+    if (rows.length) {
+      const { error } = await supabase.from("contacts").upsert(rows, { onConflict: "user_id,email" });
+      if (error) throw new Error(error.message);
+      updated += rows.length;
+    }
+  }
+  return { updated, structures: structures.size };
+}
+
+export const enrichOrfeoContacts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: connection } = await context.supabase
+      .from("api_connections")
+      .select("base_url, contacts_path, auth_scheme, auth_header, secret_ciphertext")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!connection) throw new Error("connection_not_found");
+    return enrichFromOrfeo(context.supabase, context.userId, data.id, connection as Connection);
   });
