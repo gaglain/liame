@@ -139,3 +139,114 @@ export const toggleActivity = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+const SearchInput = z.object({
+  q: z.string().max(200).default(""),
+  status: z.string().max(20).default(""),
+  scope: z.enum(["all", "crm"]).default("all"),
+  listId: z.string().max(40).default(""),
+  tag: z.string().max(80).default(""),
+  sort: z.enum(["email", "first_name", "last_name", "score", "status", "created_at", "verified_at"]).default("created_at"),
+  dir: z.enum(["asc", "desc"]).default("desc"),
+  page: z.number().int().min(0).default(0),
+  pageSize: z.number().int().min(10).max(200).default(50),
+});
+
+type CrmContactRow = {
+  id: string; email: string; first_name: string | null; last_name: string | null; phone: string | null;
+  status: string; score: number; tags: string[]; in_crm: boolean; list_id: string | null;
+  custom_fields: unknown; created_at: string; verified_at: string | null;
+};
+
+export const searchCrmContacts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => SearchInput.parse(input ?? {}))
+  .handler(async ({ data, context }) => {
+    const sel = (s: string): string => s;
+    let q = context.supabase
+      .from("contacts")
+      .select(sel("id, email, first_name, last_name, phone, status, score, tags, in_crm, list_id, custom_fields, created_at, verified_at"), { count: "exact" })
+      .eq("user_id", context.userId);
+    const term = data.q.trim().replace(/[,()%*]/g, " ").trim();
+    if (term) {
+      const words = term.split(/\s+/).slice(0, 4);
+      for (const w of words) {
+        q = q.or(`email.ilike.%${w}%,first_name.ilike.%${w}%,last_name.ilike.%${w}%,phone.ilike.%${w}%,reason.ilike.%${w}%`);
+      }
+    }
+    if (data.status) q = q.eq("status", data.status);
+    if (data.scope === "crm") q = q.eq("in_crm", true);
+    if (data.listId) q = q.eq("list_id", data.listId);
+    if (data.tag) q = q.contains("tags", [data.tag]);
+    const from = data.page * data.pageSize;
+    const { data: rows, count, error } = await q
+      .order(data.sort, { ascending: data.dir === "asc", nullsFirst: false })
+      .order("id")
+      .range(from, from + data.pageSize - 1)
+      .returns<CrmContactRow[]>();
+    if (error) throw new Error(error.message);
+    const { data: lists } = await context.supabase.from("contact_lists").select("id, name").eq("user_id", context.userId);
+    return { rows: rows ?? [], total: count ?? 0, lists: lists ?? [] };
+  });
+
+export const getContactDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: contact, error } = await supabase.from("contacts").select("*").eq("id", data.id).eq("user_id", userId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!contact) throw new Error("Contact introuvable");
+    const [{ data: recs }, { data: list }, { data: company }, { data: deals }, { data: acts }] = await Promise.all([
+      supabase
+        .from("campaign_recipients")
+        .select("id, campaign_id, status, variant, scheduled_for, sent_at, opened_at, clicked_at, opens_count, clicks_count, last_click_url, error")
+        .eq("user_id", userId)
+        .or(`contact_id.eq.${contact.id},email.eq.${contact.email}`)
+        .order("scheduled_for", { ascending: false })
+        .limit(500),
+      contact.list_id ? supabase.from("contact_lists").select("name").eq("id", contact.list_id).maybeSingle() : Promise.resolve({ data: null }),
+      contact.company_id ? supabase.from("companies").select("name, domain").eq("id", contact.company_id).maybeSingle() : Promise.resolve({ data: null }),
+      supabase.from("deals").select("id, title, value, stage").eq("user_id", userId).eq("contact_id", contact.id),
+      supabase.from("activities").select("id, type, subject, notes, created_at, done").eq("user_id", userId).eq("contact_id", contact.id).order("created_at", { ascending: false }),
+    ]);
+    const ids = [...new Set((recs ?? []).map((r) => r.campaign_id))];
+    const { data: camps } = ids.length
+      ? await supabase.from("campaigns").select("id, name, subject").in("id", ids)
+      : { data: [] as { id: string; name: string; subject: string }[] };
+    const cmap = new Map((camps ?? []).map((c) => [c.id, c]));
+    const history = (recs ?? []).map((r) => ({ ...r, campaign: cmap.get(r.campaign_id) ?? null }));
+    const sent = history.filter((h) => h.sent_at).length;
+    const opened = history.filter((h) => h.opened_at).length;
+    const clicked = history.filter((h) => h.clicked_at).length;
+    const bounced = history.filter((h) => h.status === "bounced" || h.status === "failed").length;
+    const last = history.map((h) => h.clicked_at ?? h.opened_at).filter(Boolean).sort().pop() ?? null;
+    const recency = last ? Math.max(0, 1 - (Date.now() - new Date(last).getTime()) / (90 * 864e5)) : 0;
+    const engagement = sent ? Math.round(40 * (opened / sent) + 40 * (clicked / sent) + 20 * recency) : 0;
+    return {
+      contact,
+      listName: list?.name ?? null,
+      company: company ?? null,
+      deals: deals ?? [],
+      activities: acts ?? [],
+      history,
+      stats: {
+        sent, opened, clicked, bounced, engagement, lastActivity: last,
+        openRate: sent ? Math.round((opened / sent) * 100) : 0,
+        clickRate: sent ? Math.round((clicked / sent) * 100) : 0,
+        totalOpens: history.reduce((s, h) => s + (h.opens_count ?? 0), 0),
+        totalClicks: history.reduce((s, h) => s + (h.clicks_count ?? 0), 0),
+      },
+    };
+  });
+
+export const addContactNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ contactId: z.string().uuid(), subject: z.string().trim().min(1).max(160), notes: z.string().max(4000).optional() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("activities").insert({
+      user_id: context.userId, contact_id: data.contactId, type: "note", subject: data.subject, notes: data.notes ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
