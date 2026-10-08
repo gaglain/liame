@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { CrmContactsBrowser } from "@/components/CrmContactsBrowser";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,7 @@ function Crm() {
   });
 
   const { data } = useQuery({ queryKey: ["crm"], queryFn: () => fetchCrm() });
+  const [contactTotal, setContactTotal] = useState<number | null>(null);
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["crm"] });
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "Error");
 
@@ -156,7 +158,7 @@ function Crm() {
       <div className="grid gap-4 sm:grid-cols-4">
         {[
           { label: t("crm_stat_companies"), value: companies.length },
-          { label: t("crm_stat_contacts"), value: contacts.length },
+          { label: t("crm_stat_contacts"), value: contactTotal ?? contacts.length },
           { label: t("crm_stat_deals"), value: deals.length },
           {
             label: t("crm_stat_pipeline"),
@@ -171,6 +173,8 @@ function Crm() {
           </Card>
         ))}
       </div>
+
+      <CrmContactsBrowser fr={locale === "fr"} onTotal={setContactTotal} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card style={{ boxShadow: "var(--shadow-card)" }}>

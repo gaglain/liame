@@ -1,0 +1,136 @@
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Search, ArrowUpDown } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { searchCrmContacts } from "@/lib/crm.functions";
+
+type Sort = "email" | "first_name" | "last_name" | "score" | "status" | "created_at" | "verified_at";
+const sel = "h-9 rounded-md border border-input bg-background px-2 text-sm";
+
+export function CrmContactsBrowser({ fr, onTotal }: { fr: boolean; onTotal?: (n: number) => void }) {
+  const search = useServerFn(searchCrmContacts);
+  const [raw, setRaw] = useState("");
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("");
+  const [scope, setScope] = useState<"all" | "crm">("all");
+  const [listId, setListId] = useState("");
+  const [tag, setTag] = useState("");
+  const [sort, setSort] = useState<Sort>("created_at");
+  const [dir, setDir] = useState<"asc" | "desc">("desc");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(50);
+
+  useEffect(() => {
+    const t = setTimeout(() => { setQ(raw); setPage(0); }, 300);
+    return () => clearTimeout(t);
+  }, [raw]);
+
+  const { data, isFetching } = useQuery({
+    queryKey: ["crm-contacts", q, status, scope, listId, tag, sort, dir, page, pageSize],
+    queryFn: () => search({ data: { q, status, scope, listId, tag, sort, dir, page, pageSize } }),
+    placeholderData: keepPreviousData,
+  });
+  const total = data?.total ?? 0;
+  useEffect(() => { if (data && !q && !status && scope === "all" && !listId && !tag) onTotal?.(total); }, [data, total, q, status, scope, listId, tag, onTotal]);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const listName = new Map((data?.lists ?? []).map((l) => [l.id, l.name]));
+  const toggle = (s: Sort) => { if (s === sort) setDir(dir === "asc" ? "desc" : "asc"); else { setSort(s); setDir("asc"); } setPage(0); };
+  const H = ({ s, label }: { s: Sort; label: string }) => (
+    <th className="px-3 py-2 text-left font-medium">
+      <button className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => toggle(s)}>
+        {label} <ArrowUpDown className={`h-3 w-3 ${sort === s ? "text-primary" : ""}`} />
+      </button>
+    </th>
+  );
+  const reset = (fn: () => void) => { fn(); setPage(0); };
+
+  return (
+    <Card style={{ boxShadow: "var(--shadow-card)" }}>
+      <CardHeader className="space-y-3">
+        <CardTitle>
+          {fr ? "Tous les contacts" : "All contacts"}{" "}
+          <span className="text-sm font-normal text-muted-foreground">({total.toLocaleString(fr ? "fr" : "en")})</span>
+        </CardTitle>
+        <div className="relative">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input className="pl-9" value={raw} onChange={(e) => setRaw(e.target.value)}
+            placeholder={fr ? "Rechercher par email, prénom, nom, téléphone… (plusieurs mots possibles)" : "Search by email, name, phone… (multiple words)"} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <select className={sel} value={scope} onChange={(e) => reset(() => setScope(e.target.value as "all" | "crm"))}>
+            <option value="all">{fr ? "Tous les contacts" : "All contacts"}</option>
+            <option value="crm">{fr ? "Dans le CRM uniquement" : "CRM only"}</option>
+          </select>
+          <select className={sel} value={status} onChange={(e) => reset(() => setStatus(e.target.value))}>
+            <option value="">{fr ? "Tous les états" : "All statuses"}</option>
+            <option value="valid">{fr ? "Valide" : "Valid"}</option>
+            <option value="risky">{fr ? "Risqué" : "Risky"}</option>
+            <option value="invalid">{fr ? "Invalide" : "Invalid"}</option>
+            <option value="unknown">{fr ? "Non vérifié" : "Unknown"}</option>
+          </select>
+          <select className={sel} value={listId} onChange={(e) => reset(() => setListId(e.target.value))}>
+            <option value="">{fr ? "Toutes les listes" : "All lists"}</option>
+            {(data?.lists ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+          <Input className="h-9 w-44" value={tag} onChange={(e) => reset(() => setTag(e.target.value))} placeholder={fr ? "Tag exact" : "Exact tag"} />
+          <select className={sel} value={pageSize} onChange={(e) => reset(() => setPageSize(Number(e.target.value)))}>
+            {[25, 50, 100, 200].map((n) => <option key={n} value={n}>{n} / page</option>)}
+          </select>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className={`overflow-x-auto rounded-md border border-border ${isFetching ? "opacity-70" : ""}`}>
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-muted-foreground">
+              <tr>
+                <H s="email" label="Email" />
+                <H s="first_name" label={fr ? "Prénom" : "First name"} />
+                <H s="last_name" label={fr ? "Nom" : "Last name"} />
+                <th className="px-3 py-2 text-left font-medium">{fr ? "Téléphone" : "Phone"}</th>
+                <H s="status" label={fr ? "État" : "Status"} />
+                <H s="score" label="Score" />
+                <th className="px-3 py-2 text-left font-medium">{fr ? "Liste" : "List"}</th>
+                <th className="px-3 py-2 text-left font-medium">Tags</th>
+                <H s="created_at" label={fr ? "Ajouté le" : "Added"} />
+              </tr>
+            </thead>
+            <tbody>
+              {(data?.rows ?? []).map((c) => (
+                <tr key={c.id} className="border-t border-border hover:bg-muted/40">
+                  <td className="px-3 py-2">
+                    <Link to="/contact/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{c.email}</Link>
+                  </td>
+                  <td className="px-3 py-2">{c.first_name ?? ""}</td>
+                  <td className="px-3 py-2">{c.last_name ?? ""}</td>
+                  <td className="px-3 py-2">{c.phone ?? ""}</td>
+                  <td className="px-3 py-2"><Badge variant="outline">{c.status}</Badge></td>
+                  <td className="px-3 py-2">{c.score}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{c.list_id ? listName.get(c.list_id) ?? "" : ""}</td>
+                  <td className="max-w-48 truncate px-3 py-2 text-muted-foreground">{(c.tags ?? []).join(", ")}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{new Date(c.created_at).toLocaleDateString(fr ? "fr" : "en")}</td>
+                </tr>
+              ))}
+              {data && data.rows.length === 0 && (
+                <tr><td colSpan={9} className="px-3 py-6 text-center text-muted-foreground">{fr ? "Aucun contact trouvé." : "No contacts found."}</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-3 flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">{fr ? "Page" : "Page"} {page + 1} / {pages}</span>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(0)}>«</Button>
+            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>{fr ? "Précédent" : "Previous"}</Button>
+            <Button size="sm" variant="outline" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{fr ? "Suivant" : "Next"}</Button>
+            <Button size="sm" variant="outline" disabled={page + 1 >= pages} onClick={() => setPage(pages - 1)}>»</Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
