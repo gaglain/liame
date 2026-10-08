@@ -750,14 +750,14 @@ async function enrichFromOrfeo(supabase: any, userId: string, connectionId: stri
   for (const l of links.values()) if (l.person && !personLink.has(String(l.person))) personLink.set(String(l.person), l);
 
   const name = (m: Map<string, any>, id: unknown) => (id == null ? "" : String(m.get(String(id))?.name ?? ""));
-  const info = new Map<string, { person?: any; structure?: any; title?: string; phone?: string }>();
+  const info = new Map<string, { person?: any; structure?: any; title?: string | undefined; phone?: string | undefined }>();
   const phones = new Map<string, string>();
   for (const r of recs) {
     if (r.resource !== "entitycontactinfo" || r.data?.type !== "phone") continue;
     const k = r.data.structure_contact ? `sc:${r.data.structure_contact}` : `e:${r.data.entity}`;
     if (!phones.has(k)) phones.set(k, String(r.data.value ?? ""));
   }
-  const addMail = (email: string, v: { person?: any; structure?: any; title?: string; phone?: string }) => {
+  const addMail = (email: string, v: { person?: any; structure?: any; title?: string | undefined; phone?: string | undefined }) => {
     const e = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(e)) return;
     const cur = info.get(e);
