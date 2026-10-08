@@ -13,7 +13,7 @@ const addr = (v: unknown): string => {
   return m ? m[0].toLowerCase() : "";
 };
 
-function parse(body: Record<string, any>): Parsed[] {
+function parse(body: any): Parsed[] {
   if (Array.isArray(body.items)) {
     return body.items.map((i: any) => ({
       from: addr(i.From ?? i.from), fromName: i.From?.Name, to: addr(i.To ?? i.to), cc: (i.Cc ?? []).map(addr).join(", "),
@@ -37,7 +37,7 @@ export const Route = createFileRoute("/api/public/inbound/$token")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: mb } = await supabaseAdmin.from("mailboxes").select("id, user_id, from_email").eq("inbound_token", params.token).maybeSingle();
         if (!mb) return new Response("not found", { status: 404 });
-        let body: Record<string, any> = {};
+        let body: any = {};
         const ct = request.headers.get("content-type") ?? "";
         if (ct.includes("json")) body = await request.json().catch(() => ({}));
         else { const f = await request.formData().catch(() => null); f?.forEach((v, k) => { if (typeof v === "string") body[k] = v; }); }
