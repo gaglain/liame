@@ -155,7 +155,7 @@ const SearchInput = z.object({
 type CrmContactRow = {
   id: string; email: string; first_name: string | null; last_name: string | null; phone: string | null;
   status: string; score: number; tags: string[]; in_crm: boolean; list_id: string | null;
-  custom_fields: unknown; created_at: string; verified_at: string | null;
+  custom_fields: Record<string, string | number | boolean | null>; created_at: string; verified_at: string | null;
 };
 
 export const searchCrmContacts = createServerFn({ method: "POST" })
