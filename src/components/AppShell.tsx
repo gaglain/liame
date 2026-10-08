@@ -34,6 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "@/components/NotificationBell";
+import { ChatWidget } from "@/components/ChatWidget";
 import { BrandingEffects, useBranding } from "@/lib/branding";
 import type { Branding } from "@/lib/branding.functions";
 

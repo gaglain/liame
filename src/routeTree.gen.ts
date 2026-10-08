@@ -36,6 +36,7 @@ import { Route as AuthenticatedSendsRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedCampaignIdRouteImport } from './routes/_authenticated/campaign.$id'
+import { Route as AuthenticatedContactIdRouteImport } from './routes/_authenticated/contact.$id'
 import { Route as ApiPublicCronDispatchEmailsRouteImport } from './routes/api/public/cron/dispatch-emails'
 import { Route as ApiPublicTCRouteImport } from './routes/api/public/t/c'
 import { Route as ApiPublicTORouteImport } from './routes/api/public/t/o'
@@ -179,6 +180,11 @@ const AuthenticatedCampaignIdRoute = AuthenticatedCampaignIdRouteImport.update({
   path: '/campaign/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedContactIdRoute = AuthenticatedContactIdRouteImport.update({
+  id: '/contact/$id',
+  path: '/contact/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiPublicCronDispatchEmailsRoute =
   ApiPublicCronDispatchEmailsRouteImport.update({
     id: '/api/public/cron/dispatch-emails',
@@ -228,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
+  '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
@@ -260,6 +267,7 @@ export interface FileRoutesByTo {
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
+  '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
@@ -294,6 +302,7 @@ export interface FileRoutesById {
   '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/campaign/$id': typeof AuthenticatedCampaignIdRoute
+  '/_authenticated/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
@@ -328,6 +337,7 @@ export interface FileRouteTypes {
     | '/sequences'
     | '/settings'
     | '/campaign/$id'
+    | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
     | '/api/public/t/c'
     | '/api/public/t/o'
@@ -360,6 +370,7 @@ export interface FileRouteTypes {
     | '/sequences'
     | '/settings'
     | '/campaign/$id'
+    | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
     | '/api/public/t/c'
     | '/api/public/t/o'
@@ -393,6 +404,7 @@ export interface FileRouteTypes {
     | '/_authenticated/sequences'
     | '/_authenticated/settings'
     | '/_authenticated/campaign/$id'
+    | '/_authenticated/contact/$id'
     | '/api/public/cron/dispatch-emails'
     | '/api/public/t/c'
     | '/api/public/t/o'
@@ -601,6 +613,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCampaignIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/contact/$id': {
+      id: '/_authenticated/contact/$id'
+      path: '/contact/$id'
+      fullPath: '/contact/$id'
+      preLoaderRoute: typeof AuthenticatedContactIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/cron/dispatch-emails': {
       id: '/api/public/cron/dispatch-emails'
       path: '/api/public/cron/dispatch-emails'
@@ -656,6 +675,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedCampaignIdRoute: typeof AuthenticatedCampaignIdRoute
+  AuthenticatedContactIdRoute: typeof AuthenticatedContactIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -682,6 +702,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedCampaignIdRoute: AuthenticatedCampaignIdRoute,
+  AuthenticatedContactIdRoute: AuthenticatedContactIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
