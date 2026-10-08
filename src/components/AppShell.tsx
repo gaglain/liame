@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import {
+  Inbox,
   BarChart3,
   Bot,
   CalendarClock,
@@ -61,6 +62,7 @@ type AppPath =
   | "/dashboard"
   | "/campaigns"
   | "/sends"
+  | "/inbox"
   | "/calendar"
   | "/contacts-tracking"
   | "/segments-tracking"
@@ -92,6 +94,7 @@ const groups: NavGroup[] = [
     icon: Megaphone,
     items: [
       { to: "/campaigns", key: "nav_campaigns", icon: Send },
+      { to: "/inbox", key: "nav_inbox", icon: Inbox },
       { to: "/sends", key: "nav_sends", icon: MailCheck },
       { to: "/calendar", key: "nav_calendar", icon: CalendarClock },
       { to: "/contacts-tracking", key: "nav_contacts_tracking", icon: MousePointerClick },

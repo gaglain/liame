@@ -1,0 +1,102 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+function textToHtml(text: string) {
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#0F172A">${esc
+    .split(/\n{2,}/).map((b) => `<p>${b.replace(/\n/g, "<br />")}</p>`).join("")}</div>`;
+}
+
+export const sendContactEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({
+      to: z.string().trim().email().max(255),
+      subject: z.string().trim().min(1).max(300),
+      body: z.string().min(1).max(100000),
+      mailboxId: z.string().uuid().optional(),
+      contactId: z.string().uuid().optional(),
+    }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    let q = supabase.from("mailboxes").select("id, label, provider, from_email, from_name, secret_ciphertext").eq("user_id", userId);
+    q = data.mailboxId ? q.eq("id", data.mailboxId) : q.order("is_default", { ascending: false }).order("created_at");
+    const { data: mailbox } = await q.limit(1).maybeSingle();
+    if (!mailbox) throw new Error("Aucune boîte d'envoi configurée. Ajoutez-en une dans « Boîtes d'envoi ».");
+    let contactId = data.contactId ?? null;
+    if (!contactId) {
+      const { data: c } = await supabase.from("contacts").select("id").eq("user_id", userId).eq("email", data.to.toLowerCase()).maybeSingle();
+      contactId = c?.id ?? null;
+    }
+    const html = /<[a-z][\s\S]*>/i.test(data.body) ? data.body : textToHtml(data.body);
+    const { sendOne } = await import("@/lib/send-engine.server");
+    let messageId: string | null = null;
+    let error: string | null = null;
+    try {
+      messageId = await sendOne({ mailbox, to: data.to, subject: data.subject, html });
+    } catch (e) {
+      error = e instanceof Error ? e.message : "send_failed";
+    }
+    await supabase.from("mail_messages").insert({
+      user_id: userId, contact_id: contactId, mailbox_id: mailbox.id, direction: "out", source: "app",
+      from_email: mailbox.from_email, from_name: mailbox.from_name, to_email: data.to.toLowerCase(),
+      subject: data.subject, body_html: html, body_text: data.body, status: error ? "failed" : "sent",
+      error, provider_message_id: messageId, sent_by: userId,
+    });
+    if (error) throw new Error(error === "smtp_direct_not_supported_use_provider_api"
+      ? "Cette boîte utilise le SMTP direct, que l'app ne peut pas utiliser. Choisissez une boîte Brevo, Resend, SendGrid ou Mailgun."
+      : error);
+    return { ok: true };
+  });
+
+export const listMailMessages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({
+      q: z.string().max(200).default(""),
+      direction: z.enum(["all", "in", "out"]).default("all"),
+      mailboxId: z.string().max(40).default(""),
+      contactId: z.string().uuid().optional(),
+      email: z.string().max(255).optional(),
+      includeCampaigns: z.boolean().default(true),
+      page: z.number().int().min(0).default(0),
+    }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const size = 50;
+    const sel = (s: string): string => s;
+    let q = supabase.from("mail_messages")
+      .select(sel("id, contact_id, mailbox_id, direction, source, from_email, from_name, to_email, subject, body_html, body_text, status, error, created_at"), { count: "exact" })
+      .eq("user_id", userId);
+    if (data.direction !== "all") q = q.eq("direction", data.direction);
+    if (data.mailboxId) q = q.eq("mailbox_id", data.mailboxId);
+    const email = data.email?.toLowerCase().replace(/[,()]/g, "");
+    if (data.contactId && email) q = q.or(`contact_id.eq.${data.contactId},from_email.eq.${email},to_email.eq.${email}`);
+    else if (data.contactId) q = q.eq("contact_id", data.contactId);
+    const term = data.q.trim().replace(/[,()%*]/g, " ").trim();
+    if (term) q = q.or(`subject.ilike.%${term}%,from_email.ilike.%${term}%,to_email.ilike.%${term}%,body_text.ilike.%${term}%`);
+    const { data: rows, count, error } = await q
+      .order("created_at", { ascending: false })
+      .range(data.page * size, data.page * size + size - 1)
+      .returns<{ id: string; contact_id: string | null; mailbox_id: string | null; direction: string; source: string; from_email: string; from_name: string | null; to_email: string; subject: string; body_html: string | null; body_text: string | null; status: string; error: string | null; created_at: string }[]>();
+    if (error) throw new Error(error.message);
+
+    let campaigns: { id: string; email: string; status: string; sent_at: string | null; opened_at: string | null; clicked_at: string | null; subject: string; name: string }[] = [];
+    if (data.includeCampaigns && data.direction !== "in" && data.page === 0) {
+      let cq = supabase.from("campaign_recipients")
+        .select("id, email, status, sent_at, opened_at, clicked_at, campaigns(name, subject)")
+        .eq("user_id", userId).not("sent_at", "is", null);
+      if (data.contactId && email) cq = cq.or(`contact_id.eq.${data.contactId},email.eq.${email}`);
+      if (term) cq = cq.ilike("email", `%${term}%`);
+      const { data: cr } = await cq.order("sent_at", { ascending: false }).limit(200);
+      campaigns = (cr ?? []).map((r) => {
+        const c = r.campaigns as unknown as { name: string; subject: string } | null;
+        return { id: r.id, email: r.email, status: r.status, sent_at: r.sent_at, opened_at: r.opened_at, clicked_at: r.clicked_at, subject: c?.subject ?? "", name: c?.name ?? "" };
+      });
+    }
+    const { data: mailboxes } = await supabase.from("mailboxes").select("id, label, from_email, provider, inbound_token").eq("user_id", userId);
+    return { rows: rows ?? [], total: count ?? 0, pageSize: size, campaigns, mailboxes: mailboxes ?? [] };
+  });

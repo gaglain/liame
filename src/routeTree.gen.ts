@@ -25,6 +25,7 @@ import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/cr
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDeliverabilityRouteImport } from './routes/_authenticated/deliverability'
 import { Route as AuthenticatedEnrichmentRouteImport } from './routes/_authenticated/enrichment'
+import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedKeysRouteImport } from './routes/_authenticated/keys'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedMailboxesRouteImport } from './routes/_authenticated/mailboxes'
@@ -38,6 +39,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedCampaignIdRouteImport } from './routes/_authenticated/campaign.$id'
 import { Route as AuthenticatedContactIdRouteImport } from './routes/_authenticated/contact.$id'
 import { Route as ApiPublicCronDispatchEmailsRouteImport } from './routes/api/public/cron/dispatch-emails'
+import { Route as ApiPublicInboundTokenRouteImport } from './routes/api/public/inbound/$token'
 import { Route as ApiPublicTCRouteImport } from './routes/api/public/t/c'
 import { Route as ApiPublicTORouteImport } from './routes/api/public/t/o'
 import { Route as ApiPublicV1ContactsRouteImport } from './routes/api/public/v1/contacts'
@@ -124,6 +126,11 @@ const AuthenticatedEnrichmentRoute = AuthenticatedEnrichmentRouteImport.update({
   path: '/enrichment',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedKeysRoute = AuthenticatedKeysRouteImport.update({
   id: '/keys',
   path: '/keys',
@@ -191,6 +198,11 @@ const ApiPublicCronDispatchEmailsRoute =
     path: '/api/public/cron/dispatch-emails',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicInboundTokenRoute = ApiPublicInboundTokenRouteImport.update({
+  id: '/api/public/inbound/$token',
+  path: '/api/public/inbound/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTCRoute = ApiPublicTCRouteImport.update({
   id: '/api/public/t/c',
   path: '/api/public/t/c',
@@ -223,6 +235,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
   '/enrichment': typeof AuthenticatedEnrichmentRoute
+  '/inbox': typeof AuthenticatedInboxRoute
   '/keys': typeof AuthenticatedKeysRoute
   '/lists': typeof AuthenticatedListsRoute
   '/mailboxes': typeof AuthenticatedMailboxesRoute
@@ -236,6 +249,7 @@ export interface FileRoutesByFullPath {
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
   '/api/public/v1/contacts': typeof ApiPublicV1ContactsRoute
@@ -256,6 +270,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
   '/enrichment': typeof AuthenticatedEnrichmentRoute
+  '/inbox': typeof AuthenticatedInboxRoute
   '/keys': typeof AuthenticatedKeysRoute
   '/lists': typeof AuthenticatedListsRoute
   '/mailboxes': typeof AuthenticatedMailboxesRoute
@@ -269,6 +284,7 @@ export interface FileRoutesByTo {
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
   '/api/public/v1/contacts': typeof ApiPublicV1ContactsRoute
@@ -291,6 +307,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deliverability': typeof AuthenticatedDeliverabilityRoute
   '/_authenticated/enrichment': typeof AuthenticatedEnrichmentRoute
+  '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/keys': typeof AuthenticatedKeysRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/mailboxes': typeof AuthenticatedMailboxesRoute
@@ -304,6 +321,7 @@ export interface FileRoutesById {
   '/_authenticated/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/_authenticated/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
   '/api/public/v1/contacts': typeof ApiPublicV1ContactsRoute
@@ -326,6 +344,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deliverability'
     | '/enrichment'
+    | '/inbox'
     | '/keys'
     | '/lists'
     | '/mailboxes'
@@ -339,6 +358,7 @@ export interface FileRouteTypes {
     | '/campaign/$id'
     | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
     | '/api/public/v1/contacts'
@@ -359,6 +379,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deliverability'
     | '/enrichment'
+    | '/inbox'
     | '/keys'
     | '/lists'
     | '/mailboxes'
@@ -372,6 +393,7 @@ export interface FileRouteTypes {
     | '/campaign/$id'
     | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
     | '/api/public/v1/contacts'
@@ -393,6 +415,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/deliverability'
     | '/_authenticated/enrichment'
+    | '/_authenticated/inbox'
     | '/_authenticated/keys'
     | '/_authenticated/lists'
     | '/_authenticated/mailboxes'
@@ -406,6 +429,7 @@ export interface FileRouteTypes {
     | '/_authenticated/campaign/$id'
     | '/_authenticated/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
     | '/api/public/v1/contacts'
@@ -417,6 +441,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   PendingRoute: typeof PendingRoute
   ApiPublicCronDispatchEmailsRoute: typeof ApiPublicCronDispatchEmailsRoute
+  ApiPublicInboundTokenRoute: typeof ApiPublicInboundTokenRoute
   ApiPublicTCRoute: typeof ApiPublicTCRoute
   ApiPublicTORoute: typeof ApiPublicTORoute
   ApiPublicV1ContactsRoute: typeof ApiPublicV1ContactsRoute
@@ -536,6 +561,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEnrichmentRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/inbox': {
+      id: '/_authenticated/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AuthenticatedInboxRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/keys': {
       id: '/_authenticated/keys'
       path: '/keys'
@@ -627,6 +659,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronDispatchEmailsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/inbound/$token': {
+      id: '/api/public/inbound/$token'
+      path: '/api/public/inbound/$token'
+      fullPath: '/api/public/inbound/$token'
+      preLoaderRoute: typeof ApiPublicInboundTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/t/c': {
       id: '/api/public/t/c'
       path: '/api/public/t/c'
@@ -664,6 +703,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDeliverabilityRoute: typeof AuthenticatedDeliverabilityRoute
   AuthenticatedEnrichmentRoute: typeof AuthenticatedEnrichmentRoute
+  AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
   AuthenticatedKeysRoute: typeof AuthenticatedKeysRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedMailboxesRoute: typeof AuthenticatedMailboxesRoute
@@ -691,6 +731,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDeliverabilityRoute: AuthenticatedDeliverabilityRoute,
   AuthenticatedEnrichmentRoute: AuthenticatedEnrichmentRoute,
+  AuthenticatedInboxRoute: AuthenticatedInboxRoute,
   AuthenticatedKeysRoute: AuthenticatedKeysRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedMailboxesRoute: AuthenticatedMailboxesRoute,
@@ -714,6 +755,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   PendingRoute: PendingRoute,
   ApiPublicCronDispatchEmailsRoute: ApiPublicCronDispatchEmailsRoute,
+  ApiPublicInboundTokenRoute: ApiPublicInboundTokenRoute,
   ApiPublicTCRoute: ApiPublicTCRoute,
   ApiPublicTORoute: ApiPublicTORoute,
   ApiPublicV1ContactsRoute: ApiPublicV1ContactsRoute,
