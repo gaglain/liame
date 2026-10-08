@@ -25,6 +25,7 @@ import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/cr
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDeliverabilityRouteImport } from './routes/_authenticated/deliverability'
 import { Route as AuthenticatedEnrichmentRouteImport } from './routes/_authenticated/enrichment'
+import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedKeysRouteImport } from './routes/_authenticated/keys'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedMailboxesRouteImport } from './routes/_authenticated/mailboxes'
@@ -123,6 +124,11 @@ const AuthenticatedDeliverabilityRoute =
 const AuthenticatedEnrichmentRoute = AuthenticatedEnrichmentRouteImport.update({
   id: '/enrichment',
   path: '/enrichment',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedKeysRoute = AuthenticatedKeysRouteImport.update({
@@ -229,6 +235,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
   '/enrichment': typeof AuthenticatedEnrichmentRoute
+  '/inbox': typeof AuthenticatedInboxRoute
   '/keys': typeof AuthenticatedKeysRoute
   '/lists': typeof AuthenticatedListsRoute
   '/mailboxes': typeof AuthenticatedMailboxesRoute
@@ -263,6 +270,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
   '/enrichment': typeof AuthenticatedEnrichmentRoute
+  '/inbox': typeof AuthenticatedInboxRoute
   '/keys': typeof AuthenticatedKeysRoute
   '/lists': typeof AuthenticatedListsRoute
   '/mailboxes': typeof AuthenticatedMailboxesRoute
@@ -299,6 +307,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deliverability': typeof AuthenticatedDeliverabilityRoute
   '/_authenticated/enrichment': typeof AuthenticatedEnrichmentRoute
+  '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/keys': typeof AuthenticatedKeysRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/mailboxes': typeof AuthenticatedMailboxesRoute
@@ -335,6 +344,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deliverability'
     | '/enrichment'
+    | '/inbox'
     | '/keys'
     | '/lists'
     | '/mailboxes'
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deliverability'
     | '/enrichment'
+    | '/inbox'
     | '/keys'
     | '/lists'
     | '/mailboxes'
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/deliverability'
     | '/_authenticated/enrichment'
+    | '/_authenticated/inbox'
     | '/_authenticated/keys'
     | '/_authenticated/lists'
     | '/_authenticated/mailboxes'
@@ -549,6 +561,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEnrichmentRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/inbox': {
+      id: '/_authenticated/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AuthenticatedInboxRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/keys': {
       id: '/_authenticated/keys'
       path: '/keys'
@@ -684,6 +703,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDeliverabilityRoute: typeof AuthenticatedDeliverabilityRoute
   AuthenticatedEnrichmentRoute: typeof AuthenticatedEnrichmentRoute
+  AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
   AuthenticatedKeysRoute: typeof AuthenticatedKeysRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedMailboxesRoute: typeof AuthenticatedMailboxesRoute
@@ -711,6 +731,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDeliverabilityRoute: AuthenticatedDeliverabilityRoute,
   AuthenticatedEnrichmentRoute: AuthenticatedEnrichmentRoute,
+  AuthenticatedInboxRoute: AuthenticatedInboxRoute,
   AuthenticatedKeysRoute: AuthenticatedKeysRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedMailboxesRoute: AuthenticatedMailboxesRoute,

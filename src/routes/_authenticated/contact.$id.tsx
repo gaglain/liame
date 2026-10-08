@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
 import { getContactDetail, addContactNote } from "@/lib/crm.functions";
+import { MailCenter } from "@/components/MailCenter";
 
 export const Route = createFileRoute("/_authenticated/contact/$id")({
   head: () => ({
@@ -137,6 +138,8 @@ function ContactPage() {
           </CardContent>
         </Card>
       </div>
+
+      <MailCenter fr={fr} contactId={c.id} email={c.email} title={fr ? "Emails avec ce contact" : "Emails with this contact"} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
