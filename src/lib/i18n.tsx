@@ -248,6 +248,7 @@ const dict: Dict = {
   camp_recipients: { fr: "destinataires", en: "recipients" },
   camp_opens: { fr: "ouvertures", en: "opens" },
   nav_sends: { fr: "Envois", en: "Sends" },
+  nav_inbox: { fr: "Messagerie", en: "Mailbox" },
   nav_calendar: { fr: "Calendrier d'envoi", en: "Sending calendar" },
   nav_contacts_tracking: { fr: "Suivi par contact", en: "Contact tracking" },
   nav_segments_tracking: { fr: "Suivi par segment", en: "Segment tracking" },
