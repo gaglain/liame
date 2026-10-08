@@ -113,7 +113,7 @@ export const getContactPlaces = createServerFn({ method: "GET" })
           dept,
           region: pick(cf, REGION) || o?.region || "",
           country: pick(cf, COUNTRY) || o?.country || "",
-          place: pick(cf, PLACE) || o?.place || "",
+          place: [pick(cf, PLACE), o?.place ?? ""].find((v) => v && !/^\d+$/.test(v)) ?? "",
           inOrfeo: Boolean(o),
         };
       }),
