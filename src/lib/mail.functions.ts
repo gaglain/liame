@@ -17,6 +17,10 @@ export const sendContactEmail = createServerFn({ method: "POST" })
       body: z.string().min(1).max(100000),
       mailboxId: z.string().uuid().optional(),
       contactId: z.string().uuid().optional(),
+      extraTo: z.array(z.string().trim().email().max(255)).max(50).default([]),
+      cc: z.array(z.string().trim().email().max(255)).max(50).default([]),
+      bcc: z.array(z.string().trim().email().max(255)).max(50).default([]),
+      attachments: z.array(z.object({ name: z.string().max(255), path: z.string().max(500), type: z.string().max(200).optional() })).max(10).default([]),
     }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -35,13 +39,23 @@ export const sendContactEmail = createServerFn({ method: "POST" })
     let messageId: string | null = null;
     let error: string | null = null;
     try {
-      messageId = await sendOne({ mailbox, to: data.to, subject: data.subject, html });
+      const attachments: { filename: string; content: string; type?: string }[] = [];
+      for (const a of data.attachments) {
+        if (!a.path.startsWith(`${userId}/`)) throw new Error("attachment_forbidden");
+        const { data: blob, error: dlErr } = await supabase.storage.from("campaign-attachments").download(a.path);
+        if (dlErr || !blob) throw new Error(`Pièce jointe introuvable : ${a.name}`);
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        attachments.push({ filename: a.name, content: btoa(bin), ...(a.type ? { type: a.type } : {}) });
+      }
+      messageId = await sendOne({ mailbox, to: data.to, subject: data.subject, html, extraTo: data.extraTo, cc: data.cc, bcc: data.bcc, attachments });
     } catch (e) {
       error = e instanceof Error ? e.message : "send_failed";
     }
     await supabase.from("mail_messages").insert({
       user_id: userId, contact_id: contactId, mailbox_id: mailbox.id, direction: "out", source: "app",
-      from_email: mailbox.from_email, from_name: mailbox.from_name, to_email: data.to.toLowerCase(),
+      from_email: mailbox.from_email, from_name: mailbox.from_name, to_email: [data.to, ...data.extraTo].join(", ").toLowerCase(),
       subject: data.subject, body_html: html, body_text: data.body, status: error ? "failed" : "sent",
       error, provider_message_id: messageId, sent_by: userId,
     });

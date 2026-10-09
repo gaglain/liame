@@ -54,10 +54,15 @@ type SendInput = {
   fromName?: string | null;
   fromEmail?: string | null;
   replyTo?: string | null;
+  cc?: string[];
+  bcc?: string[];
+  extraTo?: string[];
+  attachments?: { filename: string; content: string; type?: string }[];
 };
 
 /** Send one email through the mailbox provider. Returns the provider message id. */
-export async function sendOne({ mailbox, to, subject, html, fromName, fromEmail, replyTo }: SendInput) {
+export async function sendOne({ mailbox, to, subject, html, fromName, fromEmail, replyTo, cc = [], bcc = [], extraTo = [], attachments = [] }: SendInput) {
+  const tos = [to, ...extraTo];
   if (!mailbox.secret_ciphertext) throw new Error("mailbox_secret_missing");
   const secret = decryptSecret(mailbox.secret_ciphertext);
   const from = { email: fromEmail || mailbox.from_email, name: fromName || mailbox.from_name };
@@ -68,7 +73,10 @@ export async function sendOne({ mailbox, to, subject, html, fromName, fromEmail,
       headers: { "api-key": secret, "content-type": "application/json" },
       body: JSON.stringify({
         sender: from,
-        to: [{ email: to }],
+        to: tos.map((email) => ({ email })),
+        ...(cc.length ? { cc: cc.map((email) => ({ email })) } : {}),
+        ...(bcc.length ? { bcc: bcc.map((email) => ({ email })) } : {}),
+        ...(attachments.length ? { attachment: attachments.map((a) => ({ name: a.filename, content: a.content })) } : {}),
         subject,
         htmlContent: html,
         ...(replyTo ? { replyTo: { email: replyTo } } : {}),
@@ -85,7 +93,10 @@ export async function sendOne({ mailbox, to, subject, html, fromName, fromEmail,
       headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
       body: JSON.stringify({
         from: from.name ? `${from.name} <${from.email}>` : from.email,
-        to: [to],
+        to: tos,
+        ...(cc.length ? { cc } : {}),
+        ...(bcc.length ? { bcc } : {}),
+        ...(attachments.length ? { attachments: attachments.map((a) => ({ filename: a.filename, content: a.content })) } : {}),
         subject,
         html,
         ...(replyTo ? { reply_to: replyTo } : {}),
@@ -101,7 +112,12 @@ export async function sendOne({ mailbox, to, subject, html, fromName, fromEmail,
       method: "POST",
       headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
       body: JSON.stringify({
-        personalizations: [{ to: [{ email: to }] }],
+        personalizations: [{
+          to: tos.map((email) => ({ email })),
+          ...(cc.length ? { cc: cc.map((email) => ({ email })) } : {}),
+          ...(bcc.length ? { bcc: bcc.map((email) => ({ email })) } : {}),
+        }],
+        ...(attachments.length ? { attachments: attachments.map((a) => ({ filename: a.filename, content: a.content, type: a.type || "application/octet-stream", disposition: "attachment" })) } : {}),
         from,
         subject,
         content: [{ type: "text/html", value: html }],
@@ -115,13 +131,18 @@ export async function sendOne({ mailbox, to, subject, html, fromName, fromEmail,
 
   if (mailbox.provider === "mailgun") {
     const domain = from.email.split("@")[1] ?? "";
-    const form = new URLSearchParams({
-      from: from.name ? `${from.name} <${from.email}>` : from.email,
-      to,
-      subject,
-      html,
-      "o:tracking": "no",
-    });
+    const form = new FormData();
+    form.set("from", from.name ? `${from.name} <${from.email}>` : from.email);
+    form.set("to", tos.join(","));
+    if (cc.length) form.set("cc", cc.join(","));
+    if (bcc.length) form.set("bcc", bcc.join(","));
+    form.set("subject", subject);
+    form.set("html", html);
+    form.set("o:tracking", "no");
+    for (const a of attachments) {
+      const bin = Uint8Array.from(atob(a.content), (c) => c.charCodeAt(0));
+      form.append("attachment", new Blob([bin], { type: a.type || "application/octet-stream" }), a.filename);
+    }
     if (replyTo) form.set("h:Reply-To", replyTo);
     const res = await fetch(`https://api.mailgun.net/v3/${domain}/messages`, {
       method: "POST",
