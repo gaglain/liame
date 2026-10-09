@@ -8,7 +8,7 @@ import { z } from "zod";
  * to the browser.
  */
 
-const PROVIDERS = ["smtp", "brevo", "resend", "sendgrid", "mailgun"] as const;
+const PROVIDERS = ["smtp", "brevo", "resend", "resend_linked", "sendgrid", "mailgun"] as const;
 
 const MailboxInput = z.object({
   id: z.string().uuid().optional(),

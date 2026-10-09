@@ -60,12 +60,48 @@ type SendInput = {
   attachments?: { filename: string; content: string; type?: string }[];
 };
 
+/** Call the linked Resend connection through the connector gateway. */
+async function resendGateway(path: string, init?: RequestInit) {
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const resendKey = process.env["RESEND_API_KEY"];
+  if (!lovableKey || !resendKey) throw new Error("resend_not_linked");
+  return fetch(`https://connector-gateway.lovable.dev/resend${path}`, {
+    ...init,
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${lovableKey}`,
+      "x-connection-api-key": resendKey,
+      ...(init?.headers ?? {}),
+    },
+  });
+}
+
 /** Send one email through the mailbox provider. Returns the provider message id. */
 export async function sendOne({ mailbox, to, subject, html, fromName, fromEmail, replyTo, cc = [], bcc = [], extraTo = [], attachments = [] }: SendInput) {
   const tos = [to, ...extraTo];
+  const from = { email: fromEmail || mailbox.from_email, name: fromName || mailbox.from_name };
+
+  if (mailbox.provider === "resend_linked") {
+    const res = await resendGateway("/emails", {
+      method: "POST",
+      body: JSON.stringify({
+        from: from.name ? `${from.name} <${from.email}>` : from.email,
+        to: tos,
+        ...(cc.length ? { cc } : {}),
+        ...(bcc.length ? { bcc } : {}),
+        ...(attachments.length ? { attachments: attachments.map((a) => ({ filename: a.filename, content: a.content })) } : {}),
+        subject,
+        html,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+      }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
+    if (!res.ok) throw new Error(body.message ?? `resend_${res.status}`);
+    return body.id ?? null;
+  }
+
   if (!mailbox.secret_ciphertext) throw new Error("mailbox_secret_missing");
   const secret = decryptSecret(mailbox.secret_ciphertext);
-  const from = { email: fromEmail || mailbox.from_email, name: fromName || mailbox.from_name };
 
   if (mailbox.provider === "brevo") {
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
