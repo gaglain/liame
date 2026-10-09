@@ -2,39 +2,106 @@ import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowDownLeft, ArrowUpRight, Megaphone, PenSquare, Search } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Megaphone, PenSquare, Search, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { listMailMessages, sendContactEmail } from "@/lib/mail.functions";
+import { searchCrmContacts } from "@/lib/crm.functions";
+import { ClassicEditor } from "@/components/email/ClassicEditor";
+import { Attachments, type Attachment } from "@/components/email/Attachments";
 
 type Mb = { id: string; label: string; from_email: string; provider: string; inbound_token: string | null };
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function RecipientField({ fr, label, value, onChange }: { fr: boolean; label: string; value: string[]; onChange: (v: string[]) => void }) {
+  const search = useServerFn(searchCrmContacts);
+  const [raw, setRaw] = useState("");
+  const [q, setQ] = useState("");
+  const [focus, setFocus] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setQ(raw.trim()), 250); return () => clearTimeout(t); }, [raw]);
+  const { data } = useQuery({
+    queryKey: ["recipient-search", q],
+    queryFn: () => search({ data: { q, page: 0, pageSize: 8 } }),
+    enabled: q.length >= 2,
+  });
+  const add = (e: string) => {
+    const v = e.trim().toLowerCase().replace(/[,;]$/, "");
+    if (!EMAIL_RE.test(v)) { if (v) toast.error(fr ? `Adresse invalide : ${v}` : `Invalid address: ${v}`); return; }
+    if (!value.includes(v)) onChange([...value, v]);
+    setRaw("");
+  };
+  const results = (data?.rows ?? []).filter((c) => !value.includes(c.email));
+  return (
+    <div className="relative">
+      <div className="flex min-h-10 flex-wrap items-center gap-1 rounded-md border border-input bg-background px-2 py-1">
+        <span className="w-10 shrink-0 text-xs text-muted-foreground">{label}</span>
+        {value.map((v) => (
+          <span key={v} className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 text-xs">
+            {v}<button type="button" onClick={() => onChange(value.filter((x) => x !== v))} aria-label="remove"><X className="h-3 w-3" /></button>
+          </span>
+        ))}
+        <input className="min-w-40 flex-1 bg-transparent py-1 text-sm outline-none" value={raw}
+          onChange={(e) => setRaw(e.target.value)}
+          onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => { setFocus(false); if (raw.trim()) add(raw); }, 150)}
+          onKeyDown={(e) => {
+            if (["Enter", ",", ";", "Tab"].includes(e.key) && raw.trim()) { e.preventDefault(); add(raw); }
+            else if (e.key === "Backspace" && !raw && value.length) onChange(value.slice(0, -1));
+          }}
+          placeholder={value.length ? "" : fr ? "Rechercher un contact ou saisir une adresse…" : "Search a contact or type an address…"} />
+      </div>
+      {focus && q.length >= 2 && results.length > 0 && (
+        <ul className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-md border border-border bg-popover shadow-md">
+          {results.map((c) => (
+            <li key={c.id}>
+              <button type="button" className="flex w-full flex-col px-3 py-2 text-left text-sm hover:bg-muted"
+                onMouseDown={(e) => { e.preventDefault(); add(c.email); }}>
+                <span className="font-medium">{[c.first_name, c.last_name].filter(Boolean).join(" ") || c.email}</span>
+                <span className="text-xs text-muted-foreground">{c.email}{c.tags?.length ? ` · ${c.tags.slice(0, 2).join(", ")}` : ""}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", contactId, mailboxes }: {
   fr: boolean; open: boolean; onOpenChange: (o: boolean) => void; to?: string; contactId?: string; mailboxes: Mb[];
 }) {
   const qc = useQueryClient();
   const send = useServerFn(sendContactEmail);
-  const [to, setTo] = useState(initialTo);
+  const [to, setTo] = useState<string[]>(initialTo ? [initialTo] : []);
+  const [cc, setCc] = useState<string[]>([]);
+  const [bcc, setBcc] = useState<string[]>([]);
+  const [showCc, setShowCc] = useState(false);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  const [files, setFiles] = useState<Attachment[]>([]);
   const [mailboxId, setMailboxId] = useState("");
-  useEffect(() => { if (open) setTo(initialTo); }, [open, initialTo]);
+  const [editorKey, setEditorKey] = useState(0);
+  useEffect(() => { if (open) setTo(initialTo ? [initialTo.toLowerCase()] : []); }, [open, initialTo]);
+  const plain = body.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
   const m = useMutation({
-    mutationFn: () => send({ data: { to, subject, body, ...(mailboxId ? { mailboxId } : {}), ...(contactId ? { contactId } : {}) } }),
+    mutationFn: () => send({ data: {
+      to: to[0]!, extraTo: to.slice(1), cc, bcc, subject, body,
+      attachments: files.map((f) => ({ name: f.name, path: f.path, ...(f.type ? { type: f.type } : {}) })),
+      ...(mailboxId ? { mailboxId } : {}), ...(contactId && to.length === 1 ? { contactId } : {}),
+    } }),
     onSuccess: () => {
       toast.success(fr ? "Email envoyé" : "Email sent");
-      setSubject(""); setBody(""); onOpenChange(false);
+      setSubject(""); setBody(""); setFiles([]); setCc([]); setBcc([]); setEditorKey((k) => k + 1); onOpenChange(false);
       qc.invalidateQueries({ queryKey: ["mail"] });
     },
     onError: (e) => { toast.error((e as Error).message); qc.invalidateQueries({ queryKey: ["mail"] }); },
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
         <DialogHeader><DialogTitle>{fr ? "Nouvel email" : "New email"}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <label className="block text-sm">
@@ -44,10 +111,18 @@ export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", conta
               {mailboxes.map((b) => <option key={b.id} value={b.id}>{b.label} — {b.from_email}</option>)}
             </select>
           </label>
-          <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder={fr ? "Destinataire" : "To"} />
+          <div className="flex items-start gap-2">
+            <div className="flex-1"><RecipientField fr={fr} label={fr ? "À" : "To"} value={to} onChange={setTo} /></div>
+            {!showCc && <Button type="button" variant="ghost" size="sm" className="mt-1" onClick={() => setShowCc(true)}>{fr ? "Cc / Cci" : "Cc / Bcc"}</Button>}
+          </div>
+          {showCc && <>
+            <RecipientField fr={fr} label="Cc" value={cc} onChange={setCc} />
+            <RecipientField fr={fr} label={fr ? "Cci" : "Bcc"} value={bcc} onChange={setBcc} />
+          </>}
           <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={fr ? "Objet" : "Subject"} />
-          <Textarea rows={10} value={body} onChange={(e) => setBody(e.target.value)} placeholder={fr ? "Votre message…" : "Your message…"} />
-          <Button disabled={!to || !subject.trim() || !body.trim() || m.isPending} onClick={() => m.mutate()}>
+          <ClassicEditor key={editorKey} html={body} onChange={setBody} locale={fr ? "fr" : "en"} />
+          <Attachments items={files} onChange={setFiles} locale={fr ? "fr" : "en"} />
+          <Button disabled={!to.length || !subject.trim() || !plain || m.isPending} onClick={() => m.mutate()}>
             {m.isPending ? "…" : fr ? "Envoyer" : "Send"}
           </Button>
         </div>
