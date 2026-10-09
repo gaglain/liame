@@ -14,9 +14,10 @@ import {
 } from "@/lib/mailboxes.functions";
 
 const PROVIDERS = [
+  { value: "resend_linked", fr: "Resend (connecté — sans clé)", en: "Resend (connected — no key)" },
   { value: "smtp", fr: "SMTP (boîte mail classique)", en: "SMTP (classic mailbox)" },
   { value: "brevo", fr: "Brevo", en: "Brevo" },
-  { value: "resend", fr: "Resend", en: "Resend" },
+  { value: "resend", fr: "Resend (clé API)", en: "Resend (API key)" },
   { value: "sendgrid", fr: "SendGrid", en: "SendGrid" },
   { value: "mailgun", fr: "Mailgun", en: "Mailgun" },
 ] as const;
@@ -40,7 +41,7 @@ export function MailboxesCard({ locale }: { locale: "fr" | "en" }) {
 
   const [form, setForm] = useState({
     label: "",
-    provider: "smtp" as Provider,
+    provider: "resend_linked" as Provider,
     fromEmail: "",
     fromName: "",
     smtpHost: "",
