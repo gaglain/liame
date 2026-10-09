@@ -114,6 +114,15 @@ export const deleteMailbox = createServerFn({ method: "POST" })
   });
 
 async function checkProvider(provider: string, secret: string) {
+  if (provider === "resend_linked") {
+    const lovableKey = process.env["LOVABLE_API_KEY"];
+    const resendKey = process.env["RESEND_API_KEY"];
+    if (!lovableKey || !resendKey) return { ok: false, detail: "resend_not_linked" };
+    const res = await fetch("https://connector-gateway.lovable.dev/resend/domains", {
+      headers: { authorization: `Bearer ${lovableKey}`, "x-connection-api-key": resendKey },
+    });
+    return { ok: res.ok, detail: res.ok ? "" : `${res.status} ${await res.text()}` };
+  }
   if (provider === "brevo") {
     const res = await fetch("https://api.brevo.com/v3/account", { headers: { "api-key": secret } });
     return { ok: res.ok, detail: res.ok ? "" : `${res.status} ${await res.text()}` };
@@ -155,15 +164,19 @@ export const testMailbox = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .maybeSingle();
     if (!box) throw new Error("mailbox_not_found");
-    if (!box.secret_ciphertext) throw new Error("missing_credentials");
 
-    const { decryptSecret } = await import("./mailboxCrypto.server");
-    const secret = decryptSecret(box.secret_ciphertext);
-
-    const result =
-      box.provider === "smtp"
-        ? await checkSmtpHost(box.smtp_host ?? "")
-        : await checkProvider(box.provider, secret);
+    let result: { ok: boolean; detail: string };
+    if (box.provider === "resend_linked") {
+      result = await checkProvider("resend_linked", "");
+    } else {
+      if (!box.secret_ciphertext) throw new Error("missing_credentials");
+      const { decryptSecret } = await import("./mailboxCrypto.server");
+      const secret = decryptSecret(box.secret_ciphertext);
+      result =
+        box.provider === "smtp"
+          ? await checkSmtpHost(box.smtp_host ?? "")
+          : await checkProvider(box.provider, secret);
+    }
 
     await supabase
       .from("mailboxes")
