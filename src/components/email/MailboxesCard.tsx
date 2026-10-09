@@ -14,9 +14,10 @@ import {
 } from "@/lib/mailboxes.functions";
 
 const PROVIDERS = [
+  { value: "resend_linked", fr: "Resend (connecté — sans clé)", en: "Resend (connected — no key)" },
   { value: "smtp", fr: "SMTP (boîte mail classique)", en: "SMTP (classic mailbox)" },
   { value: "brevo", fr: "Brevo", en: "Brevo" },
-  { value: "resend", fr: "Resend", en: "Resend" },
+  { value: "resend", fr: "Resend (clé API)", en: "Resend (API key)" },
   { value: "sendgrid", fr: "SendGrid", en: "SendGrid" },
   { value: "mailgun", fr: "Mailgun", en: "Mailgun" },
 ] as const;
@@ -40,7 +41,7 @@ export function MailboxesCard({ locale }: { locale: "fr" | "en" }) {
 
   const [form, setForm] = useState({
     label: "",
-    provider: "smtp" as Provider,
+    provider: "resend_linked" as Provider,
     fromEmail: "",
     fromName: "",
     smtpHost: "",
@@ -90,9 +91,10 @@ export function MailboxesCard({ locale }: { locale: "fr" | "en" }) {
   });
 
   const isSmtp = form.provider === "smtp";
+  const isLinked = form.provider === "resend_linked";
   const canSave =
     form.fromEmail.includes("@") &&
-    form.secret.trim().length > 0 &&
+    (isLinked || form.secret.trim().length > 0) &&
     (!isSmtp || form.smtpHost.trim().length > 0);
 
   return (
@@ -152,12 +154,21 @@ export function MailboxesCard({ locale }: { locale: "fr" | "en" }) {
               />
             </>
           )}
-          <Input
-            type="password"
-            placeholder={isSmtp ? (fr ? "Mot de passe SMTP" : "SMTP password") : fr ? "Clé API" : "API key"}
-            value={form.secret}
-            onChange={(e) => setForm({ ...form, secret: e.target.value })}
-          />
+          {!isLinked && (
+            <Input
+              type="password"
+              placeholder={isSmtp ? (fr ? "Mot de passe SMTP" : "SMTP password") : fr ? "Clé API" : "API key"}
+              value={form.secret}
+              onChange={(e) => setForm({ ...form, secret: e.target.value })}
+            />
+          )}
+          {isLinked && (
+            <p className="self-center text-xs text-muted-foreground sm:col-span-2">
+              {fr
+                ? "Utilise votre connexion Resend déjà reliée à l'app — aucune clé à renseigner. L'adresse d'envoi doit utiliser un domaine vérifié dans Resend."
+                : "Uses the Resend connection already linked to the app — no key needed. The sender address must use a domain verified in Resend."}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -196,7 +207,11 @@ export function MailboxesCard({ locale }: { locale: "fr" | "en" }) {
                 <span>
                   <span className="font-medium">{box.label || box.from_email}</span>{" "}
                   <span className="text-xs text-muted-foreground">
-                    {box.provider === "smtp" ? `SMTP · ${box.smtp_host ?? "—"}:${box.smtp_port ?? "—"}` : box.provider}
+                    {box.provider === "smtp"
+                      ? `SMTP · ${box.smtp_host ?? "—"}:${box.smtp_port ?? "—"}`
+                      : box.provider === "resend_linked"
+                        ? "Resend (connecté)"
+                        : box.provider}
                   </span>{" "}
                   <span
                     className={`ml-1 rounded px-2 py-0.5 text-xs ${
