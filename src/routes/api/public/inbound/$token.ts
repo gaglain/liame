@@ -63,7 +63,7 @@ export const Route = createFileRoute("/api/public/inbound/$token")({
         else { const f = await request.formData().catch(() => null); f?.forEach((v, k) => { if (typeof v === "string") body[k] = v; }); }
         const own = mb.from_email.toLowerCase();
         let saved = 0;
-        for (const m of parse(body).slice(0, 50)) {
+        for (const m of (await parse(body)).slice(0, 50)) {
           if (!m.from) continue;
           const out = m.from === own;
           const other = out ? m.to : m.from;
