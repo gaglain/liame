@@ -14,7 +14,7 @@ const addr = (v: unknown): string => {
 };
 
 async function fetchResendContent(emailId: string): Promise<{ html?: string; text?: string }> {
-  const key = process.env.RESEND_API_KEY;
+  const key = process.env["RESEND_API_KEY"];
   if (!key || !emailId) return {};
   try {
     const r = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`, { headers: { Authorization: `Bearer ${key}` } });
@@ -29,10 +29,13 @@ async function parse(body: any): Promise<Parsed[]> {
   if (body?.type === "email.received" && body.data) {
     const d = body.data;
     const content = await fetchResendContent(String(d.email_id ?? ""));
-    return [{
-      from: addr(d.from), to: addr(d.to), cc: Array.isArray(d.cc) ? d.cc.map(addr).filter(Boolean).join(", ") : undefined,
-      subject: String(d.subject ?? ""), html: content.html, text: content.text, id: d.email_id ? String(d.email_id) : undefined,
-    }];
+    const m: Parsed = { from: addr(d.from), to: addr(d.to), subject: String(d.subject ?? "") };
+    const cc = Array.isArray(d.cc) ? d.cc.map(addr).filter(Boolean).join(", ") : "";
+    if (cc) m.cc = cc;
+    if (content.html) m.html = content.html;
+    if (content.text) m.text = content.text;
+    if (d.email_id) m.id = String(d.email_id);
+    return [m];
   }
   if (Array.isArray(body.items)) {
     return body.items.map((i: any) => ({
