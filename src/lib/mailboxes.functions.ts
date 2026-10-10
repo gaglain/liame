@@ -113,6 +113,16 @@ export const deleteMailbox = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** A Resend key restricted to sending fails on /domains but is still valid. */
+async function resendKeyWorks(res: Response) {
+  if (res.ok) return { ok: true, detail: "" };
+  const text = await res.text();
+  if (res.status === 401 && text.includes("restricted_api_key")) {
+    return { ok: true, detail: "" };
+  }
+  return { ok: false, detail: `${res.status} ${text}` };
+}
+
 async function checkProvider(provider: string, secret: string) {
   if (provider === "resend_linked") {
     const lovableKey = process.env["LOVABLE_API_KEY"];
@@ -121,7 +131,7 @@ async function checkProvider(provider: string, secret: string) {
     const res = await fetch("https://connector-gateway.lovable.dev/resend/domains", {
       headers: { authorization: `Bearer ${lovableKey}`, "x-connection-api-key": resendKey },
     });
-    return { ok: res.ok, detail: res.ok ? "" : `${res.status} ${await res.text()}` };
+    return resendKeyWorks(res);
   }
   if (provider === "brevo") {
     const res = await fetch("https://api.brevo.com/v3/account", { headers: { "api-key": secret } });
@@ -129,7 +139,7 @@ async function checkProvider(provider: string, secret: string) {
   }
   if (provider === "resend") {
     const res = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${secret}` } });
-    return { ok: res.ok, detail: res.ok ? "" : `${res.status} ${await res.text()}` };
+    return resendKeyWorks(res);
   }
   if (provider === "sendgrid") {
     const res = await fetch("https://api.sendgrid.com/v3/scopes", { headers: { Authorization: `Bearer ${secret}` } });
