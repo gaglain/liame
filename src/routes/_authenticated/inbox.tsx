@@ -42,6 +42,11 @@ function InboxPage() {
               ? "Pour voir ici les réponses de vos contacts et les emails envoyés depuis Orfeo, Gmail ou ailleurs, utilisez l'adresse de réception de chaque boîte : collez-la dans la réception d'emails de votre fournisseur (Brevo, Mailgun, SendGrid…), ou dans une règle de transfert. Les messages envoyés depuis votre propre adresse sont rangés dans « Envoyés », les autres dans « Reçus ». Ils sont reliés automatiquement à la fiche du contact."
               : "To see replies and emails sent from Orfeo, Gmail or elsewhere, paste each mailbox's receiving address into your provider's inbound settings or a forwarding rule. Messages from your own address go to Sent, others to Received, and are linked to the contact automatically."}
           </p>
+          <p className="text-muted-foreground">
+            {fr
+              ? "Avec Resend : dans votre compte Resend, ouvrez « Webhooks », ajoutez l'adresse de réception de votre boîte (ci-dessous) et cochez l'événement « email.received ». La réception Resend exige aussi un domaine configuré pour la réception (enregistrements MX) dans Resend."
+              : "With Resend: in your Resend account, open “Webhooks”, add your mailbox's receiving address (below) and tick the “email.received” event. Resend receiving also requires a domain configured for receiving (MX records) in Resend."}
+          </p>
           {(data?.mailboxes ?? []).length === 0 && <p>{fr ? "Ajoutez d'abord une boîte d'envoi." : "Add a mailbox first."}</p>}
           {(data?.mailboxes ?? []).map((b) => {
             const url = `${origin}/api/public/inbound/${b.inbound_token ?? ""}`;
