@@ -13,7 +13,27 @@ const addr = (v: unknown): string => {
   return m ? m[0].toLowerCase() : "";
 };
 
-function parse(body: any): Parsed[] {
+async function fetchResendContent(emailId: string): Promise<{ html?: string; text?: string }> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key || !emailId) return {};
+  try {
+    const r = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`, { headers: { Authorization: `Bearer ${key}` } });
+    if (!r.ok) return {};
+    const j: any = await r.json();
+    return { html: j.html ?? undefined, text: j.text ?? undefined };
+  } catch { return {}; }
+}
+
+async function parse(body: any): Promise<Parsed[]> {
+  // Resend inbound webhook: { type: "email.received", data: { email_id, from, to[], subject, ... } }
+  if (body?.type === "email.received" && body.data) {
+    const d = body.data;
+    const content = await fetchResendContent(String(d.email_id ?? ""));
+    return [{
+      from: addr(d.from), to: addr(d.to), cc: Array.isArray(d.cc) ? d.cc.map(addr).filter(Boolean).join(", ") : undefined,
+      subject: String(d.subject ?? ""), html: content.html, text: content.text, id: d.email_id ? String(d.email_id) : undefined,
+    }];
+  }
   if (Array.isArray(body.items)) {
     return body.items.map((i: any) => ({
       from: addr(i.From ?? i.from), fromName: i.From?.Name, to: addr(i.To ?? i.to), cc: (i.Cc ?? []).map(addr).join(", "),
