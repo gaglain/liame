@@ -34,13 +34,13 @@ import { getMailboxes } from "@/lib/mailboxes.functions";
 export const Route = createFileRoute("/_authenticated/campaigns")({
   head: () => ({
     meta: [
-      { title: "Campagnes email — Inboxly" },
+      { title: "Campagnes email — Liame" },
       {
         name: "description",
         content:
           "Créez vos campagnes avec un éditeur visuel drag-and-drop ou un éditeur classique, ajoutez des pièces jointes et limitez l'envoi à X emails par jour.",
       },
-      { property: "og:title", content: "Campagnes email — Inboxly" },
+      { property: "og:title", content: "Campagnes email — Liame" },
       {
         property: "og:description",
         content: "Éditeur visuel, pièces jointes, planification et quota d'envoi journalier.",

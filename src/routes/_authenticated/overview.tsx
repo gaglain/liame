@@ -10,8 +10,12 @@ import { getOverview } from "@/lib/overview.functions";
 export const Route = createFileRoute("/_authenticated/overview")({
   head: () => ({
     meta: [
-      { title: "Tableau de bord — Vue d'ensemble" },
+      { title: "Liame — Vue d'ensemble de l'activité" },
       { name: "description", content: "Vue d'ensemble de vos contacts, campagnes, envois et CRM." },
+      { property: "og:title", content: "Liame — Vue d'ensemble de l'activité" },
+      { property: "og:description", content: "Vue d'ensemble de vos contacts, campagnes, envois et CRM." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: OverviewPage,
