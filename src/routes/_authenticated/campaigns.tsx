@@ -34,13 +34,13 @@ import { getMailboxes } from "@/lib/mailboxes.functions";
 export const Route = createFileRoute("/_authenticated/campaigns")({
   head: () => ({
     meta: [
-      { title: "Campagnes email — Inboxly" },
+      { title: "Campagnes email — Liame" },
       {
         name: "description",
         content:
           "Créez vos campagnes avec un éditeur visuel drag-and-drop ou un éditeur classique, ajoutez des pièces jointes et limitez l'envoi à X emails par jour.",
       },
-      { property: "og:title", content: "Campagnes email — Inboxly" },
+      { property: "og:title", content: "Campagnes email — Liame" },
       {
         property: "og:description",
         content: "Éditeur visuel, pièces jointes, planification et quota d'envoi journalier.",
@@ -238,6 +238,24 @@ function Campaigns() {
   const templateDeleteMutation = useMutation({
     mutationFn: (id: string) => removeTemplate({ data: { id } }),
     onSuccess: invalidateLibrary,
+    onError,
+  });
+
+  const sectionMutation = useMutation({
+    mutationFn: (section: { name: string; blocks: EmailBlock[] }) => storeTemplate({
+      data: {
+        name: `[section] ${section.name}`,
+        subject: "",
+        editorMode: "visual",
+        htmlBody: blocksToHtml(section.blocks),
+        design: section.blocks as unknown as Record<string, unknown>[],
+        attachments: [],
+      },
+    }),
+    onSuccess: () => {
+      toast.success(fr ? "Section enregistrée." : "Section saved.");
+      invalidateLibrary();
+    },
     onError,
   });
 
@@ -542,7 +560,18 @@ function Campaigns() {
           </div>
 
           {mode === "visual" ? (
-            <VisualBuilder blocks={blocks} onChange={setBlocks} preheader={form.preheader} locale={locale} />
+            <VisualBuilder
+              blocks={blocks}
+              onChange={setBlocks}
+              preheader={form.preheader}
+              locale={locale}
+              savedSections={templates.filter(template => template.name.startsWith("[section] ")).map(template => ({
+                id: template.id,
+                name: template.name.slice(10),
+                blocks: (template.design as unknown as EmailBlock[]) ?? [],
+              }))}
+              onSaveSection={(name, sectionBlocks) => sectionMutation.mutate({ name, blocks: sectionBlocks })}
+            />
           ) : (
             <ClassicEditor html={classicHtml} onChange={setClassicHtml} locale={locale} />
           )}
@@ -647,7 +676,7 @@ function Campaigns() {
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-medium">{tpl.name}</p>
+                    <p className="truncate font-medium">{tpl.name.startsWith("[section] ") ? `${fr ? "Section" : "Section"} · ${tpl.name.slice(10)}` : tpl.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       {tpl.subject || "—"}
                       {projectName(tpl.project_id) ? ` · ${projectName(tpl.project_id)}` : ""}

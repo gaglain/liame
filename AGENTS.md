@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Email designs remain backward-compatible JSON block arrays; nested sections and document settings are serialized inside that array so existing campaign/template storage remains reusable.
+- Reusable email sections use the existing template library, not a separate browser-only store, so they are available across sessions.
