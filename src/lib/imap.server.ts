@@ -91,7 +91,7 @@ export async function testImapLogin(host: string, port: number, user: string, pa
 
 async function folders(c: Imap) {
   const rows = await c.cmd(`LIST "" "*"`);
-  const out: { name: string; sent: boolean; inbox: boolean }[] = [];
+  const out: { name: string; sent: boolean; flag: boolean; inbox: boolean }[] = [];
   for (const r of rows) {
     const m = r.text.match(/^\* LIST \(([^)]*)\) (?:"[^"]*"|NIL) (.+)$/i);
     if (!m) continue;
@@ -99,9 +99,9 @@ async function folders(c: Imap) {
     if (name.startsWith('"')) name = name.slice(1, -1).replace(/\\(.)/g, "$1");
     const flags = m[1]!.toLowerCase();
     if (flags.includes("\\noselect")) continue;
-    out.push({ name, inbox: name.toUpperCase() === "INBOX", sent: flags.includes("\\sent") || /(^|[./])(sent|envoy|&AMk-l&AOk-ments envoy)/i.test(name) || /sent items|envoy/i.test(name) });
+    out.push({ name, flag: flags.includes("\\sent"), inbox: name.toUpperCase() === "INBOX", sent: flags.includes("\\sent") || /(^|[./])(sent|envoy|&AMk-l&AOk-ments envoy)/i.test(name) || /sent items|envoy/i.test(name) });
   }
-  const sent = out.find((f) => f.sent && /\\sent/.test("")) ?? out.find((f) => f.sent);
+  const sent = out.find((f) => f.flag) ?? out.find((f) => f.sent);
   return { inbox: "INBOX", sent: sent?.name ?? null };
 }
 
