@@ -18,6 +18,7 @@ const richTypes = ["heading", "text", "dynamic"];
 type SavedSection = { id: string; name: string; blocks: EmailBlock[] };
 function findBlock(blocks: EmailBlock[], id: string | null): EmailBlock | undefined {
   for (const block of blocks) { if (block.id === id) return block; const child = findBlock(block.children?.flat() ?? [], id); if (child) return child; }
+  return undefined;
 }
 function mapBlocks(blocks: EmailBlock[], id: string, action: (b: EmailBlock) => EmailBlock[]): EmailBlock[] {
   return blocks.flatMap(b => b.id === id ? action(b) : [{ ...b, children: b.children?.map(col => mapBlocks(col, id, action)) }]);
@@ -51,7 +52,7 @@ export function VisualBuilder({ blocks, onChange, preheader, locale, savedSectio
     setSelected(items[0]?.id ?? null);
   };
   const move = (id: string, direction: number) => {
-    const reorder = (list: EmailBlock[]): EmailBlock[] => { const index = list.findIndex(b => b.id === id); if (index >= 0) { const target = index + direction; if (target < 0 || target >= list.length) return list; const next = [...list]; [next[index], next[target]] = [next[target], next[index]]; return next; } return list.map(b => ({ ...b, children: b.children?.map(reorder) })); };
+    const reorder = (list: EmailBlock[]): EmailBlock[] => { const index = list.findIndex(b => b.id === id); if (index >= 0) { const target = index + direction; if (target < 0 || target >= list.length) return list; const next = [...list]; const item = next[index]; const other = next[target]; if (!item || !other) return list; next[index] = other; next[target] = item; return next; } return list.map(b => ({ ...b, children: b.children?.map(reorder) })); };
     commit(reorder(blocks));
   };
   const run = (cmd: string, value?: string) => { const node = editorRef.current; if (!node || !current || !richTypes.includes(current.type)) return; node.focus(); const selection = window.getSelection(); if (rangeRef.current && selection && node.contains(rangeRef.current.commonAncestorContainer)) { selection.removeAllRanges(); selection.addRange(rangeRef.current); } document.execCommand(cmd, false, value); update(current.id, { text: node.innerHTML }); };

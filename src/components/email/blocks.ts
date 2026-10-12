@@ -1,11 +1,11 @@
 export type BlockType = "heading" | "text" | "image" | "button" | "divider" | "spacer" | "social" | "video" | "logo" | "html" | "product" | "navigation" | "dynamic" | "section" | "settings";
 export type EmailBlock = {
   id: string; type: BlockType; text?: string; url?: string; src?: string;
-  align?: "left" | "center" | "right"; color?: string; background?: string;
+  align?: "left" | "center" | "right"; color?: string; background?: string | undefined;
   textColor?: string; fontFamily?: string; fontSize?: number; lineHeight?: number;
   padding?: number; radius?: number; width?: number; height?: number; alt?: string;
-  price?: string; links?: { label: string; url: string }[];
-  columns?: number; children?: EmailBlock[][];
+  price?: string; links?: { label: string; url: string }[] | undefined;
+  columns?: number; children?: EmailBlock[][] | undefined;
 };
 export function newBlock(type: BlockType, locale: "fr" | "en"): EmailBlock {
   const fr = locale === "fr";
