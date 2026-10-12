@@ -57,11 +57,24 @@ export function VisualBuilder({ blocks, onChange, preheader, locale, savedSectio
   };
   const run = (cmd: string, value?: string) => { const node = editorRef.current; if (!node || !current || !richTypes.includes(current.type)) return; node.focus(); const selection = window.getSelection(); if (rangeRef.current && selection && node.contains(rangeRef.current.commonAncestorContainer)) { selection.removeAllRanges(); selection.addRange(rangeRef.current); } document.execCommand(cmd, false, value); update(current.id, { text: node.innerHTML }); };
   const iconButton = (label: string, Icon: typeof Type, action: () => void, disabled = false) => <Button type="button" size="icon" variant="ghost" title={label} aria-label={label} disabled={disabled} onMouseDown={e => e.preventDefault()} onClick={action}><Icon /></Button>;
-  const drop = (e: React.DragEvent, parent?: string, col = 0, before?: string) => { e.preventDefault(); e.stopPropagation(); const type = e.dataTransfer.getData("email-block"); if (PALETTE.some(p => p.type === type)) insert([newBlock(type as BlockType, locale)], parent, col, before); };
+  const drop = (e: React.DragEvent, parent?: string, col = 0, before?: string) => {
+    e.preventDefault(); e.stopPropagation();
+    const movingId = e.dataTransfer.getData("email-moving");
+    if (movingId) {
+      const moving = findBlock(blocks, movingId);
+      if (!moving || movingId === before || movingId === parent || (parent && findBlock(moving.children?.flat() ?? [], parent))) return;
+      const stripped = mapBlocks(blocks, movingId, () => []);
+      const append = (list: EmailBlock[]) => { const next = [...list]; const index = before ? next.findIndex(b => b.id === before) : next.length; next.splice(index < 0 ? next.length : index, 0, moving); return next; };
+      commit(parent ? mapBlocks(stripped, parent, b => [{ ...b, children: b.children?.map((list, i) => i === col ? append(list) : list) }]) : append(stripped));
+      setSelected(movingId); return;
+    }
+    const type = e.dataTransfer.getData("email-block");
+    if (PALETTE.some(p => p.type === type)) insert([newBlock(type as BlockType, locale)], parent, col, before);
+  };
   const render = (block: EmailBlock, parent?: string, col = 0): React.ReactNode => {
     const active = selected === block.id;
-    return <div key={block.id} onClick={e => { e.stopPropagation(); setSelected(block.id); }} onDragOver={e => e.preventDefault()} onDrop={e => drop(e, parent, col, block.id)} className={`group relative min-w-0 border ${active ? "border-primary" : "border-transparent hover:border-border"}`} style={{ padding: block.padding ?? 8, background: block.background, borderRadius: block.radius ?? 0 }}>
-      <div className={`relative z-10 mb-2 flex w-fit justify-end border border-border bg-card shadow-sm ${active ? "flex" : "hidden group-hover:flex"}`} onClick={e => e.stopPropagation()}>
+    return <div key={block.id} draggable={!active} onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData("email-moving", block.id); }} onClick={e => { e.stopPropagation(); setSelected(block.id); }} onDragOver={e => e.preventDefault()} onDrop={e => drop(e, parent, col, block.id)} className={`group relative min-w-0 border ${active ? "border-primary" : "border-transparent hover:border-border"}`} style={{ padding: block.padding ?? 8, background: block.background, borderRadius: block.radius ?? 0 }}>
+      <div className={`relative z-10 mb-2 flex w-fit justify-end border border-border bg-card shadow-sm ${active ? "flex" : "invisible group-hover:visible"}`} onClick={e => e.stopPropagation()}>
         {iconButton(fr ? "Monter" : "Move up", ArrowUp, () => move(block.id, -1))}{iconButton(fr ? "Descendre" : "Move down", ArrowDown, () => move(block.id, 1))}{iconButton(fr ? "Dupliquer" : "Duplicate", Copy, () => commit(mapBlocks(blocks, block.id, b => [b, cloneBlock(b)])))}{iconButton(fr ? "Supprimer" : "Delete", Trash2, () => { commit(mapBlocks(blocks, block.id, () => [])); setSelected(null); })}
       </div>
       {block.type === "section" ? <div className={`grid gap-2 ${device === "mobile" ? "grid-cols-1" : block.children?.length === 3 ? "grid-cols-3" : block.children?.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>{block.children?.map((column, i) => <div key={i} className="min-h-20 min-w-0 border border-dashed border-border" onDragOver={e => e.preventDefault()} onDrop={e => drop(e, block.id, i)}>{column.map(b => render(b, block.id, i))}<div className="flex justify-center"><Button size="icon" variant="ghost" aria-label={`${fr ? "Ajouter un texte dans la colonne" : "Add text to column"} ${i + 1}`} onClick={e => { e.stopPropagation(); insert([newBlock("text", locale)], block.id, i); }}><Plus /></Button></div></div>)}</div>

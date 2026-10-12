@@ -676,7 +676,7 @@ function Campaigns() {
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-medium">{tpl.name}</p>
+                    <p className="truncate font-medium">{tpl.name.startsWith("[section] ") ? `${fr ? "Section" : "Section"} · ${tpl.name.slice(10)}` : tpl.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       {tpl.subject || "—"}
                       {projectName(tpl.project_id) ? ` · ${projectName(tpl.project_id)}` : ""}
