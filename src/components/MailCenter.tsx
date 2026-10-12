@@ -171,7 +171,7 @@ export function MailCenter({ fr, contactId, email, title }: { fr: boolean; conta
     ...(data?.rows ?? []).map((r) => ({
       key: r.id, dir: r.direction as "in" | "out", kind: "mail" as const, who: r.direction === "in" ? r.from_email : r.to_email,
       from: r.from_email, subject: r.subject, date: r.created_at, status: r.status, html: r.body_html, text: r.body_text, error: r.error,
-      extra: r.source === "inbound" ? (r.direction === "out" ? (fr ? "envoyé hors de l'app (Orfeo, webmail…)" : "sent outside the app") : fr ? "reçu" : "received") : fr ? "envoyé depuis l'app" : "sent from app",
+      extra: r.source === "inbound" || r.source === "imap" ? (r.direction === "out" ? (fr ? "envoyé hors de l'app (Orfeo, webmail…)" : "sent outside the app") : fr ? "reçu" : "received") : fr ? "envoyé depuis l'app" : "sent from app",
       ...(r.source === "app" ? { track: { delivered: r.delivered_at, opened: r.opened_at, clicked: r.clicked_at, bounced: r.bounced_at, opens: r.opens_count, clicks: r.clicks_count } } : {}),
     })),
     ...(data?.campaigns ?? []).map((c) => ({

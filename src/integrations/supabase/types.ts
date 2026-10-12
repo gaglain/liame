@@ -976,6 +976,13 @@ export type Database = {
           from_email: string
           from_name: string
           id: string
+          imap_error: string | null
+          imap_host: string | null
+          imap_last_sync_at: string | null
+          imap_port: number | null
+          imap_secret_ciphertext: string | null
+          imap_state: Json
+          imap_user: string | null
           inbound_token: string | null
           is_default: boolean
           label: string
@@ -995,6 +1002,13 @@ export type Database = {
           from_email: string
           from_name?: string
           id?: string
+          imap_error?: string | null
+          imap_host?: string | null
+          imap_last_sync_at?: string | null
+          imap_port?: number | null
+          imap_secret_ciphertext?: string | null
+          imap_state?: Json
+          imap_user?: string | null
           inbound_token?: string | null
           is_default?: boolean
           label?: string
@@ -1014,6 +1028,13 @@ export type Database = {
           from_email?: string
           from_name?: string
           id?: string
+          imap_error?: string | null
+          imap_host?: string | null
+          imap_last_sync_at?: string | null
+          imap_port?: number | null
+          imap_secret_ciphertext?: string | null
+          imap_state?: Json
+          imap_user?: string | null
           inbound_token?: string | null
           is_default?: boolean
           label?: string

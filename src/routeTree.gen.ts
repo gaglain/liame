@@ -39,6 +39,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedCampaignIdRouteImport } from './routes/_authenticated/campaign.$id'
 import { Route as AuthenticatedContactIdRouteImport } from './routes/_authenticated/contact.$id'
 import { Route as ApiPublicCronDispatchEmailsRouteImport } from './routes/api/public/cron/dispatch-emails'
+import { Route as ApiPublicCronSyncImapRouteImport } from './routes/api/public/cron/sync-imap'
 import { Route as ApiPublicInboundTokenRouteImport } from './routes/api/public/inbound/$token'
 import { Route as ApiPublicTCRouteImport } from './routes/api/public/t/c'
 import { Route as ApiPublicTORouteImport } from './routes/api/public/t/o'
@@ -198,6 +199,11 @@ const ApiPublicCronDispatchEmailsRoute =
     path: '/api/public/cron/dispatch-emails',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronSyncImapRoute = ApiPublicCronSyncImapRouteImport.update({
+  id: '/api/public/cron/sync-imap',
+  path: '/api/public/cron/sync-imap',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicInboundTokenRoute = ApiPublicInboundTokenRouteImport.update({
   id: '/api/public/inbound/$token',
   path: '/api/public/inbound/$token',
@@ -249,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/cron/sync-imap': typeof ApiPublicCronSyncImapRoute
   '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
@@ -284,6 +291,7 @@ export interface FileRoutesByTo {
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/cron/sync-imap': typeof ApiPublicCronSyncImapRoute
   '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
@@ -321,6 +329,7 @@ export interface FileRoutesById {
   '/_authenticated/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/_authenticated/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/cron/sync-imap': typeof ApiPublicCronSyncImapRoute
   '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
@@ -358,6 +367,7 @@ export interface FileRouteTypes {
     | '/campaign/$id'
     | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/cron/sync-imap'
     | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
@@ -393,6 +403,7 @@ export interface FileRouteTypes {
     | '/campaign/$id'
     | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/cron/sync-imap'
     | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
@@ -429,6 +440,7 @@ export interface FileRouteTypes {
     | '/_authenticated/campaign/$id'
     | '/_authenticated/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/cron/sync-imap'
     | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
@@ -441,6 +453,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   PendingRoute: typeof PendingRoute
   ApiPublicCronDispatchEmailsRoute: typeof ApiPublicCronDispatchEmailsRoute
+  ApiPublicCronSyncImapRoute: typeof ApiPublicCronSyncImapRoute
   ApiPublicInboundTokenRoute: typeof ApiPublicInboundTokenRoute
   ApiPublicTCRoute: typeof ApiPublicTCRoute
   ApiPublicTORoute: typeof ApiPublicTORoute
@@ -659,6 +672,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronDispatchEmailsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/sync-imap': {
+      id: '/api/public/cron/sync-imap'
+      path: '/api/public/cron/sync-imap'
+      fullPath: '/api/public/cron/sync-imap'
+      preLoaderRoute: typeof ApiPublicCronSyncImapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/inbound/$token': {
       id: '/api/public/inbound/$token'
       path: '/api/public/inbound/$token'
@@ -755,6 +775,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   PendingRoute: PendingRoute,
   ApiPublicCronDispatchEmailsRoute: ApiPublicCronDispatchEmailsRoute,
+  ApiPublicCronSyncImapRoute: ApiPublicCronSyncImapRoute,
   ApiPublicInboundTokenRoute: ApiPublicInboundTokenRoute,
   ApiPublicTCRoute: ApiPublicTCRoute,
   ApiPublicTORoute: ApiPublicTORoute,

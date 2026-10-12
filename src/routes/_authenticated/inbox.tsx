@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { MailCenter } from "@/components/MailCenter";
+import { ImapCard } from "@/components/email/ImapCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
@@ -34,6 +35,7 @@ function InboxPage() {
     <AppShell>
       <h1 className="text-2xl font-semibold">{fr ? "Messagerie" : "Mailbox"}</h1>
       <MailCenter fr={fr} />
+      <ImapCard fr={fr} />
       <Card>
         <CardHeader><CardTitle className="text-base">{fr ? "Recevoir les emails dans l'app" : "Receive email in the app"}</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-sm">
