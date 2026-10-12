@@ -72,7 +72,7 @@ export const Route = createFileRoute("/api/public/inbound/$token")({
           const now = new Date().toISOString();
           const { data: msg } = await supabaseAdmin.from("mail_messages").select("id, status, opened_at, clicked_at, opens_count, clicks_count").eq("user_id", mb.user_id).eq("provider_message_id", pid).maybeSingle();
           if (msg) {
-            const up: Record<string, unknown> = {};
+            const up: { delivered_at?: string; bounced_at?: string; opened_at?: string; clicked_at?: string; status?: string; opens_count?: number; clicks_count?: number } = {};
             if (ev === "email.delivered") { up.delivered_at = now; if (msg.status === "sent") up.status = "delivered"; }
             if (ev === "email.bounced" || ev === "email.complained") { up.bounced_at = now; up.status = ev === "email.bounced" ? "bounced" : "complained"; }
             if (ev === "email.opened" && !msg.opened_at) { up.opened_at = now; up.opens_count = msg.opens_count + 1; if (["sent", "delivered"].includes(msg.status)) up.status = "opened"; }
