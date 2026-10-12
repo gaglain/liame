@@ -131,6 +131,24 @@ export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", conta
   );
 }
 
+const STATUS_LABEL: Record<string, [string, string]> = {
+  sent: ["Envoyé", "Sent"], delivered: ["Délivré", "Delivered"], opened: ["Ouvert", "Opened"], clicked: ["Cliqué", "Clicked"],
+  failed: ["Échec", "Failed"], bounced: ["Rejeté", "Bounced"], complained: ["Signalé spam", "Spam report"], received: ["Reçu", "Received"],
+};
+function StatusBadges({ fr, item }: { fr: boolean; item: { status: string; track?: { delivered: string | null; opened: string | null; clicked: string | null; bounced: string | null } | undefined } }) {
+  const lbl = (k: string) => (STATUS_LABEL[k] ? STATUS_LABEL[k][fr ? 0 : 1] : k);
+  const t = item.track;
+  if (!t) return <Badge variant={item.status === "failed" ? "destructive" : "outline"}>{lbl(item.status)}</Badge>;
+  if (item.status === "failed" || t.bounced) return <Badge variant="destructive">{lbl(item.status)}</Badge>;
+  return (
+    <span className="flex shrink-0 gap-1">
+      <Badge variant={t.delivered ? "secondary" : "outline"}>{lbl(t.delivered ? "delivered" : "sent")}</Badge>
+      {t.opened && <Badge variant="secondary">{lbl("opened")}</Badge>}
+      {t.clicked && <Badge>{lbl("clicked")}</Badge>}
+    </span>
+  );
+}
+
 export function MailCenter({ fr, contactId, email, title }: { fr: boolean; contactId?: string; email?: string; title?: string }) {
   const list = useServerFn(listMailMessages);
   const [raw, setRaw] = useState("");
@@ -148,12 +166,13 @@ export function MailCenter({ fr, contactId, email, title }: { fr: boolean; conta
     placeholderData: keepPreviousData,
   });
 
-  type Item = { key: string; dir: "in" | "out"; kind: "mail" | "campaign"; who: string; from: string; subject: string; date: string; status: string; html?: string | null; text?: string | null; error?: string | null; extra?: string };
+  type Item = { key: string; dir: "in" | "out"; kind: "mail" | "campaign"; who: string; from: string; subject: string; date: string; status: string; html?: string | null; text?: string | null; error?: string | null; extra?: string; track?: { delivered: string | null; opened: string | null; clicked: string | null; bounced: string | null; opens: number; clicks: number } };
   const items: Item[] = [
     ...(data?.rows ?? []).map((r) => ({
       key: r.id, dir: r.direction as "in" | "out", kind: "mail" as const, who: r.direction === "in" ? r.from_email : r.to_email,
       from: r.from_email, subject: r.subject, date: r.created_at, status: r.status, html: r.body_html, text: r.body_text, error: r.error,
-      extra: r.source === "inbound" ? (fr ? "copie reçue" : "received copy") : fr ? "envoyé depuis l'app" : "sent from app",
+      extra: r.source === "inbound" ? (r.direction === "out" ? (fr ? "envoyé hors de l'app (Orfeo, webmail…)" : "sent outside the app") : fr ? "reçu" : "received") : fr ? "envoyé depuis l'app" : "sent from app",
+      ...(r.source === "app" ? { track: { delivered: r.delivered_at, opened: r.opened_at, clicked: r.clicked_at, bounced: r.bounced_at, opens: r.opens_count, clicks: r.clicks_count } } : {}),
     })),
     ...(data?.campaigns ?? []).map((c) => ({
       key: `c-${c.id}`, dir: "out" as const, kind: "campaign" as const, who: c.email, from: "", subject: c.subject, date: c.sent_at ?? "",
@@ -203,7 +222,7 @@ export function MailCenter({ fr, contactId, email, title }: { fr: boolean; conta
                     <p className="truncate text-sm"><span className="font-medium">{i.who}</span> · {i.subject || (fr ? "(sans objet)" : "(no subject)")}</p>
                     <p className="truncate text-xs text-muted-foreground">{i.extra}{i.from && i.dir === "out" ? ` · ${fr ? "depuis" : "from"} ${i.from}` : ""}{i.error ? ` · ${i.error}` : ""}</p>
                   </div>
-                  <Badge variant={i.status === "failed" ? "destructive" : "outline"}>{i.status}</Badge>
+                  <StatusBadges fr={fr} item={i} />
                   <span className="shrink-0 text-xs text-muted-foreground">{i.date ? new Date(i.date).toLocaleString(fr ? "fr" : "en") : ""}</span>
                 </button>
               </li>
@@ -225,6 +244,11 @@ export function MailCenter({ fr, contactId, email, title }: { fr: boolean; conta
           {current && (
             <div className="space-y-2 text-sm">
               <p className="text-muted-foreground">{current.dir === "in" ? `${fr ? "De" : "From"} ${current.who}` : `${fr ? "À" : "To"} ${current.who}${current.from ? ` · ${fr ? "depuis" : "from"} ${current.from}` : ""}`} · {new Date(current.date).toLocaleString(fr ? "fr" : "en")}</p>
+              {current.track && <p className="text-xs text-muted-foreground">
+                {fr ? "Délivré" : "Delivered"} : {current.track.delivered ? new Date(current.track.delivered).toLocaleString(fr ? "fr" : "en") : "—"} ·{" "}
+                {fr ? "Ouvert" : "Opened"} : {current.track.opened ? `${new Date(current.track.opened).toLocaleString(fr ? "fr" : "en")} (${current.track.opens}×)` : (fr ? "non" : "no")} ·{" "}
+                {fr ? "Cliqué" : "Clicked"} : {current.track.clicked ? `${new Date(current.track.clicked).toLocaleString(fr ? "fr" : "en")} (${current.track.clicks}×)` : (fr ? "non" : "no")}
+              </p>}
               {current.html ? (
                 <iframe title="email" sandbox="" srcDoc={current.html} className="h-[60vh] w-full rounded-md border border-border bg-background" />
               ) : current.text ? (
