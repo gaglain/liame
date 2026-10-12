@@ -1,9 +1,9 @@
 # Roadmap Inboxly
 
 ## Éditeur de campagne Brevo
-- [ ] Blocs complets, sections en colonnes, réglages, historique et aperçu
-- [ ] Sections enregistrées dans la bibliothèque existante
-- [ ] Vérification de la composition et de la réouverture d’un brouillon
+- [x] Blocs de la capture, sections en colonnes, réglages, historique et aperçu
+- [x] Sections enregistrées dans la bibliothèque existante
+- [x] Composition, aperçu et réouverture d’un brouillon vérifiés avec un compte connecté
 
 ## Fait
 - Comptes: email/mot de passe + Google, profil (nom, société, langue)
