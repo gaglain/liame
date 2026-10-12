@@ -44,8 +44,8 @@ function InboxPage() {
           </p>
           <p className="text-muted-foreground">
             {fr
-              ? "Avec Resend : dans votre compte Resend, ouvrez « Webhooks », ajoutez l'adresse de réception de votre boîte (ci-dessous) et cochez l'événement « email.received ». La réception Resend exige aussi un domaine configuré pour la réception (enregistrements MX) dans Resend."
-              : "With Resend: in your Resend account, open “Webhooks”, add your mailbox's receiving address (below) and tick the “email.received” event. Resend receiving also requires a domain configured for receiving (MX records) in Resend."}
+              ? "Avec Resend : dans votre compte Resend, ouvrez « Webhooks », ajoutez l'adresse de réception de votre boîte (ci-dessous) et cochez les événements « email.received », « email.delivered », « email.bounced » (statut délivré/rejeté). La réception Resend exige aussi un domaine configuré pour la réception (enregistrements MX) dans Resend."
+              : "With Resend: in your Resend account, open “Webhooks”, add your mailbox's receiving address (below) and tick “email.received”, “email.delivered” and “email.bounced”. Resend receiving also requires a domain configured for receiving (MX records) in Resend."}
           </p>
           {(data?.mailboxes ?? []).length === 0 && <p>{fr ? "Ajoutez d'abord une boîte d'envoi." : "Add a mailbox first."}</p>}
           {(data?.mailboxes ?? []).map((b) => {

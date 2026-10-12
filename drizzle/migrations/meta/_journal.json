@@ -169,6 +169,13 @@
       "when": 1791453835359,
       "tag": "0023_mail_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1791812406566,
+      "tag": "0024_mail_messages_tracking",
+      "breakpoints": true
     }
   ]
 }

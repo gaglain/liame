@@ -35,7 +35,9 @@ export const sendContactEmail = createServerFn({ method: "POST" })
       contactId = c?.id ?? null;
     }
     const html = /<[a-z][\s\S]*>/i.test(data.body) ? data.body : textToHtml(data.body);
-    const { sendOne } = await import("@/lib/send-engine.server");
+    const { sendOne, injectTracking, trackingBaseUrl } = await import("@/lib/send-engine.server");
+    const trackToken = crypto.randomUUID().replace(/-/g, "");
+    const trackedHtml = injectTracking(html, trackToken, trackingBaseUrl());
     let messageId: string | null = null;
     let error: string | null = null;
     try {
@@ -49,7 +51,7 @@ export const sendContactEmail = createServerFn({ method: "POST" })
         for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
         attachments.push({ filename: a.name, content: btoa(bin), ...(a.type ? { type: a.type } : {}) });
       }
-      messageId = await sendOne({ mailbox, to: data.to, subject: data.subject, html, extraTo: data.extraTo, cc: data.cc, bcc: data.bcc, attachments });
+      messageId = await sendOne({ mailbox, to: data.to, subject: data.subject, html: trackedHtml, extraTo: data.extraTo, cc: data.cc, bcc: data.bcc, attachments });
     } catch (e) {
       error = e instanceof Error ? e.message : "send_failed";
     }
@@ -57,7 +59,7 @@ export const sendContactEmail = createServerFn({ method: "POST" })
       user_id: userId, contact_id: contactId, mailbox_id: mailbox.id, direction: "out", source: "app",
       from_email: mailbox.from_email, from_name: mailbox.from_name, to_email: [data.to, ...data.extraTo].join(", ").toLowerCase(),
       subject: data.subject, body_html: html, body_text: data.body, status: error ? "failed" : "sent",
-      error, provider_message_id: messageId, sent_by: userId,
+      error, provider_message_id: messageId, sent_by: userId, track_token: trackToken,
     });
     if (error) throw new Error(error === "smtp_direct_not_supported_use_provider_api"
       ? "Cette boîte utilise le SMTP direct, que l'app ne peut pas utiliser. Choisissez une boîte Brevo, Resend, SendGrid ou Mailgun."
@@ -83,7 +85,7 @@ export const listMailMessages = createServerFn({ method: "POST" })
     const size = 50;
     const sel = (s: string): string => s;
     let q = supabase.from("mail_messages")
-      .select(sel("id, contact_id, mailbox_id, direction, source, from_email, from_name, to_email, subject, body_html, body_text, status, error, created_at"), { count: "exact" })
+      .select(sel("id, contact_id, mailbox_id, direction, source, from_email, from_name, to_email, subject, body_html, body_text, status, error, created_at, delivered_at, bounced_at, opened_at, clicked_at, opens_count, clicks_count"), { count: "exact" })
       .eq("user_id", userId);
     if (data.direction !== "all") q = q.eq("direction", data.direction);
     if (data.mailboxId) q = q.eq("mailbox_id", data.mailboxId);
@@ -95,7 +97,7 @@ export const listMailMessages = createServerFn({ method: "POST" })
     const { data: rows, count, error } = await q
       .order("created_at", { ascending: false })
       .range(data.page * size, data.page * size + size - 1)
-      .returns<{ id: string; contact_id: string | null; mailbox_id: string | null; direction: string; source: string; from_email: string; from_name: string | null; to_email: string; subject: string; body_html: string | null; body_text: string | null; status: string; error: string | null; created_at: string }[]>();
+      .returns<{ id: string; contact_id: string | null; mailbox_id: string | null; direction: string; source: string; from_email: string; from_name: string | null; to_email: string; subject: string; body_html: string | null; body_text: string | null; status: string; error: string | null; created_at: string; delivered_at: string | null; bounced_at: string | null; opened_at: string | null; clicked_at: string | null; opens_count: number; clicks_count: number }[]>();
     if (error) throw new Error(error.message);
 
     let campaigns: { id: string; email: string; status: string; sent_at: string | null; opened_at: string | null; clicked_at: string | null; subject: string; name: string }[] = [];

@@ -875,61 +875,82 @@ export type Database = {
         Row: {
           body_html: string | null
           body_text: string | null
+          bounced_at: string | null
           cc: string | null
+          clicked_at: string | null
+          clicks_count: number
           contact_id: string | null
           created_at: string
+          delivered_at: string | null
           direction: string
           error: string | null
           from_email: string
           from_name: string | null
           id: string
           mailbox_id: string | null
+          opened_at: string | null
+          opens_count: number
           provider_message_id: string | null
           sent_by: string | null
           source: string
           status: string
           subject: string
           to_email: string
+          track_token: string | null
           user_id: string
         }
         Insert: {
           body_html?: string | null
           body_text?: string | null
+          bounced_at?: string | null
           cc?: string | null
+          clicked_at?: string | null
+          clicks_count?: number
           contact_id?: string | null
           created_at?: string
+          delivered_at?: string | null
           direction: string
           error?: string | null
           from_email: string
           from_name?: string | null
           id?: string
           mailbox_id?: string | null
+          opened_at?: string | null
+          opens_count?: number
           provider_message_id?: string | null
           sent_by?: string | null
           source?: string
           status?: string
           subject?: string
           to_email: string
+          track_token?: string | null
           user_id: string
         }
         Update: {
           body_html?: string | null
           body_text?: string | null
+          bounced_at?: string | null
           cc?: string | null
+          clicked_at?: string | null
+          clicks_count?: number
           contact_id?: string | null
           created_at?: string
+          delivered_at?: string | null
           direction?: string
           error?: string | null
           from_email?: string
           from_name?: string | null
           id?: string
           mailbox_id?: string | null
+          opened_at?: string | null
+          opens_count?: number
           provider_message_id?: string | null
           sent_by?: string | null
           source?: string
           status?: string
           subject?: string
           to_email?: string
+          track_token?: string | null
           user_id?: string
         }
         Relationships: [
