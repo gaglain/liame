@@ -241,6 +241,24 @@ function Campaigns() {
     onError,
   });
 
+  const sectionMutation = useMutation({
+    mutationFn: (section: { name: string; blocks: EmailBlock[] }) => storeTemplate({
+      data: {
+        name: `[section] ${section.name}`,
+        subject: "",
+        editorMode: "visual",
+        htmlBody: blocksToHtml(section.blocks),
+        design: section.blocks as unknown as Record<string, unknown>[],
+        attachments: [],
+      },
+    }),
+    onSuccess: () => {
+      toast.success(fr ? "Section enregistrée." : "Section saved.");
+      invalidateLibrary();
+    },
+    onError,
+  });
+
   const campaigns = data?.campaigns ?? [];
   const lists = data?.lists ?? [];
   const sequences = data?.sequences ?? [];
@@ -542,7 +560,18 @@ function Campaigns() {
           </div>
 
           {mode === "visual" ? (
-            <VisualBuilder blocks={blocks} onChange={setBlocks} preheader={form.preheader} locale={locale} />
+            <VisualBuilder
+              blocks={blocks}
+              onChange={setBlocks}
+              preheader={form.preheader}
+              locale={locale}
+              savedSections={templates.filter(template => template.name.startsWith("[section] ")).map(template => ({
+                id: template.id,
+                name: template.name.slice(10),
+                blocks: (template.design as unknown as EmailBlock[]) ?? [],
+              }))}
+              onSaveSection={(name, sectionBlocks) => sectionMutation.mutate({ name, blocks: sectionBlocks })}
+            />
           ) : (
             <ClassicEditor html={classicHtml} onChange={setClassicHtml} locale={locale} />
           )}
