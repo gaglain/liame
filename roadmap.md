@@ -1,5 +1,10 @@
 # Roadmap Inboxly
 
+## Éditeur de campagne Brevo
+- [ ] Blocs complets, sections en colonnes, réglages, historique et aperçu
+- [ ] Sections enregistrées dans la bibliothèque existante
+- [ ] Vérification de la composition et de la réouverture d’un brouillon
+
 ## Fait
 - Comptes: email/mot de passe + Google, profil (nom, société, langue)
 - Tout est gratuit et illimité (aucun crédit, aucune limite)
