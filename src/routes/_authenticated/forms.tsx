@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Copy, Download, Plus, Trash2 } from "lucide-react";
+import { ClassicEditor } from "@/components/email/ClassicEditor";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -169,11 +170,12 @@ function FormsPage() {
                 {(data?.mailboxes ?? []).map((m) => <option key={m.id} value={m.id}>{m.label} — {m.from_email}</option>)}
               </select></div>
             <div><Label>Objet</Label><Input value={draft.settings.autoReply.subject} onChange={(e) => updS({ autoReply: { ...draft.settings.autoReply, subject: e.target.value } })} /></div>
-            <div><Label>Message (HTML accepté)</Label><Textarea rows={10} value={draft.settings.autoReply.html} onChange={(e) => updS({ autoReply: { ...draft.settings.autoReply, html: e.target.value } })} /></div>
-            <div className="flex flex-wrap gap-1">
-              {[...draft.fields.filter((f) => f.type !== "heading").map((f) => f.key), "form_title"].map((k) => (
-                <Button key={k} size="sm" variant="secondary" onClick={() => updS({ autoReply: { ...draft.settings.autoReply, html: `${draft.settings.autoReply.html}{{${k}}}` } })}>{`{{${k}}}`}</Button>
-              ))}
+            <div>
+              <div className="mb-1 flex items-center justify-between"><Label>Message</Label>
+                <Button size="sm" variant="ghost" onClick={() => setHtmlMode((v) => !v)}>{htmlMode ? "Éditeur visuel" : "Code HTML"}</Button></div>
+              {htmlMode
+                ? <Textarea rows={12} className="font-mono text-xs" value={draft.settings.autoReply.html} onChange={(e) => updS({ autoReply: { ...draft.settings.autoReply, html: e.target.value } })} />
+                : <ClassicEditor key={draft.id ?? "new"} locale="fr" html={draft.settings.autoReply.html} variables={[...draft.fields.filter((f) => f.type !== "heading").map((f) => f.key), "email", "form_title"].filter((k, i, a) => k && a.indexOf(k) === i)} onChange={(h) => updS({ autoReply: { ...draft.settings.autoReply, html: h } })} />}
             </div>
             <p className="text-xs text-muted-foreground">Astuce : {"{{prenom|à vous}}"} affiche « à vous » si le champ est vide.</p>
           </CardContent></Card>
