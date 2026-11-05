@@ -144,12 +144,16 @@ export const submitPublicForm = createServerFn({ method: "POST" })
       : await db.from("mailboxes").select("id, label, provider, from_email, from_name, secret_ciphertext").eq("user_id", form.user_id).order("is_default", { ascending: false }).limit(1).maybeSingle();
     const { sendOne, injectTracking, trackingBaseUrl } = await import("@/lib/send-engine.server");
 
+    const recipients = parseRecipients(settings.notifyEmail ?? "").filter((r) => r !== email);
+    const rows = fields.filter((f) => f.type !== "heading").map((f) => `<tr><td style="padding:6px 10px;color:#475569;border-bottom:1px solid #E2E8F0;vertical-align:top"><strong>${esc(f.label)}</strong></td><td style="padding:6px 10px;border-bottom:1px solid #E2E8F0">${esc(answers[f.key] ?? "") || "<em style='color:#94A3B8'>—</em>"}</td></tr>`).join("");
+    const recapTable = `<div style="font-family:Arial,sans-serif;color:#0F172A;margin-top:24px"><h3 style="margin:0 0 8px">Récapitulatif : ${esc(form.title)}</h3><table style="border-collapse:collapse;width:100%">${rows}</table></div>`;
+    let ccDone = false;
     if (settings.autoReply?.enabled && email && mailbox) {
       const subject = renderTemplate(settings.autoReply.subject || form.title, vars, false);
-      const html = renderTemplate(settings.autoReply.html || "", vars, true);
+      const html = renderTemplate(settings.autoReply.html || "", vars, true) + (recipients.length ? recapTable : "");
       const token = crypto.randomUUID().replace(/-/g, "");
       let error: string | null = null; let mid: string | null = null;
-      try { mid = await sendOne({ mailbox, to: email, subject, html: injectTracking(html, token, trackingBaseUrl()) }); }
+      try { mid = await sendOne({ mailbox, to: email, subject, html: injectTracking(html, token, trackingBaseUrl()), ...(recipients.length ? { cc: recipients } : {}) }); ccDone = true; }
       catch (e) { error = e instanceof Error ? e.message : "send_failed"; }
       emailStatus = error ? `failed: ${error}` : "sent";
       await db.from("mail_messages").insert({
@@ -161,11 +165,9 @@ export const submitPublicForm = createServerFn({ method: "POST" })
       emailStatus = !email ? "skipped: no email" : "skipped: no mailbox";
     }
 
-    const recipients = parseRecipients(settings.notifyEmail ?? "");
-    if (recipients.length && mailbox) {
-      const rows = fields.filter((f) => f.type !== "heading").map((f) => `<tr><td style="padding:6px 10px;color:#475569;border-bottom:1px solid #E2E8F0;vertical-align:top"><strong>${esc(f.label)}</strong></td><td style="padding:6px 10px;border-bottom:1px solid #E2E8F0">${esc(answers[f.key] ?? "") || "<em style='color:#94A3B8'>—</em>"}</td></tr>`).join("");
-      const recap = `<div style="font-family:Arial,sans-serif;color:#0F172A"><h2 style="margin:0 0 8px">Nouvelle réponse : ${esc(form.title)}</h2><p style="color:#475569;margin:0 0 12px">Reçue le ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}${email ? ` · ${esc(email)}` : ""}</p><table style="border-collapse:collapse;width:100%">${rows}</table></div>`;
-      await Promise.all(recipients.map((to) => sendOne({ mailbox, to, subject: `Nouvelle réponse : ${form.title}`, html: recap, ...(email ? { replyTo: email } : {}) }).catch(() => null)));
+    if (!ccDone && recipients.length && mailbox) {
+      const recap = `<p style="font-family:Arial,sans-serif;color:#475569">Reçue le ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}${email ? ` · ${esc(email)}` : ""}</p>` + recapTable;
+      await sendOne({ mailbox, to: recipients[0]!, cc: recipients.slice(1), subject: `Nouvelle réponse : ${form.title}`, html: recap, ...(email ? { replyTo: email } : {}) }).catch(() => null);
     }
     await db.from("notifications").insert({
       user_id: form.user_id, kind: "form", title: `Nouvelle réponse : ${form.title}`, body: email ?? "", link: "/forms",
