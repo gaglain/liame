@@ -16,10 +16,12 @@ export function ClassicEditor({
   html,
   onChange,
   locale,
+  variables,
 }: {
   html: string;
   onChange: (html: string) => void;
   locale: "fr" | "en";
+  variables?: string[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const fr = locale === "fr";
@@ -82,11 +84,35 @@ export function ClassicEditor({
         />
         <button
           type="button"
-          onClick={() => run("insertHTML", "{{first_name}}")}
+          onClick={() => {
+            const url = window.prompt(fr ? "Lien du bouton" : "Button link", "https://");
+            if (!url) return;
+            const label = window.prompt(fr ? "Texte du bouton" : "Button label", fr ? "Découvrir" : "Learn more") || "OK";
+            run("insertHTML", `<p><a href="${url.replace(/"/g, "&quot;")}" style="display:inline-block;background:#1D4ED8;color:#ffffff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:600">${label.replace(/</g, "&lt;")}</a></p>`);
+          }}
           className="h-8 rounded-md border border-border bg-card px-2 text-sm"
         >
-          {fr ? "Prénom" : "First name"}
+          {fr ? "Bouton" : "Button"}
         </button>
+        <button type="button" onClick={() => run("insertHorizontalRule")} className="h-8 rounded-md border border-border bg-card px-2 text-sm">―</button>
+        {variables ? (
+          <select
+            className="h-8 rounded-md border border-border bg-card px-2 text-sm"
+            value=""
+            onChange={(e) => { if (e.target.value) run("insertText", `{{${e.target.value}}}`); }}
+          >
+            <option value="">{fr ? "+ Champ personnalisé" : "+ Custom field"}</option>
+            {variables.map((v) => <option key={v} value={v}>{`{{${v}}}`}</option>)}
+          </select>
+        ) : (
+          <button
+            type="button"
+            onClick={() => run("insertHTML", "{{first_name}}")}
+            className="h-8 rounded-md border border-border bg-card px-2 text-sm"
+          >
+            {fr ? "Prénom" : "First name"}
+          </button>
+        )}
         <button type="button" onClick={() => run("removeFormat")} className="h-8 rounded-md border border-border bg-card px-2 text-sm">
           {fr ? "Effacer style" : "Clear"}
         </button>
