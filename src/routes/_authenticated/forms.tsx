@@ -190,7 +190,7 @@ function FormsPage() {
               <option value="">Aucune liste (CRM seulement)</option>
               {(data?.lists ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select></div>
-          <div><Label>Envoyer le récap de chaque réponse à</Label><Textarea rows={3} placeholder={"vous@exemple.fr, collegue@exemple.fr\nautre@exemple.fr"} value={draft.settings.notifyEmail} onChange={(e) => updS({ notifyEmail: e.target.value })} /><p className="text-xs text-muted-foreground mt-1">{parseRecipients(draft.settings.notifyEmail).length} destinataire(s) · séparez les adresses par une virgule ou un retour à la ligne. Chacun reçoit toutes les réponses remplies (jusqu'à 50 personnes).</p></div>
+          <div><Label>Mettre en copie (Cc) de chaque réponse</Label><Textarea rows={3} placeholder={"vous@exemple.fr, collegue@exemple.fr\nautre@exemple.fr"} value={draft.settings.notifyEmail} onChange={(e) => updS({ notifyEmail: e.target.value })} /><p className="text-xs text-muted-foreground mt-1">{parseRecipients(draft.settings.notifyEmail).length} destinataire(s) · séparez les adresses par une virgule ou un retour à la ligne. Chacun reçoit toutes les réponses remplies (jusqu'à 50 personnes).</p></div>
 
           <div><Label>Texte du bouton</Label><Input value={draft.settings.buttonLabel} onChange={(e) => updS({ buttonLabel: e.target.value })} /></div>
           <div><Label>Rediriger après envoi (URL, optionnel)</Label><Input placeholder="https://" value={draft.settings.redirectUrl} onChange={(e) => updS({ redirectUrl: e.target.value })} /></div>
