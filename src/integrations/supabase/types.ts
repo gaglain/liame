@@ -871,6 +871,89 @@ export type Database = {
           },
         ]
       }
+      form_submissions: {
+        Row: {
+          answers: Json
+          contact_id: string | null
+          created_at: string
+          email: string | null
+          email_status: string | null
+          form_id: string
+          id: string
+          source: string
+          user_id: string
+        }
+        Insert: {
+          answers?: Json
+          contact_id?: string | null
+          created_at?: string
+          email?: string | null
+          email_status?: string | null
+          form_id: string
+          id?: string
+          source?: string
+          user_id: string
+        }
+        Update: {
+          answers?: Json
+          contact_id?: string | null
+          created_at?: string
+          email?: string | null
+          email_status?: string | null
+          form_id?: string
+          id?: string
+          source?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "form_submissions_form_id_fkey"
+            columns: ["form_id"]
+            isOneToOne: false
+            referencedRelation: "forms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      forms: {
+        Row: {
+          created_at: string
+          description: string
+          fields: Json
+          id: string
+          is_published: boolean
+          settings: Json
+          slug: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string
+          fields?: Json
+          id?: string
+          is_published?: boolean
+          settings?: Json
+          slug: string
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          fields?: Json
+          id?: string
+          is_published?: boolean
+          settings?: Json
+          slug?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       mail_messages: {
         Row: {
           body_html: string | null
