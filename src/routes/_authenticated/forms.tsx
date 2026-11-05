@@ -57,6 +57,7 @@ function FormsPage() {
   const del = useServerFn(deleteForm);
   const { data } = useQuery({ queryKey: ["forms"], queryFn: () => list() });
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [htmlMode, setHtmlMode] = useState(false);
   const [slug, setSlug] = useState("");
 
   const saveM = useMutation({
