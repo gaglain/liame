@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { deleteForm, listForms, listSubmissions, saveForm } from "@/lib/forms.functions";
-import { FIELD_TYPES, keyFromLabel, renderTemplate, type FieldType, type FormField } from "@/lib/forms-shared";
+import { FIELD_TYPES, keyFromLabel, parseRecipients, renderTemplate, type FieldType, type FormField } from "@/lib/forms-shared";
 
 export const Route = createFileRoute("/_authenticated/forms")({
   head: () => ({
@@ -187,7 +187,8 @@ function FormsPage() {
               <option value="">Aucune liste (CRM seulement)</option>
               {(data?.lists ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select></div>
-          <div><Label>M'avertir par email à chaque réponse</Label><Input type="email" placeholder="vous@exemple.fr" value={draft.settings.notifyEmail} onChange={(e) => updS({ notifyEmail: e.target.value })} /></div>
+          <div><Label>Envoyer le récap de chaque réponse à</Label><Textarea rows={3} placeholder={"vous@exemple.fr, collegue@exemple.fr\nautre@exemple.fr"} value={draft.settings.notifyEmail} onChange={(e) => updS({ notifyEmail: e.target.value })} /><p className="text-xs text-muted-foreground mt-1">{parseRecipients(draft.settings.notifyEmail).length} destinataire(s) · séparez les adresses par une virgule ou un retour à la ligne. Chacun reçoit toutes les réponses remplies (jusqu'à 50 personnes).</p></div>
+
           <div><Label>Texte du bouton</Label><Input value={draft.settings.buttonLabel} onChange={(e) => updS({ buttonLabel: e.target.value })} /></div>
           <div><Label>Rediriger après envoi (URL, optionnel)</Label><Input placeholder="https://" value={draft.settings.redirectUrl} onChange={(e) => updS({ redirectUrl: e.target.value })} /></div>
           <div className="sm:col-span-2"><Label>Message de remerciement</Label><Textarea value={draft.settings.thankYou} onChange={(e) => updS({ thankYou: e.target.value })} /></div>

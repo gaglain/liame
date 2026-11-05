@@ -18,7 +18,7 @@ export type FormField = z.infer<typeof fieldSchema>;
 export const settingsSchema = z.object({
   listId: z.string().max(40).default(""),
   mailboxId: z.string().max(40).default(""),
-  notifyEmail: z.string().max(255).default(""),
+  notifyEmail: z.string().max(4000).default(""),
   buttonLabel: z.string().max(100).default(""),
   thankYou: z.string().max(2000).default(""),
   redirectUrl: z.string().max(1000).default(""),
@@ -39,4 +39,14 @@ export function renderTemplate(tpl: string, vars: Record<string, string>, html: 
 
 export function keyFromLabel(label: string) {
   return label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 50) || "champ";
+}
+
+/** Split a free-text list of recipients (comma, semicolon, space or new line) into unique valid emails. */
+export function parseRecipients(raw: string): string[] {
+  const out = new Set<string>();
+  for (const p of (raw || "").split(/[\s,;]+/)) {
+    const e = p.trim().toLowerCase();
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) out.add(e);
+  }
+  return [...out].slice(0, 50);
 }
