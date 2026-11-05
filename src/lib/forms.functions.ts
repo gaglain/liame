@@ -161,9 +161,11 @@ export const submitPublicForm = createServerFn({ method: "POST" })
       emailStatus = !email ? "skipped: no email" : "skipped: no mailbox";
     }
 
-    if (settings.notifyEmail && mailbox) {
-      const rows = fields.filter((f) => f.type !== "heading").map((f) => `<tr><td style="padding:4px 8px;color:#475569">${esc(f.label)}</td><td style="padding:4px 8px">${esc(answers[f.key] ?? "")}</td></tr>`).join("");
-      try { await sendOne({ mailbox, to: settings.notifyEmail, subject: `Nouvelle réponse : ${form.title}`, html: `<table>${rows}</table>`, ...(email ? { replyTo: email } : {}) }); } catch { /* best effort */ }
+    const recipients = parseRecipients(settings.notifyEmail);
+    if (recipients.length && mailbox) {
+      const rows = fields.filter((f) => f.type !== "heading").map((f) => `<tr><td style="padding:6px 10px;color:#475569;border-bottom:1px solid #E2E8F0;vertical-align:top"><strong>${esc(f.label)}</strong></td><td style="padding:6px 10px;border-bottom:1px solid #E2E8F0">${esc(answers[f.key] ?? "") || "<em style='color:#94A3B8'>—</em>"}</td></tr>`).join("");
+      const recap = `<div style="font-family:Arial,sans-serif;color:#0F172A"><h2 style="margin:0 0 8px">Nouvelle réponse : ${esc(form.title)}</h2><p style="color:#475569;margin:0 0 12px">Reçue le ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}${email ? ` · ${esc(email)}` : ""}</p><table style="border-collapse:collapse;width:100%">${rows}</table></div>`;
+      await Promise.all(recipients.map((to) => sendOne({ mailbox, to, subject: `Nouvelle réponse : ${form.title}`, html: recap, ...(email ? { replyTo: email } : {}) }).catch(() => null)));
     }
     await db.from("notifications").insert({
       user_id: form.user_id, kind: "form", title: `Nouvelle réponse : ${form.title}`, body: email ?? "", link: "/forms",
