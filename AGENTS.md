@@ -11,3 +11,5 @@
 
 - Email designs remain backward-compatible JSON block arrays; nested sections and document settings are serialized inside that array so existing campaign/template storage remains reusable.
 - Reusable email sections use the existing template library, not a separate browser-only store, so they are available across sessions.
+
+- Forms (Tally-like): store fields/settings as JSON on `forms`; public submit runs server-side with admin client after validating against the stored field list — why: anonymous visitors must never read or write tables directly.
