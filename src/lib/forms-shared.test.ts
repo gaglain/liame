@@ -16,3 +16,8 @@ test("escapes answers inside html emails", () => {
 test("builds field keys from labels", () => {
   expect(keyFromLabel("Prénom du contact")).toBe("prenom_du_contact");
 });
+
+import { parseRecipients as pr } from "./forms-shared";
+test("parseRecipients splits, dedupes and drops invalid", () => {
+  expect(pr("a@x.fr, B@x.fr;\nb@x.fr  nope")).toEqual(["a@x.fr", "b@x.fr"]);
+});

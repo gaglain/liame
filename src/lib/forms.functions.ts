@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { Json } from "@/integrations/supabase/types";
-import { fieldSchema, settingsSchema, renderTemplate, type FormField, type FormSettings } from "@/lib/forms-shared";
+import { fieldSchema, settingsSchema, renderTemplate, parseRecipients, type FormField, type FormSettings } from "@/lib/forms-shared";
 
 const slugify = () => Math.random().toString(36).slice(2, 10);
 
