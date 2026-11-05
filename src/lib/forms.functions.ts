@@ -1,0 +1,177 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+import type { Json } from "@/integrations/supabase/types";
+import { fieldSchema, settingsSchema, renderTemplate, type FormField, type FormSettings } from "@/lib/forms-shared";
+
+const slugify = () => Math.random().toString(36).slice(2, 10);
+
+export const listForms = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const { data: forms } = await supabase.from("forms").select("*").eq("user_id", userId).order("created_at", { ascending: false });
+    const { data: subs } = await supabase.from("form_submissions").select("form_id").eq("user_id", userId);
+    const counts: Record<string, number> = {};
+    for (const s of subs ?? []) counts[s.form_id] = (counts[s.form_id] ?? 0) + 1;
+    const { data: lists } = await supabase.from("contact_lists").select("id, name").eq("user_id", userId).order("name");
+    const { data: mailboxes } = await supabase.from("mailboxes").select("id, label, from_email").eq("user_id", userId);
+    return { forms: forms ?? [], counts, lists: lists ?? [], mailboxes: mailboxes ?? [] };
+  });
+
+export const saveForm = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({
+      id: z.string().uuid().optional(),
+      title: z.string().trim().min(1).max(200),
+      description: z.string().max(5000).default(""),
+      fields: z.array(fieldSchema).max(100),
+      settings: settingsSchema,
+      isPublished: z.boolean().default(true),
+    }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const row = {
+      title: data.title, description: data.description, fields: data.fields as unknown as Json,
+      settings: data.settings as unknown as Json, is_published: data.isPublished, updated_at: new Date().toISOString(),
+    };
+    if (data.id) {
+      const { error } = await supabase.from("forms").update(row).eq("id", data.id).eq("user_id", userId);
+      if (error) throw new Error(error.message);
+      return { id: data.id };
+    }
+    const { data: created, error } = await supabase.from("forms").insert({ ...row, user_id: userId, slug: slugify() }).select("id").single();
+    if (error) throw new Error(error.message);
+    return { id: created.id };
+  });
+
+export const deleteForm = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await context.supabase.from("forms").delete().eq("id", data.id).eq("user_id", context.userId);
+    return { ok: true };
+  });
+
+export const listSubmissions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ formId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: rows } = await context.supabase.from("form_submissions").select("*").eq("form_id", data.formId).order("created_at", { ascending: false }).limit(5000);
+    return rows ?? [];
+  });
+
+/** Public: load a published form by slug (no private settings exposed). */
+export const getPublicForm = createServerFn({ method: "GET" })
+  .inputValidator((i: unknown) => z.object({ slug: z.string().min(1).max(64) }).parse(i))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: form } = await supabaseAdmin.from("forms").select("id, title, description, fields, settings, is_published").eq("slug", data.slug).maybeSingle();
+    if (!form || !form.is_published) return null;
+    const s = (form.settings ?? {}) as FormSettings;
+    return {
+      title: form.title, description: form.description, fields: form.fields as unknown as FormField[],
+      settings: { buttonLabel: s.buttonLabel ?? "", thankYou: s.thankYou ?? "", redirectUrl: s.redirectUrl ?? "", accent: s.accent ?? "" },
+    };
+  });
+
+/** Public: submit answers; stores, upserts CRM contact, sends personalised emails. */
+export const submitPublicForm = createServerFn({ method: "POST" })
+  .inputValidator((i: unknown) =>
+    z.object({
+      slug: z.string().min(1).max(64),
+      answers: z.record(z.string().max(100), z.union([z.string().max(10000), z.array(z.string().max(500)).max(100)])),
+      source: z.string().max(200).default(""),
+    }).parse(i),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: form } = await db.from("forms").select("*").eq("slug", data.slug).maybeSingle();
+    if (!form || !form.is_published) throw new Error("Formulaire introuvable");
+    const fields = form.fields as unknown as FormField[];
+    const settings = (form.settings ?? {}) as FormSettings;
+    const answers: Record<string, string> = {};
+    for (const f of fields) {
+      if (f.type === "heading") continue;
+      const raw = data.answers[f.key];
+      const v = Array.isArray(raw) ? raw.join(", ") : (raw ?? "").trim();
+      if (f.required && !v) throw new Error(`Champ obligatoire : ${f.label}`);
+      if (v && f.type === "email" && !z.string().email().safeParse(v).success) throw new Error(`Email invalide : ${f.label}`);
+      answers[f.key] = v;
+    }
+    const emailField = fields.find((f) => f.type === "email" || f.crmField === "email");
+    const email = emailField ? answers[emailField.key]?.toLowerCase() || null : null;
+
+    let contactId: string | null = null;
+    if (email) {
+      const core: Record<string, string> = {};
+      const custom: Record<string, string> = {};
+      for (const f of fields) {
+        const v = answers[f.key];
+        if (!v || !f.crmField || f.crmField === "email") continue;
+        if (["first_name", "last_name", "phone"].includes(f.crmField)) core[f.crmField] = v;
+        else custom[f.crmField === "custom" ? f.key : f.crmField] = v;
+      }
+      const { data: existing } = await db.from("contacts").select("id, custom_fields, tags").eq("user_id", form.user_id).eq("email", email).maybeSingle();
+      const tag = `form:${form.title}`.slice(0, 80);
+      if (existing) {
+        contactId = existing.id;
+        await db.from("contacts").update({
+          ...core, in_crm: true,
+          custom_fields: { ...((existing.custom_fields as Record<string, Json>) ?? {}), ...custom },
+          tags: Array.from(new Set([...(existing.tags ?? []), tag])),
+          ...(settings.listId ? { list_id: settings.listId } : {}),
+        }).eq("id", existing.id);
+      } else {
+        const { data: c } = await db.from("contacts").insert({
+          user_id: form.user_id, email, ...core, custom_fields: custom, tags: [tag], in_crm: true,
+          status: "unknown", score: 0, reason: "form", list_id: settings.listId || null,
+        }).select("id").single();
+        contactId = c?.id ?? null;
+      }
+    }
+
+    const { data: sub } = await db.from("form_submissions").insert({
+      form_id: form.id, user_id: form.user_id, contact_id: contactId, email, answers, source: data.source,
+    }).select("id").single();
+
+    const vars: Record<string, string> = { ...answers, email: email ?? "", form_title: form.title };
+    let emailStatus: string | null = null;
+    const { data: mailbox } = settings.mailboxId
+      ? await db.from("mailboxes").select("id, label, provider, from_email, from_name, secret_ciphertext").eq("id", settings.mailboxId).eq("user_id", form.user_id).maybeSingle()
+      : await db.from("mailboxes").select("id, label, provider, from_email, from_name, secret_ciphertext").eq("user_id", form.user_id).order("is_default", { ascending: false }).limit(1).maybeSingle();
+    const { sendOne, injectTracking, trackingBaseUrl } = await import("@/lib/send-engine.server");
+
+    if (settings.autoReply?.enabled && email && mailbox) {
+      const subject = renderTemplate(settings.autoReply.subject || form.title, vars, false);
+      const html = renderTemplate(settings.autoReply.html || "", vars, true);
+      const token = crypto.randomUUID().replace(/-/g, "");
+      let error: string | null = null; let mid: string | null = null;
+      try { mid = await sendOne({ mailbox, to: email, subject, html: injectTracking(html, token, trackingBaseUrl()) }); }
+      catch (e) { error = e instanceof Error ? e.message : "send_failed"; }
+      emailStatus = error ? `failed: ${error}` : "sent";
+      await db.from("mail_messages").insert({
+        user_id: form.user_id, contact_id: contactId, mailbox_id: mailbox.id, direction: "out", source: "form",
+        from_email: mailbox.from_email, from_name: mailbox.from_name, to_email: email, subject, body_html: html,
+        body_text: null, status: error ? "failed" : "sent", error, provider_message_id: mid, track_token: token,
+      });
+    } else if (settings.autoReply?.enabled) {
+      emailStatus = !email ? "skipped: no email" : "skipped: no mailbox";
+    }
+
+    if (settings.notifyEmail && mailbox) {
+      const rows = fields.filter((f) => f.type !== "heading").map((f) => `<tr><td style="padding:4px 8px;color:#475569">${esc(f.label)}</td><td style="padding:4px 8px">${esc(answers[f.key] ?? "")}</td></tr>`).join("");
+      try { await sendOne({ mailbox, to: settings.notifyEmail, subject: `Nouvelle réponse : ${form.title}`, html: `<table>${rows}</table>`, ...(email ? { replyTo: email } : {}) }); } catch { /* best effort */ }
+    }
+    await db.from("notifications").insert({
+      user_id: form.user_id, kind: "form", title: `Nouvelle réponse : ${form.title}`, body: email ?? "", link: "/forms",
+    });
+    if (sub && emailStatus) await db.from("form_submissions").update({ email_status: emailStatus }).eq("id", sub.id);
+    return { ok: true };
+  });
+
+function esc(s: string) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
