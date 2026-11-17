@@ -8,7 +8,7 @@ import { z } from "zod";
  * to the browser.
  */
 
-const PROVIDERS = ["smtp", "brevo", "resend", "resend_linked", "sendgrid", "mailgun"] as const;
+const PROVIDERS = ["smtp", "brevo", "resend", "resend_linked", "sendgrid", "mailgun", "gmail"] as const;
 
 const MailboxInput = z.object({
   id: z.string().uuid().optional(),
@@ -46,6 +46,15 @@ export const saveMailbox = createServerFn({ method: "POST" })
 
     if (data.provider === "smtp" && (!data.smtpHost || !data.smtpPort)) {
       throw new Error("smtp_host_port_required");
+    }
+
+    if (data.provider === "gmail") {
+      // Verify the linked Google account and force the from address to it.
+      const { gmailProfileEmail } = await import("./gmail.server");
+      const email = await gmailProfileEmail();
+      if (email !== data.fromEmail.toLowerCase()) {
+        throw new Error(`gmail_address_mismatch:${email}`);
+      }
     }
 
     let ciphertext: string | undefined;
@@ -176,7 +185,15 @@ export const testMailbox = createServerFn({ method: "POST" })
     if (!box) throw new Error("mailbox_not_found");
 
     let result: { ok: boolean; detail: string };
-    if (box.provider === "resend_linked") {
+    if (box.provider === "gmail") {
+      try {
+        const { gmailProfileEmail } = await import("./gmail.server");
+        const email = await gmailProfileEmail();
+        result = { ok: true, detail: email };
+      } catch (e) {
+        result = { ok: false, detail: e instanceof Error ? e.message : "gmail_error" };
+      }
+    } else if (box.provider === "resend_linked") {
       result = await checkProvider("resend_linked", "");
     } else {
       if (!box.secret_ciphertext) throw new Error("missing_credentials");

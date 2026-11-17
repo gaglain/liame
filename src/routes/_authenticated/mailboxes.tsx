@@ -40,6 +40,7 @@ export const Route = createFileRoute("/_authenticated/mailboxes")({
 });
 
 const PROVIDERS = [
+  { value: "gmail", fr: "Gmail (connecté — sans clé)", en: "Gmail (connected — no key)" },
   { value: "smtp", fr: "SMTP (boîte mail classique)", en: "SMTP (classic mailbox)" },
   { value: "brevo", fr: "Brevo", en: "Brevo" },
   { value: "resend", fr: "Resend", en: "Resend" },
@@ -94,6 +95,7 @@ function MailboxesPage() {
   const [auth, setAuth] = useState<Record<string, AuthResult>>({});
 
   const isSmtp = form.provider === "smtp";
+  const isGmail = form.provider === "gmail";
   const editing = Boolean(form.id);
 
   const saveMutation = useMutation({
@@ -146,7 +148,7 @@ function MailboxesPage() {
 
   const canSave =
     form.fromEmail.includes("@") &&
-    (editing || form.secret.trim().length > 0) &&
+    (isGmail || editing || form.secret.trim().length > 0) &&
     (!isSmtp || form.smtpHost.trim().length > 0);
 
   return (
@@ -240,18 +242,27 @@ function MailboxesPage() {
               </>
             )}
 
-            <label className="space-y-1 text-sm">
-              <span className="text-muted-foreground">
-                {isSmtp ? (fr ? "Mot de passe" : "Password") : fr ? "Clé API" : "API key"}
-                {editing ? (fr ? " (laisser vide pour conserver)" : " (leave empty to keep)") : ""}
-              </span>
-              <Input
-                type="password"
-                autoComplete="new-password"
-                value={form.secret}
-                onChange={(e) => setForm({ ...form, secret: e.target.value })}
-              />
-            </label>
+            {!isGmail && (
+              <label className="space-y-1 text-sm">
+                <span className="text-muted-foreground">
+                  {isSmtp ? (fr ? "Mot de passe" : "Password") : fr ? "Clé API" : "API key"}
+                  {editing ? (fr ? " (laisser vide pour conserver)" : " (leave empty to keep)") : ""}
+                </span>
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  value={form.secret}
+                  onChange={(e) => setForm({ ...form, secret: e.target.value })}
+                />
+              </label>
+            )}
+            {isGmail && (
+              <p className="self-end text-xs text-muted-foreground sm:col-span-2">
+                {fr
+                  ? "Aucune clé à coller : l'app utilise votre compte Google connecté. L'adresse d'expédition doit être celle du compte connecté. Les emails reçus et envoyés sont relevés automatiquement."
+                  : "No key to paste: the app uses your connected Google account. The from address must be the connected account's address. Received and sent emails are pulled automatically."}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-4">

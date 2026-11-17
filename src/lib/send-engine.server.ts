@@ -100,6 +100,21 @@ export async function sendOne({ mailbox, to, subject, html, fromName, fromEmail,
     return body.id ?? null;
   }
 
+  if (mailbox.provider === "gmail") {
+    const { sendViaGmail } = await import("@/lib/gmail.server");
+    return sendViaGmail({
+      from: from.email,
+      fromName: from.name || undefined,
+      to: tos,
+      cc,
+      bcc,
+      replyTo,
+      subject,
+      html,
+      attachments,
+    });
+  }
+
   if (!mailbox.secret_ciphertext) throw new Error("mailbox_secret_missing");
   const secret = decryptSecret(mailbox.secret_ciphertext);
 
