@@ -19,9 +19,7 @@ type Mailbox = {
 /** Public base URL used inside emails for the tracking pixel and links. */
 export function trackingBaseUrl() {
   const raw = process.env["PUBLIC_APP_URL"] ?? process.env["APP_PUBLIC_URL"];
-  if (raw) return raw.replace(/\/$/, "");
-  const projectId = process.env["SUPABASE_PROJECT_ID"];
-  return projectId ? `https://project--${projectId}.lovable.app` : "https://localhost:8080";
+  return (raw || "https://liame.gaglain.fr").replace(/\/$/, "");
 }
 
 function escapeAttr(value: string) {
