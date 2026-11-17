@@ -1,3 +1,4 @@
+import { publicOrigin } from "@/lib/public-url";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -29,7 +30,7 @@ function InboxPage() {
   const fr = locale === "fr";
   const list = useServerFn(listMailMessages);
   const { data } = useQuery({ queryKey: ["mail", "boxes"], queryFn: () => list({ data: { includeCampaigns: false } }) });
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const origin = publicOrigin();
 
   return (
     <AppShell>

@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_URL } from "@/lib/public-url";
 /**
  * Real campaign delivery + open/click tracking.
  *
@@ -19,7 +20,7 @@ type Mailbox = {
 /** Public base URL used inside emails for the tracking pixel and links. */
 export function trackingBaseUrl() {
   const raw = process.env["PUBLIC_APP_URL"] ?? process.env["APP_PUBLIC_URL"];
-  return (raw || "https://liame.gaglain.fr").replace(/\/$/, "");
+  return (raw || PUBLIC_SITE_URL).replace(/\/$/, "");
 }
 
 function escapeAttr(value: string) {

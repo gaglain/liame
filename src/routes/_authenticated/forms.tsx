@@ -1,3 +1,4 @@
+import { publicOrigin } from "@/lib/public-url";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -107,7 +108,7 @@ function FormsPage() {
     let key = keyFromLabel(label); let n = 2; while (draft.fields.some((f) => f.key === key)) key = `${keyFromLabel(label)}_${n++}`;
     upd({ fields: [...draft.fields, { id: crypto.randomUUID(), key, label, type, required: false, placeholder: "", options: ["select", "radio", "checkbox"].includes(type) ? ["Option 1", "Option 2"] : [], crmField: type === "email" ? "email" : "" }] });
   };
-  const link = slug ? `${window.location.origin}/f/${slug}` : "";
+  const link = slug ? `${publicOrigin()}/f/${slug}` : "";
   const smart = link ? `${link}?email={{email}}&prenom={{first_name}}&src=campagne` : "";
   const vars = Object.fromEntries(draft.fields.map((f) => [f.key, `[${f.label}]`]));
 
