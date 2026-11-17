@@ -106,7 +106,7 @@ export async function sendViaGmail(opts: {
   const raw = b64url(buildRawMessage(opts));
   const res = await gmailGateway("/users/me/messages/send", { method: "POST", body: JSON.stringify({ raw }) });
   const body = (await res.json()) as { id?: string };
-  return body.id ?? null;
+  return body.id ? `gmail:${body.id}` : null;
 }
 
 type GmailHeader = { name: string; value: string };
@@ -195,6 +195,11 @@ export async function syncGmailMailbox(db: SupabaseClient<Database>, box: Box) {
       .eq("user_id", box.user_id)
       .in("provider_message_id", keys);
     const known = new Set((existing ?? []).map((e) => e.provider_message_id));
+    if (folder === "sent" && known.size) {
+      // Emails written in the app and sent via Gmail: found in Sent => delivered, keep tracking.
+      await db.from("mail_messages").update({ delivered_at: new Date().toISOString() })
+        .eq("user_id", box.user_id).in("provider_message_id", [...known]).is("delivered_at", null);
+    }
 
     for (const id of ids) {
       const key = `gmail:${id}`;
