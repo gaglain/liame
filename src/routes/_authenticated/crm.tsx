@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CrmContactsBrowser } from "@/components/CrmContactsBrowser";
+import { TasksCard } from "@/components/TasksCard";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -174,6 +175,7 @@ function Crm() {
         ))}
       </div>
 
+      <TasksCard fr={locale === "fr"} title={locale === "fr" ? "Mes tâches et tâches attribuées" : "My & assigned tasks"} />
       <CrmContactsBrowser fr={locale === "fr"} onTotal={setContactTotal} />
 
       <div className="grid gap-4 md:grid-cols-2">

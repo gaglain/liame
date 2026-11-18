@@ -14,6 +14,7 @@ import { useI18n } from "@/lib/i18n";
 import { getContactDetail, addContactNote } from "@/lib/crm.functions";
 import { MailCenter } from "@/components/MailCenter";
 import { OrfeoActivityCard } from "@/components/OrfeoActivityCard";
+import { TasksCard } from "@/components/TasksCard";
 
 export const Route = createFileRoute("/_authenticated/contact/$id")({
   head: () => ({
@@ -60,22 +61,33 @@ function ContactPage() {
   const s = data.stats;
   const custom = (c.custom_fields ?? {}) as Record<string, unknown>;
   const name = [c.first_name, c.last_name].filter(Boolean).join(" ");
+  const structure = String(custom["structure"] ?? "") || (c.tags ?? [])[0] || data.company?.name || "";
+  const place = [custom["code_postal"], custom["ville"], custom["departement"], custom["region"], custom["pays"]].filter(Boolean).map(String).join(" · ");
 
   return (
     <AppShell>
       <Link to="/crm" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> CRM
       </Link>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="grid h-12 w-12 place-items-center rounded-full bg-accent text-lg font-semibold text-accent-foreground">
-          {(name || c.email).slice(0, 1).toUpperCase()}
-        </span>
-        <div>
-          <h1 className="text-2xl font-semibold">{name || c.email}</h1>
-          <p className="text-sm text-muted-foreground">{c.email}{c.phone ? ` · ${c.phone}` : ""}</p>
+      <div className="rounded-lg border border-border bg-accent/40 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-3xl font-semibold">{structure || name || c.email}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-primary">{structure ? "Structure" : fr ? "Contact" : "Contact"}</span>
+              <Badge variant="outline">{c.status}</Badge>
+              {c.in_crm && <Badge>CRM</Badge>}
+            </div>
+            {place && <p className="mt-2 text-sm text-muted-foreground">{place}</p>}
+          </div>
+          <div className="flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2">
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-accent font-semibold text-accent-foreground">{(name || c.email).slice(0, 1).toUpperCase()}</span>
+            <div className="text-sm">
+              <p className="font-medium">{name || c.email}</p>
+              <p className="text-muted-foreground">{c.email}{c.phone ? ` · ${c.phone}` : ""}</p>
+            </div>
+          </div>
         </div>
-        <Badge variant="outline">{c.status}</Badge>
-        {c.in_crm && <Badge>CRM</Badge>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-8">
@@ -97,7 +109,7 @@ function ContactPage() {
             <p><span className="text-muted-foreground">{fr ? "Entreprise" : "Company"} :</span> {data.company?.name ?? "—"}</p>
             <p><span className="text-muted-foreground">Score :</span> {c.score}</p>
             <p><span className="text-muted-foreground">{fr ? "Raison" : "Reason"} :</span> {c.reason ?? "—"}</p>
-            <p><span className="text-muted-foreground">Tags :</span> {(c.tags ?? []).join(", ") || "—"}</p>
+            <p><span className="text-muted-foreground">Structure :</span> {structure || "—"}</p>
             <p><span className="text-muted-foreground">{fr ? "Vérifié le" : "Verified"} :</span> {dt(c.verified_at)}</p>
             <p><span className="text-muted-foreground">{fr ? "Ajouté le" : "Added"} :</span> {dt(c.created_at)}</p>
             {Object.entries(custom).map(([k, v]) => (
@@ -143,6 +155,8 @@ function ContactPage() {
       </div>
 
       <MailCenter fr={fr} contactId={c.id} email={c.email} title={fr ? "Emails avec ce contact" : "Emails with this contact"} />
+
+      <TasksCard fr={fr} contactId={c.id} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

@@ -77,7 +77,7 @@ export function CrmContactsBrowser({ fr, onTotal }: { fr: boolean; onTotal?: (n:
             <option value="">{fr ? "Toutes les listes" : "All lists"}</option>
             {(data?.lists ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
-          <Input className="h-9 w-44" value={tag} onChange={(e) => reset(() => setTag(e.target.value))} placeholder={fr ? "Tag exact" : "Exact tag"} />
+          <Input className="h-9 w-44" value={tag} onChange={(e) => reset(() => setTag(e.target.value))} placeholder={fr ? "Structure exacte" : "Exact structure"} />
           <select className={sel} value={pageSize} onChange={(e) => reset(() => setPageSize(Number(e.target.value)))}>
             {[25, 50, 100, 200].map((n) => <option key={n} value={n}>{n} / page</option>)}
           </select>
@@ -88,6 +88,7 @@ export function CrmContactsBrowser({ fr, onTotal }: { fr: boolean; onTotal?: (n:
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-muted-foreground">
               <tr>
+                <th className="px-3 py-2 text-left font-medium">Structure</th>
                 <H s="email" label="Email" />
                 <H s="first_name" label={fr ? "Prénom" : "First name"} />
                 <H s="last_name" label={fr ? "Nom" : "Last name"} />
@@ -95,13 +96,15 @@ export function CrmContactsBrowser({ fr, onTotal }: { fr: boolean; onTotal?: (n:
                 <H s="status" label={fr ? "État" : "Status"} />
                 <H s="score" label="Score" />
                 <th className="px-3 py-2 text-left font-medium">{fr ? "Liste" : "List"}</th>
-                <th className="px-3 py-2 text-left font-medium">Tags</th>
                 <H s="created_at" label={fr ? "Ajouté le" : "Added"} />
               </tr>
             </thead>
             <tbody>
               {(data?.rows ?? []).map((c) => (
                 <tr key={c.id} className="border-t border-border hover:bg-muted/40">
+                  <td className="max-w-56 truncate px-3 py-2 font-semibold">
+                    <Link to="/contact/$id" params={{ id: c.id }} className="hover:underline">{String(c.custom_fields?.["structure"] ?? "") || (c.tags ?? [])[0] || "—"}</Link>
+                  </td>
                   <td className="px-3 py-2">
                     <Link to="/contact/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{c.email}</Link>
                   </td>
@@ -111,12 +114,11 @@ export function CrmContactsBrowser({ fr, onTotal }: { fr: boolean; onTotal?: (n:
                   <td className="px-3 py-2"><Badge variant="outline">{c.status}</Badge></td>
                   <td className="px-3 py-2">{c.score}</td>
                   <td className="px-3 py-2 text-muted-foreground">{c.list_id ? listName.get(c.list_id) ?? "" : ""}</td>
-                  <td className="max-w-48 truncate px-3 py-2 text-muted-foreground">{(c.tags ?? []).join(", ")}</td>
                   <td className="px-3 py-2 text-muted-foreground">{new Date(c.created_at).toLocaleDateString(fr ? "fr" : "en")}</td>
                 </tr>
               ))}
               {data && data.rows.length === 0 && (
-                <tr><td colSpan={9} className="px-3 py-6 text-center text-muted-foreground">{fr ? "Aucun contact trouvé." : "No contacts found."}</td></tr>
+                <tr><td colSpan={10} className="px-3 py-6 text-center text-muted-foreground">{fr ? "Aucun contact trouvé." : "No contacts found."}</td></tr>
               )}
             </tbody>
           </table>

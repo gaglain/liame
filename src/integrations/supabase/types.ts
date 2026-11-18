@@ -40,6 +40,7 @@ export type Database = {
       }
       activities: {
         Row: {
+          assigned_to: string | null
           contact_id: string | null
           created_at: string
           deal_id: string | null
@@ -52,6 +53,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          assigned_to?: string | null
           contact_id?: string | null
           created_at?: string
           deal_id?: string | null
@@ -64,6 +66,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          assigned_to?: string | null
           contact_id?: string | null
           created_at?: string
           deal_id?: string | null
