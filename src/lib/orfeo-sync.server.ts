@@ -4,6 +4,9 @@ import { orfeoAll, importOrfeoContacts, enrichFromOrfeo, type Connection } from 
 export const ORFEO_SYNC_RESOURCES = [
   "person", "structure", "structureperson", "entitycontactinfo", "task", "note",
   "entitycategory", "entitytag", "region", "department", "country", "project", "planning_event", "spectacle",
+  "place", "venue", "project_linked_contact", "project_participant", "project_program_element", "project_status",
+  "project_category", "project_contract_type", "activity_status", "activity_sub_type", "artistic_formation",
+  "ensemble", "ensembleemployee", "custom_field", "user", "attachment",
 ];
 
 const labelOf = (it: Record<string, any>) =>
