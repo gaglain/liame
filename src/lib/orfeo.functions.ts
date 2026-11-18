@@ -381,6 +381,14 @@ export const getOrfeoSyncStatus = createServerFn({ method: "GET" })
     catch { return { connected: false, last_sync_at: null, last_error: null }; }
   });
 
+/** Orfeo requires the linked object on every task/note update. */
+async function recordLink(supabase: any, userId: string, resource: string, id: string) {
+  const { data } = await supabase.from("orfeo_records").select("data").eq("user_id", userId).eq("resource", resource).eq("external_id", id).maybeSingle();
+  const d = (data?.data ?? {}) as Record<string, any>;
+  if (d["object_id"] == null) throw new Error("Élément Orfeo introuvable, relancez la synchronisation");
+  return { object_id: d["object_id"], content_type: d["content_type"] ?? "entity" };
+}
+
 export const updateOrfeoTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({
@@ -390,7 +398,8 @@ export const updateOrfeoTask = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const conn = await orfeoConn(supabase, userId);
-    const updated = await orfeoWrite(conn, "PATCH", `/api/task/${data.taskId}/`, { title: data.title, due_date: data.dueDate });
+    const link = await recordLink(supabase, userId, "task", data.taskId);
+    const updated = await orfeoWrite(conn, "PATCH", `/api/task/${data.taskId}/`, { ...link, title: data.title, due_date: data.dueDate });
     await storeRecord(supabase, userId, conn.id, "task", updated);
     return { ok: true };
   });
@@ -401,7 +410,9 @@ export const updateOrfeoNote = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const conn = await orfeoConn(supabase, userId);
+    const link = await recordLink(supabase, userId, "note", data.noteId);
     const updated = await orfeoWrite(conn, "PATCH", `/api/note/${data.noteId}/`, {
+      ...link,
       content: data.content.replace(/[<>&]/g, (m) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[m]!).replace(/\n/g, "<br>"),
     });
     await storeRecord(supabase, userId, conn.id, "note", updated);

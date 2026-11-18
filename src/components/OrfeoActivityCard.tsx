@@ -101,6 +101,7 @@ export function OrfeoActivityCard({ contactId, fr, locale }: { contactId: string
             </div>
             <div className="space-y-2">
               <p className="text-sm font-medium">Notes ({data.notes.length})</p>
+              <p className="text-xs text-muted-foreground">{fr ? "Orfeo n'autorise pas la modification des notes depuis une autre application : modifiez-les dans Orfeo, le changement arrivera ici en 5 minutes." : "Orfeo doesn't allow editing notes from other apps."}</p>
               <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (note.trim()) noteM.mutate(); }}>
                 <Textarea rows={2} placeholder={fr ? "Nouvelle note" : "New note"} value={note} onChange={(e) => setNote(e.target.value)} />
                 <Button type="submit" size="sm" disabled={noteM.isPending || !note.trim()}>{fr ? "Ajouter la note" : "Add note"}</Button>
@@ -116,8 +117,7 @@ export function OrfeoActivityCard({ contactId, fr, locale }: { contactId: string
                 </div>
               ) : (
                 <div key={n.id} className="group relative rounded-md border border-border px-3 py-2 text-sm">
-                  <Button size="icon" variant="ghost" className="absolute right-1 top-1 h-7 w-7" aria-label={fr ? "Modifier" : "Edit"} onClick={() => setEn({ noteId: n.id, content: n.content })}><Pencil className="h-3.5 w-3.5" /></Button>
-                  <p className="whitespace-pre-wrap pr-8">{n.content}</p>
+                  <p className="whitespace-pre-wrap">{n.content}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{[n.date && new Date(n.date).toLocaleString(locale), n.by].filter(Boolean).join(" · ")}</p>
                 </div>
               ))}
