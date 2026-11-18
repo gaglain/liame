@@ -1,0 +1,2 @@
+ALTER TABLE public.chat_messages DROP CONSTRAINT chat_messages_body_check;
+ALTER TABLE public.chat_messages ADD CONSTRAINT chat_messages_body_check CHECK (char_length(body) <= 4000 AND (char_length(body) >= 1 OR jsonb_array_length(attachments) > 0));
