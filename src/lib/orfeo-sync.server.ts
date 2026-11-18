@@ -1,0 +1,52 @@
+import { orfeoAll, importOrfeoContacts, enrichFromOrfeo, type Connection } from "./integrations.functions";
+
+/** Orfeo resources copied into the app on every automatic sync. */
+export const ORFEO_SYNC_RESOURCES = [
+  "person", "structure", "structureperson", "entitycontactinfo", "task", "note",
+  "entitycategory", "entitytag", "region", "department", "country", "project", "planning_event", "spectacle",
+];
+
+const labelOf = (it: Record<string, any>) =>
+  String(it["name"] ?? it["title"] ?? it["label"] ?? it["value"] ?? [it["first_name"], it["last_name"]].filter(Boolean).join(" ") ?? it["pk"] ?? "").slice(0, 300);
+
+export async function syncOrfeoConnection(supabase: any, conn: Connection & { id: string; user_id: string }) {
+  const counts: Record<string, number> = {};
+  const errors: string[] = [];
+  for (const resource of ORFEO_SYNC_RESOURCES) {
+    try {
+      const items = await orfeoAll(conn, `/api/${resource}/?page_size=1000`);
+      const now = new Date().toISOString();
+      for (let i = 0; i < items.length; i += 500) {
+        const rows = items.slice(i, i + 500).filter((it) => it["pk"] != null || it["id"] != null).map((it) => ({
+          user_id: conn.user_id, connection_id: conn.id, resource,
+          external_id: String(it["pk"] ?? it["id"]), label: labelOf(it), data: it, synced_at: now,
+        }));
+        const { error } = await supabase.from("orfeo_records").upsert(rows, { onConflict: "user_id,resource,external_id" });
+        if (error) throw new Error(error.message);
+      }
+      // Remove records deleted in Orfeo (only when the full list came back).
+      if (items.length) await supabase.from("orfeo_records").delete()
+        .eq("user_id", conn.user_id).eq("resource", resource).lt("synced_at", now);
+      counts[resource] = items.length;
+    } catch (e) {
+      errors.push(`${resource}: ${(e as Error).message}`);
+    }
+  }
+  let imported = 0;
+  try { imported = (await importOrfeoContacts(supabase, conn.user_id, conn.id, conn, "Orfeo (nouveaux)")).imported; }
+  catch (e) { errors.push(`contacts: ${(e as Error).message}`); }
+  try { await enrichFromOrfeo(supabase, conn.user_id, conn.id, null); } catch (e) { errors.push(`crm: ${(e as Error).message}`); }
+  await supabase.from("api_connections").update({
+    last_sync_at: new Date().toISOString(), last_error: errors.length ? errors.join(" · ").slice(0, 500) : null,
+  }).eq("id", conn.id);
+  return { counts, imported, errors };
+}
+
+export async function syncAllOrfeo(supabase: any) {
+  const { data } = await supabase.from("api_connections")
+    .select("id, user_id, base_url, contacts_path, auth_scheme, auth_header, secret_ciphertext")
+    .eq("provider", "orfeo").not("secret_ciphertext", "is", null);
+  const out = [];
+  for (const c of data ?? []) out.push({ id: c.id, ...(await syncOrfeoConnection(supabase, c)) });
+  return out;
+}

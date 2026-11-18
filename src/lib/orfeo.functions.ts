@@ -253,3 +253,130 @@ export const pushSuppressionsToOrfeo = createServerFn({ method: "POST" })
     }
     return { ok, failed: data.items.length - ok, errors };
   });
+
+/* ------------------------------------------------------------------ *
+ * Two-way sync: tasks & notes on a CRM contact, manual full sync.
+ * ------------------------------------------------------------------ */
+
+async function orfeoConn(supabase: any, userId: string) {
+  const { data } = await supabase.from("api_connections")
+    .select("id, user_id, base_url, contacts_path, auth_scheme, auth_header, secret_ciphertext, last_sync_at, last_error")
+    .eq("user_id", userId).eq("provider", "orfeo").order("created_at").limit(1).maybeSingle();
+  if (!data) throw new Error("Aucune connexion Orfeo");
+  return data;
+}
+
+async function orfeoWrite(conn: any, method: "POST" | "PATCH", path: string, body: unknown) {
+  const { callConnection, shortReason } = await import("./integrations.functions");
+  const r = await callConnection(conn, `${new URL(conn.base_url).origin}${path}`, "token", undefined, { method, body });
+  if (!r.ok) {
+    const why = r.status === 403 ? "votre clé Orfeo n'a pas le droit de modifier" : shortReason(r.status, r.text);
+    throw new Error(`Orfeo a refusé (${r.status}) : ${why}`);
+  }
+  return JSON.parse(r.text || "{}") as Record<string, any>;
+}
+
+function contactObjectIds(c: { custom_fields: any }) {
+  const cf = (c.custom_fields ?? {}) as Record<string, string>;
+  const person = cf["orfeo_person_id"] || cf["orfeo_id"] || "";
+  const structure = cf["orfeo_structure_id"] || "";
+  return { person, structure, ids: [...new Set([person, structure].filter(Boolean))] };
+}
+
+export const getContactOrfeoActivity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ contactId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: c } = await supabase.from("contacts").select("custom_fields").eq("id", data.contactId).eq("user_id", userId).maybeSingle();
+    if (!c) throw new Error("Contact introuvable");
+    const { person, structure, ids } = contactObjectIds(c);
+    if (!ids.length) return { linked: false, person, structure, tasks: [], notes: [] };
+    const { data: recs, error } = await supabase.from("orfeo_records")
+      .select("resource, external_id, data").eq("user_id", userId).in("resource", ["task", "note"])
+      .in("data->>object_id", ids).limit(500);
+    if (error) throw new Error(error.message);
+    const rows = (recs ?? []) as { resource: string; external_id: string; data: any }[];
+    const tasks = rows.filter((r) => r.resource === "task").map((r) => ({
+      id: r.external_id, title: String(r.data.title ?? ""), done: Boolean(r.data.done), due_date: r.data.due_date ?? null,
+      assigned: r.data.assigned_to?.display_name ?? null, by: r.data.created_by?.display_name ?? null,
+    })).sort((a, b) => Number(a.done) - Number(b.done) || String(b.due_date ?? "").localeCompare(String(a.due_date ?? "")));
+    const notes = rows.filter((r) => r.resource === "note").map((r) => ({
+      id: r.external_id, content: String(r.data.content ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').trim(),
+      date: r.data.creation_date ?? null, by: r.data.created_by?.display_name ?? null,
+    })).sort((a, b) => String(b.date ?? "").localeCompare(String(a.date ?? "")));
+    return { linked: true, person, structure, tasks, notes };
+  });
+
+async function storeRecord(supabase: any, userId: string, connId: string, resource: string, it: Record<string, any>) {
+  await supabase.from("orfeo_records").upsert({
+    user_id: userId, connection_id: connId, resource, external_id: String(it["pk"]),
+    label: String(it["title"] ?? it["content"] ?? it["pk"]).slice(0, 300), data: it, synced_at: new Date().toISOString(),
+  }, { onConflict: "user_id,resource,external_id" });
+}
+
+export const addOrfeoTask = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    contactId: z.string().uuid(), title: z.string().trim().min(1).max(250),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: c } = await supabase.from("contacts").select("custom_fields").eq("id", data.contactId).eq("user_id", userId).maybeSingle();
+    if (!c) throw new Error("Contact introuvable");
+    const { person, structure } = contactObjectIds(c);
+    if (!person && !structure) throw new Error("Ce contact n'est pas relié à Orfeo");
+    const conn = await orfeoConn(supabase, userId);
+    const created = await orfeoWrite(conn, "POST", "/api/task/", {
+      title: data.title, due_date: data.dueDate ?? null, done: false,
+      content_type: person ? "contact" : "structure", object_id: Number(person || structure),
+    });
+    await storeRecord(supabase, userId, conn.id, "task", created);
+    return { ok: true };
+  });
+
+export const setOrfeoTaskDone = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ taskId: z.string().regex(/^\d+$/), done: z.boolean() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const conn = await orfeoConn(supabase, userId);
+    const updated = await orfeoWrite(conn, "PATCH", `/api/task/${data.taskId}/`, { done: data.done });
+    await storeRecord(supabase, userId, conn.id, "task", updated);
+    return { ok: true };
+  });
+
+export const addOrfeoNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ contactId: z.string().uuid(), content: z.string().trim().min(1).max(4000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: c } = await supabase.from("contacts").select("custom_fields").eq("id", data.contactId).eq("user_id", userId).maybeSingle();
+    if (!c) throw new Error("Contact introuvable");
+    const { person, structure } = contactObjectIds(c);
+    if (!person && !structure) throw new Error("Ce contact n'est pas relié à Orfeo");
+    const conn = await orfeoConn(supabase, userId);
+    const created = await orfeoWrite(conn, "POST", "/api/note/", {
+      content: data.content.replace(/[<>&]/g, (m) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[m]!),
+      content_type: person ? "contact" : "structure", object_id: Number(person || structure),
+    });
+    await storeRecord(supabase, userId, conn.id, "note", created);
+    return { ok: true };
+  });
+
+export const runOrfeoSync = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const conn = await orfeoConn(context.supabase, context.userId);
+    const { syncOrfeoConnection } = await import("./orfeo-sync.server");
+    return syncOrfeoConnection(context.supabase, conn);
+  });
+
+export const getOrfeoSyncStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    try { const c = await orfeoConn(context.supabase, context.userId); return { connected: true, last_sync_at: c.last_sync_at as string | null, last_error: c.last_error as string | null }; }
+    catch { return { connected: false, last_sync_at: null, last_error: null }; }
+  });

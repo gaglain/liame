@@ -42,6 +42,7 @@ import { Route as AuthenticatedCampaignIdRouteImport } from './routes/_authentic
 import { Route as AuthenticatedContactIdRouteImport } from './routes/_authenticated/contact.$id'
 import { Route as ApiPublicCronDispatchEmailsRouteImport } from './routes/api/public/cron/dispatch-emails'
 import { Route as ApiPublicCronSyncImapRouteImport } from './routes/api/public/cron/sync-imap'
+import { Route as ApiPublicCronSyncOrfeoRouteImport } from './routes/api/public/cron/sync-orfeo'
 import { Route as ApiPublicInboundTokenRouteImport } from './routes/api/public/inbound/$token'
 import { Route as ApiPublicTCRouteImport } from './routes/api/public/t/c'
 import { Route as ApiPublicTORouteImport } from './routes/api/public/t/o'
@@ -216,6 +217,11 @@ const ApiPublicCronSyncImapRoute = ApiPublicCronSyncImapRouteImport.update({
   path: '/api/public/cron/sync-imap',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCronSyncOrfeoRoute = ApiPublicCronSyncOrfeoRouteImport.update({
+  id: '/api/public/cron/sync-orfeo',
+  path: '/api/public/cron/sync-orfeo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicInboundTokenRoute = ApiPublicInboundTokenRouteImport.update({
   id: '/api/public/inbound/$token',
   path: '/api/public/inbound/$token',
@@ -270,6 +276,7 @@ export interface FileRoutesByFullPath {
   '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
   '/api/public/cron/sync-imap': typeof ApiPublicCronSyncImapRoute
+  '/api/public/cron/sync-orfeo': typeof ApiPublicCronSyncOrfeoRoute
   '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
@@ -308,6 +315,7 @@ export interface FileRoutesByTo {
   '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
   '/api/public/cron/sync-imap': typeof ApiPublicCronSyncImapRoute
+  '/api/public/cron/sync-orfeo': typeof ApiPublicCronSyncOrfeoRoute
   '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
@@ -348,6 +356,7 @@ export interface FileRoutesById {
   '/_authenticated/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
   '/api/public/cron/sync-imap': typeof ApiPublicCronSyncImapRoute
+  '/api/public/cron/sync-orfeo': typeof ApiPublicCronSyncOrfeoRoute
   '/api/public/inbound/$token': typeof ApiPublicInboundTokenRoute
   '/api/public/t/c': typeof ApiPublicTCRoute
   '/api/public/t/o': typeof ApiPublicTORoute
@@ -388,6 +397,7 @@ export interface FileRouteTypes {
     | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
     | '/api/public/cron/sync-imap'
+    | '/api/public/cron/sync-orfeo'
     | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
@@ -426,6 +436,7 @@ export interface FileRouteTypes {
     | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
     | '/api/public/cron/sync-imap'
+    | '/api/public/cron/sync-orfeo'
     | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
@@ -465,6 +476,7 @@ export interface FileRouteTypes {
     | '/_authenticated/contact/$id'
     | '/api/public/cron/dispatch-emails'
     | '/api/public/cron/sync-imap'
+    | '/api/public/cron/sync-orfeo'
     | '/api/public/inbound/$token'
     | '/api/public/t/c'
     | '/api/public/t/o'
@@ -479,6 +491,7 @@ export interface RootRouteChildren {
   FSlugRoute: typeof FSlugRoute
   ApiPublicCronDispatchEmailsRoute: typeof ApiPublicCronDispatchEmailsRoute
   ApiPublicCronSyncImapRoute: typeof ApiPublicCronSyncImapRoute
+  ApiPublicCronSyncOrfeoRoute: typeof ApiPublicCronSyncOrfeoRoute
   ApiPublicInboundTokenRoute: typeof ApiPublicInboundTokenRoute
   ApiPublicTCRoute: typeof ApiPublicTCRoute
   ApiPublicTORoute: typeof ApiPublicTORoute
@@ -718,6 +731,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronSyncImapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/sync-orfeo': {
+      id: '/api/public/cron/sync-orfeo'
+      path: '/api/public/cron/sync-orfeo'
+      fullPath: '/api/public/cron/sync-orfeo'
+      preLoaderRoute: typeof ApiPublicCronSyncOrfeoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/inbound/$token': {
       id: '/api/public/inbound/$token'
       path: '/api/public/inbound/$token'
@@ -818,6 +838,7 @@ const rootRouteChildren: RootRouteChildren = {
   FSlugRoute: FSlugRoute,
   ApiPublicCronDispatchEmailsRoute: ApiPublicCronDispatchEmailsRoute,
   ApiPublicCronSyncImapRoute: ApiPublicCronSyncImapRoute,
+  ApiPublicCronSyncOrfeoRoute: ApiPublicCronSyncOrfeoRoute,
   ApiPublicInboundTokenRoute: ApiPublicInboundTokenRoute,
   ApiPublicTCRoute: ApiPublicTCRoute,
   ApiPublicTORoute: ApiPublicTORoute,

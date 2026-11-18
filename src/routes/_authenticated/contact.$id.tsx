@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
 import { getContactDetail, addContactNote } from "@/lib/crm.functions";
 import { MailCenter } from "@/components/MailCenter";
+import { OrfeoActivityCard } from "@/components/OrfeoActivityCard";
 
 export const Route = createFileRoute("/_authenticated/contact/$id")({
   head: () => ({
@@ -169,6 +170,7 @@ function ContactPage() {
             ))}
           </CardContent>
         </Card>
+        <OrfeoActivityCard contactId={id} fr={fr} locale={locale} />
       </div>
     </AppShell>
   );

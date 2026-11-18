@@ -102,7 +102,7 @@ export const deleteIntegration = createServerFn({ method: "POST" })
  * Calling the external API
  * ------------------------------------------------------------------ */
 
-type Connection = {
+export type Connection = {
   base_url: string;
   contacts_path: string;
   auth_scheme: string;
@@ -114,7 +114,7 @@ type AuthScheme = "bearer" | "token" | "api_key_header" | "query";
 
 const AUTH_SCHEMES: AuthScheme[] = ["bearer", "token", "api_key_header", "query"];
 
-async function callConnection(connection: Connection, path: string, scheme?: AuthScheme, header?: string) {
+export async function callConnection(connection: Connection, path: string, scheme?: AuthScheme, header?: string, init?: { method: string; body?: unknown }) {
   const { decryptSecret } = await import("./mailboxCrypto.server");
   const token = connection.secret_ciphertext ? decryptSecret(connection.secret_ciphertext) : "";
   const url = new URL(
@@ -131,12 +131,17 @@ async function callConnection(connection: Connection, path: string, scheme?: Aut
     else url.searchParams.set("api_key", token);
   }
 
-  let response = await fetch(url, { headers });
+  const req: RequestInit = { headers };
+  if (init) {
+    req.method = init.method;
+    if (init.body !== undefined) { headers["Content-Type"] = "application/json"; req.body = JSON.stringify(init.body); }
+  }
+  let response = await fetch(url, req);
   for (let attempt = 0; response.status === 429 && attempt < 8; attempt++) {
     const ra = Number(response.headers.get("retry-after"));
     const wait = Number.isFinite(ra) && ra > 0 ? ra * 1000 + 300 : 1500 * (attempt + 1);
     await new Promise((r) => setTimeout(r, Math.min(wait, 15000)));
-    response = await fetch(url, { headers });
+    response = await fetch(url, req);
   }
   const text = await response.text();
   return {
@@ -169,7 +174,7 @@ function parseJson(text: string): unknown | null {
 }
 
 /** Never surface raw HTML pages (login screens, tracking scripts) to the user. */
-function shortReason(status: number, text: string): string {
+export function shortReason(status: number, text: string): string {
   const trimmed = text.trim();
   const isHtml = trimmed.startsWith("<") || /<html/i.test(trimmed.slice(0, 200));
   if (status === 404) return "introuvable";
@@ -362,7 +367,7 @@ function collectEmails(value: unknown, found: Set<string>, depth = 0) {
 
 
 /** Fetch every page of an Orfeo list endpoint (Django REST pagination). */
-async function orfeoAll(connection: Connection, path: string): Promise<Record<string, unknown>[]> {
+export async function orfeoAll(connection: Connection, path: string): Promise<Record<string, unknown>[]> {
   const out: Record<string, unknown>[] = [];
   let next: string | null = `${new URL(connection.base_url).origin}${path}`;
   for (let page = 0; next && page < 300; page++) {
@@ -380,7 +385,7 @@ async function orfeoAll(connection: Connection, path: string): Promise<Record<st
  * Orfeo keeps emails in a separate resource (entitycontactinfo, type=mail)
  * linked to the contact by `entity`; the contact list itself has no email.
  */
-async function importOrfeoContacts(
+export async function importOrfeoContacts(
   supabase: any,
   userId: string,
   connectionId: string,
@@ -700,7 +705,7 @@ export const listOrfeoRecords = createServerFn({ method: "GET" })
  * Link synced Orfeo records together (person ↔ structure ↔ contact infos ↔
  * region/department/country) and write the result onto each CRM contact.
  */
-async function enrichFromOrfeo(supabase: any, userId: string, connectionId: string, connection: Connection | null) {
+export async function enrichFromOrfeo(supabase: any, userId: string, connectionId: string, connection: Connection | null) {
   const recs: { resource: string; external_id: string; data: any }[] = [];
   for (let from = 0; from < 200000; from += 1000) {
     const { data, error } = await supabase
