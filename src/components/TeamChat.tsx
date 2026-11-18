@@ -38,6 +38,12 @@ function Attachment({ a }: { a: Att }) {
   const isImg = a.type.startsWith("image/");
   useEffect(() => { supabase.storage.from("chat-files").createSignedUrl(a.path, 3600).then(({ data }) => setUrl(data?.signedUrl ?? "")); }, [a.path]);
   if (isImg && url) return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={a.name} className="mt-1 max-h-48 rounded-md border border-border" /></a>;
+  if (url && (a.type === "application/pdf" || /\.pdf$/i.test(a.name))) return (
+    <div className="mt-1 w-full max-w-md overflow-hidden rounded-md border border-border bg-background">
+      <iframe src={url} title={a.name} className="h-64 w-full" />
+      <a href={url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-2 py-1 text-xs hover:bg-muted"><FileText className="h-4 w-4 shrink-0" /><span className="truncate">{a.name}</span></a>
+    </div>
+  );
   return (
     <a href={url || undefined} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1 text-xs hover:bg-muted">
       <FileText className="h-4 w-4 shrink-0" /><span className="truncate">{a.name}</span><span className="text-muted-foreground">{Math.ceil(a.size / 1024)} Ko</span>

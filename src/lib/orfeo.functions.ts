@@ -359,8 +359,11 @@ export const addOrfeoNote = createServerFn({ method: "POST" })
     const { person, structure } = contactObjectIds(c);
     if (!person && !structure) throw new Error("Ce contact n'est pas relié à Orfeo");
     const conn = await orfeoConn(supabase, userId);
+    const { data: prof } = await supabase.from("profiles").select("full_name, email").eq("id", userId).maybeSingle();
+    const author = (prof?.full_name || prof?.email || "").trim();
+    const text = author ? `[${author}] ${data.content}` : data.content;
     const created = await orfeoWrite(conn, "POST", "/api/note/", {
-      content: data.content.replace(/[<>&]/g, (m) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[m]!),
+      content: text.replace(/[<>&]/g, (m) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[m]!),
       content_type: person ? "contact" : "structure", object_id: Number(person || structure),
     });
     await storeRecord(supabase, userId, conn.id, "note", created);
