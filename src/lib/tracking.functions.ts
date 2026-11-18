@@ -1,3 +1,4 @@
+import { outgoingMailRows } from "./mail-rows";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -38,8 +39,10 @@ export const getContactTracking = createServerFn({ method: "POST" })
 
     if (data.search) query = query.ilike("email", `%${data.search}%`);
 
-    const { data: rows, error } = await query;
+    const { data: recRows, error } = await query;
     if (error) throw new Error(error.message);
+    const mailRows = (await outgoingMailRows(supabase, userId)).filter((r) => !data.search || r.email.includes(data.search.toLowerCase()));
+    const rows = [...(recRows ?? []), ...mailRows];
 
     const byEmail = new Map<string, ContactTrackingRow>();
     for (const row of rows ?? []) {
@@ -140,7 +143,13 @@ export const getContactHistory = createServerFn({ method: "POST" })
       .limit(500);
 
     if (error) throw new Error(error.message);
-    return { email, history: rows ?? [] };
+    const mails = (await outgoingMailRows(supabase, userId, email)).map((m) => ({
+      id: m.id, status: m.status, variant: "", scheduled_for: m.sent_at, sent_at: m.sent_at, opened_at: m.opened_at,
+      clicked_at: m.clicked_at, opens_count: m.opens_count, clicks_count: m.clicks_count, last_click_url: null, error: m.error,
+      campaign_id: "", campaigns: { name: m.subject, subject: m.source === "app" ? "Email individuel" : m.source === "form" ? "Formulaire" : "Envoyé hors de l'app" },
+    }));
+    const history = [...(rows ?? []), ...mails].sort((a, b) => String(b.sent_at ?? b.scheduled_for).localeCompare(String(a.sent_at ?? a.scheduled_for)));
+    return { email, history };
   });
 
 const ResendInput = z.object({

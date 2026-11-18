@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { outgoingMailRows } from "./mail-rows";
 import { z } from "zod";
 
 const SegmentFilters = z.object({
@@ -39,6 +40,8 @@ export const getSegmentTracking = createServerFn({ method: "POST" })
     ]);
     if (recipientsRes.error) throw new Error(recipientsRes.error.message);
     if (contactsRes.error) throw new Error(contactsRes.error.message);
+    const mailRows = await outgoingMailRows(supabase, userId);
+    recipientsRes.data = [...(recipientsRes.data ?? []), ...mailRows] as typeof recipientsRes.data;
 
     const tagsByContactId = new Map<string, string[]>();
     const tagsByEmail = new Map<string, string[]>();

@@ -282,6 +282,7 @@ function ContactsTracking() {
                 {(historyQuery.data?.history ?? []).map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
+                      {item.campaign_id ? (
                       <Link
                         to="/campaign/$id"
                         params={{ id: item.campaign_id }}
@@ -289,6 +290,9 @@ function ContactsTracking() {
                       >
                         {item.campaigns?.name ?? "—"}
                       </Link>
+                      ) : (
+                        <span className="font-medium">{item.campaigns?.name ?? "—"} <span className="text-xs text-muted-foreground">· {item.campaigns?.subject}</span></span>
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">
                       {formatDate(item.sent_at, locale)}
