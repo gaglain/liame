@@ -456,50 +456,88 @@ export type Database = {
           },
         ]
       }
+      chat_channel_members: {
+        Row: {
+          channel_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_channel_members_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "chat_channels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chat_channels: {
         Row: {
           created_at: string
           created_by: string | null
+          description: string | null
           id: string
+          kind: string
           name: string
         }
         Insert: {
           created_at?: string
           created_by?: string | null
+          description?: string | null
           id?: string
+          kind?: string
           name: string
         }
         Update: {
           created_at?: string
           created_by?: string | null
+          description?: string | null
           id?: string
+          kind?: string
           name?: string
         }
         Relationships: []
       }
       chat_messages: {
         Row: {
+          attachments: Json
           author_name: string
           body: string
           channel_id: string
           created_at: string
           id: string
+          mentions: string[]
           user_id: string
         }
         Insert: {
+          attachments?: Json
           author_name: string
           body: string
           channel_id: string
           created_at?: string
           id?: string
+          mentions?: string[]
           user_id: string
         }
         Update: {
+          attachments?: Json
           author_name?: string
           body?: string
           channel_id?: string
           created_at?: string
           id?: string
+          mentions?: string[]
           user_id?: string
         }
         Relationships: [
@@ -1588,6 +1626,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_channel: {
+        Args: { _channel: string; _uid: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

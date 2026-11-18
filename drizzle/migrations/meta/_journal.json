@@ -197,6 +197,13 @@
       "when": 1795022706133,
       "tag": "0027_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795023243820,
+      "tag": "0028_slack_like_chat",
+      "breakpoints": true
     }
   ]
 }

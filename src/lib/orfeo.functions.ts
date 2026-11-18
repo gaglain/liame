@@ -380,3 +380,30 @@ export const getOrfeoSyncStatus = createServerFn({ method: "GET" })
     try { const c = await orfeoConn(context.supabase, context.userId); return { connected: true, last_sync_at: c.last_sync_at as string | null, last_error: c.last_error as string | null }; }
     catch { return { connected: false, last_sync_at: null, last_error: null }; }
   });
+
+export const updateOrfeoTask = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    taskId: z.string().regex(/^\d+$/), title: z.string().trim().min(1).max(250),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const conn = await orfeoConn(supabase, userId);
+    const updated = await orfeoWrite(conn, "PATCH", `/api/task/${data.taskId}/`, { title: data.title, due_date: data.dueDate });
+    await storeRecord(supabase, userId, conn.id, "task", updated);
+    return { ok: true };
+  });
+
+export const updateOrfeoNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ noteId: z.string().regex(/^\d+$/), content: z.string().trim().min(1).max(4000) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const conn = await orfeoConn(supabase, userId);
+    const updated = await orfeoWrite(conn, "PATCH", `/api/note/${data.noteId}/`, {
+      content: data.content.replace(/[<>&]/g, (m) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[m]!).replace(/\n/g, "<br>"),
+    });
+    await storeRecord(supabase, userId, conn.id, "note", updated);
+    return { ok: true };
+  });

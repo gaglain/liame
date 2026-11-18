@@ -7,11 +7,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { listTasks, listTeamMembers, createTask, setTaskDone } from "@/lib/tasks.functions";
+import { Pencil } from "lucide-react";
+import { listTasks, listTeamMembers, createTask, setTaskDone, updateTask } from "@/lib/tasks.functions";
 
 export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean; contactId?: string; mine?: boolean; title?: string }) {
   const qc = useQueryClient();
-  const fList = useServerFn(listTasks), fTeam = useServerFn(listTeamMembers), fCreate = useServerFn(createTask), fDone = useServerFn(setTaskDone);
+  const fList = useServerFn(listTasks), fTeam = useServerFn(listTeamMembers), fCreate = useServerFn(createTask), fDone = useServerFn(setTaskDone), fUpd = useServerFn(updateTask);
+  const [edit, setEdit] = useState<{ id: string; subject: string; notes: string; dueAt: string; assignedTo: string } | null>(null);
+  const save = useMutation({ mutationFn: () => fUpd({ data: { ...edit!, dueAt: edit!.dueAt || null } }), onSuccess: () => { setEdit(null); refresh(); toast.success(fr ? "Tâche modifiée" : "Task updated"); }, onError: (e) => toast.error((e as Error).message) });
   const key = ["tasks", contactId ?? "all", mine];
   const { data: tasks = [] } = useQuery({ queryKey: key, queryFn: () => fList({ data: { contactId, mine } }) });
   const { data: team = [] } = useQuery({ queryKey: ["team"], queryFn: () => fTeam() });
@@ -49,6 +52,20 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
         {shown.length === 0 && <p className="text-sm text-muted-foreground">{fr ? "Aucune tâche." : "No tasks."}</p>}
         {shown.map((t) => {
           const late = !t.done && t.due_at && new Date(t.due_at) < new Date();
+          if (edit?.id === t.id) return (
+            <div key={t.id} className="space-y-2 rounded-md border border-primary p-2">
+              <Input value={edit.subject} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} aria-label={fr ? "Titre" : "Title"} />
+              <Input value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} placeholder={fr ? "Détails" : "Details"} />
+              <div className="flex flex-wrap gap-2">
+                <Input type="date" className="w-40" value={edit.dueAt} onChange={(e) => setEdit({ ...edit, dueAt: e.target.value })} />
+                <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={edit.assignedTo} disabled={t.user_id !== meId} onChange={(e) => setEdit({ ...edit, assignedTo: e.target.value })}>
+                  {team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+                <Button size="sm" disabled={!edit.subject.trim() || save.isPending} onClick={() => save.mutate()}>{fr ? "Enregistrer" : "Save"}</Button>
+                <Button size="sm" variant="ghost" onClick={() => setEdit(null)}>{fr ? "Annuler" : "Cancel"}</Button>
+              </div>
+            </div>
+          );
           return (
             <div key={t.id} className="flex items-start gap-2 rounded-md border border-border p-2 text-sm">
               <Checkbox className="mt-0.5" checked={t.done} onCheckedChange={(v) => done.mutate({ id: t.id, done: !!v })} aria-label={t.subject} />
@@ -59,7 +76,9 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
                   {t.due_at && <span className={late ? " text-destructive" : ""}> · {fr ? "échéance" : "due"} {new Date(t.due_at).toLocaleDateString(fr ? "fr" : "en")}</span>}
                   {!contactId && t.contact && t.contact_id && <> · <Link to="/contact/$id" params={{ id: t.contact_id }} className="text-primary hover:underline">{t.contact}</Link></>}
                 </p>
+                {t.notes && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{t.notes}</p>}
               </div>
+              <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={fr ? "Modifier" : "Edit"} onClick={() => setEdit({ id: t.id, subject: t.subject, notes: t.notes ?? "", dueAt: t.due_at ? t.due_at.slice(0, 10) : "", assignedTo: t.assigned_to ?? meId })}><Pencil className="h-3.5 w-3.5" /></Button>
             </div>
           );
         })}

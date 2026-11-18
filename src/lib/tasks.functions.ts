@@ -86,3 +86,34 @@ export const setTaskDone = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+export const updateTask = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    id: z.string().uuid(), subject: z.string().trim().min(1).max(160), notes: z.string().max(4000).optional(),
+    dueAt: z.string().max(40).nullable(), assignedTo: z.string().uuid(),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: cur } = await supabase.from("activities").select("user_id, assigned_to, subject, contact_id").eq("id", data.id).maybeSingle();
+    if (!cur) throw new Error("Tâche introuvable");
+    // Only the creator can reassign; the assignee can edit content.
+    const assignedTo = cur.user_id === userId ? data.assignedTo : cur.assigned_to;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (assignedTo && assignedTo !== cur.assigned_to) {
+      const { data: ok } = await supabaseAdmin.rpc("is_approved", { _user_id: assignedTo });
+      if (!ok) throw new Error("Utilisateur inconnu");
+    }
+    const { error } = await supabase.from("activities").update({
+      subject: data.subject, notes: data.notes ?? null,
+      due_at: data.dueAt ? new Date(data.dueAt).toISOString() : null, assigned_to: assignedTo,
+    }).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    if (assignedTo && assignedTo !== cur.assigned_to && assignedTo !== userId) {
+      await supabaseAdmin.from("notifications").insert({
+        user_id: assignedTo, kind: "task", title: "Une tâche vous a été attribuée", body: data.subject,
+        link: cur.contact_id ? `/contact/${cur.contact_id}` : "/crm",
+      });
+    }
+    return { ok: true };
+  });
