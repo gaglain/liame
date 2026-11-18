@@ -329,9 +329,12 @@ export const addOrfeoTask = createServerFn({ method: "POST" })
     const { person, structure } = contactObjectIds(c);
     if (!person && !structure) throw new Error("Ce contact n'est pas relié à Orfeo");
     const conn = await orfeoConn(supabase, userId);
+    const { data: prof } = await supabase.from("profiles").select("full_name, email").eq("id", userId).maybeSingle();
+    const author = (prof?.full_name || prof?.email || "").trim();
     const created = await orfeoWrite(conn, "POST", "/api/task/", {
       // Orfeo requires a due date; default to today when none is given.
-      title: data.title, due_date: data.dueDate ?? new Date().toISOString().slice(0, 10), done: false,
+      // Orfeo credits the API key owner, so sign the title with the real author.
+      title: (author ? `[${author}] ${data.title}` : data.title).slice(0, 250), due_date: data.dueDate ?? new Date().toISOString().slice(0, 10), done: false,
       content_type: "entity", object_id: Number(person || structure),
     });
     await storeRecord(supabase, userId, conn.id, "task", created);
