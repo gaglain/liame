@@ -120,7 +120,9 @@ function ContactPage() {
                     {data.history.map((h) => (
                       <tr key={h.id} className="border-t border-border">
                         <td className="py-1.5 pr-3">
-                          {h.campaign ? <Link to="/campaign/$id" params={{ id: h.campaign_id }} className="text-primary hover:underline">{h.campaign.name}</Link> : "—"}
+                          {h.campaign ? <Link to="/campaign/$id" params={{ id: h.campaign_id }} className="text-primary hover:underline">{h.campaign.name}</Link> : (
+                            <span>{h.subject || "—"} <span className="text-xs text-muted-foreground">· {h.source === "app" ? (fr ? "email individuel" : "individual email") : h.source === "form" ? (fr ? "formulaire" : "form") : (fr ? "envoyé hors de l'app" : "sent outside the app")}</span></span>
+                          )}
                           {h.campaign?.subject && <p className="text-xs text-muted-foreground">{h.campaign.subject}</p>}
                           {h.error && <p className="text-xs text-destructive">{h.error}</p>}
                         </td>

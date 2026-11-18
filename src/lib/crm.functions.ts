@@ -215,7 +215,23 @@ export const getContactDetail = createServerFn({ method: "POST" })
       ? await supabase.from("campaigns").select("id, name, subject").in("id", ids)
       : { data: [] as { id: string; name: string; subject: string }[] };
     const cmap = new Map((camps ?? []).map((c) => [c.id, c]));
-    const history = (recs ?? []).map((r) => ({ ...r, campaign: cmap.get(r.campaign_id) ?? null }));
+    const em = String(contact.email).replace(/[,()*]/g, "");
+    const { data: mails } = await supabase
+      .from("mail_messages")
+      .select("id, status, subject, source, created_at, opened_at, clicked_at, opens_count, clicks_count, error, bounced_at")
+      .eq("user_id", userId)
+      .eq("direction", "out")
+      .or(`contact_id.eq.${contact.id},to_email.ilike.*${em}*,cc.ilike.*${em}*`)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    const history = [
+      ...(recs ?? []).map((r) => ({ ...r, campaign: cmap.get(r.campaign_id) ?? null, subject: null as string | null, source: "campaign" })),
+      ...(mails ?? []).map((m) => ({
+        id: m.id, campaign_id: "", status: m.bounced_at ? "bounced" : m.status, variant: "", scheduled_for: m.created_at,
+        sent_at: m.created_at, opened_at: m.opened_at, clicked_at: m.clicked_at, opens_count: m.opens_count ?? 0,
+        clicks_count: m.clicks_count ?? 0, last_click_url: null, error: m.error, campaign: null, subject: m.subject as string | null, source: m.source as string,
+      })),
+    ].sort((a, b) => String(b.sent_at ?? b.scheduled_for).localeCompare(String(a.sent_at ?? a.scheduled_for)));
     const sent = history.filter((h) => h.sent_at).length;
     const opened = history.filter((h) => h.opened_at).length;
     const clicked = history.filter((h) => h.clicked_at).length;
