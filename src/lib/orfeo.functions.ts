@@ -330,8 +330,9 @@ export const addOrfeoTask = createServerFn({ method: "POST" })
     if (!person && !structure) throw new Error("Ce contact n'est pas relié à Orfeo");
     const conn = await orfeoConn(supabase, userId);
     const created = await orfeoWrite(conn, "POST", "/api/task/", {
-      title: data.title, due_date: data.dueDate ?? null, done: false,
-      content_type: person ? "contact" : "structure", object_id: Number(person || structure),
+      // Orfeo requires a due date; default to today when none is given.
+      title: data.title, due_date: data.dueDate ?? new Date().toISOString().slice(0, 10), done: false,
+      content_type: "entity", object_id: Number(person || structure),
     });
     await storeRecord(supabase, userId, conn.id, "task", created);
     return { ok: true };
