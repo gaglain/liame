@@ -407,3 +407,50 @@ export const updateOrfeoNote = createServerFn({ method: "POST" })
     await storeRecord(supabase, userId, conn.id, "note", updated);
     return { ok: true };
   });
+
+/** Edit a contact in the app and push the same change to its Orfeo person/structure. */
+export const updateContactEverywhere = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    contactId: z.string().uuid(),
+    first_name: z.string().trim().max(120), last_name: z.string().trim().max(120), phone: z.string().trim().max(40),
+    structure: z.string().trim().max(200), address: z.string().trim().max(250), zipcode: z.string().trim().max(20), city: z.string().trim().max(120),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: c } = await supabase.from("contacts").select("custom_fields, tags").eq("id", data.contactId).eq("user_id", userId).maybeSingle();
+    if (!c) throw new Error("Contact introuvable");
+    const cf = { ...((c.custom_fields ?? {}) as Record<string, any>) };
+    if (data.structure) cf["structure"] = data.structure;
+    cf["adresse"] = data.address; cf["code_postal"] = data.zipcode; cf["ville"] = data.city;
+    const tags = data.structure ? [data.structure, ...((c.tags ?? []) as string[]).slice(1)] : (c.tags ?? []);
+    const { error } = await supabase.from("contacts").update({
+      first_name: data.first_name || null, last_name: data.last_name || null, phone: data.phone || null, custom_fields: cf, tags,
+    }).eq("id", data.contactId);
+    if (error) throw new Error(error.message);
+
+    const { person, structure } = contactObjectIds(c);
+    const orfeo: string[] = []; const failed: string[] = [];
+    if (!person && !structure) return { orfeo, failed, linked: false };
+    const conn = await orfeoConn(supabase, userId);
+    const tryWrite = async (what: string, fn: () => Promise<void>) => { try { await fn(); orfeo.push(what); } catch (e) { failed.push(`${what} : ${(e as Error).message}`); } };
+    if (person) {
+      await tryWrite("personne", async () => {
+        const u = await orfeoWrite(conn, "PATCH", `/api/person/${person}/`, { first_name: data.first_name, last_name: data.last_name, address1: data.address, zipcode: data.zipcode, city: data.city });
+        await storeRecord(supabase, userId, conn.id, "person", u);
+      });
+      if (data.phone) await tryWrite("téléphone", async () => {
+        const { data: rec } = await supabase.from("orfeo_records").select("external_id").eq("user_id", userId).eq("resource", "entitycontactinfo")
+          .eq("data->>entity", person).eq("data->>type", "phone").limit(1).maybeSingle();
+        const u = rec
+          ? await orfeoWrite(conn, "PATCH", `/api/entitycontactinfo/${rec.external_id}/`, { value: data.phone })
+          : await orfeoWrite(conn, "POST", "/api/entitycontactinfo/", { type: "phone", value: data.phone, entity: Number(person) });
+        await storeRecord(supabase, userId, conn.id, "entitycontactinfo", u);
+      });
+    }
+    if (structure && data.structure) await tryWrite("structure", async () => {
+      const u = await orfeoWrite(conn, "PATCH", `/api/structure/${structure}/`, { name: data.structure, ...(person ? {} : { address1: data.address, zipcode: data.zipcode, city: data.city }) });
+      await storeRecord(supabase, userId, conn.id, "structure", u);
+    });
+    return { orfeo, failed, linked: true };
+  });

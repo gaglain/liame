@@ -15,6 +15,7 @@ import { getContactDetail, addContactNote } from "@/lib/crm.functions";
 import { MailCenter } from "@/components/MailCenter";
 import { OrfeoActivityCard } from "@/components/OrfeoActivityCard";
 import { TasksCard } from "@/components/TasksCard";
+import { EditContactDialog } from "@/components/EditContactDialog";
 
 export const Route = createFileRoute("/_authenticated/contact/$id")({
   head: () => ({
@@ -80,12 +81,15 @@ function ContactPage() {
             </div>
             {place && <p className="mt-2 text-sm text-muted-foreground">{place}</p>}
           </div>
+          <div className="flex flex-col items-end gap-2">
+          <EditContactDialog contactId={c.id} init={{ first_name: c.first_name ?? "", last_name: c.last_name ?? "", phone: c.phone ?? "", structure, address: String(custom["adresse"] ?? ""), zipcode: String(custom["code_postal"] ?? ""), city: String(custom["ville"] ?? "") }} />
           <div className="flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-accent font-semibold text-accent-foreground">{(name || c.email).slice(0, 1).toUpperCase()}</span>
             <div className="text-sm">
               <p className="font-medium">{name || c.email}</p>
               <p className="text-muted-foreground">{c.email}{c.phone ? ` · ${c.phone}` : ""}</p>
             </div>
+          </div>
           </div>
         </div>
       </div>

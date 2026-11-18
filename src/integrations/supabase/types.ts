@@ -108,6 +108,8 @@ export type Database = {
           last_error: string | null
           last_sync_at: string | null
           provider: string
+          quick_sync_at: string | null
+          quick_sync_mark: string | null
           secret_ciphertext: string | null
           status: string
           updated_at: string
@@ -125,6 +127,8 @@ export type Database = {
           last_error?: string | null
           last_sync_at?: string | null
           provider?: string
+          quick_sync_at?: string | null
+          quick_sync_mark?: string | null
           secret_ciphertext?: string | null
           status?: string
           updated_at?: string
@@ -142,6 +146,8 @@ export type Database = {
           last_error?: string | null
           last_sync_at?: string | null
           provider?: string
+          quick_sync_at?: string | null
+          quick_sync_mark?: string | null
           secret_ciphertext?: string | null
           status?: string
           updated_at?: string

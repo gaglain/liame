@@ -14,3 +14,4 @@
 
 - Forms (Tally-like): store fields/settings as JSON on `forms`; public submit runs server-side with admin client after validating against the stored field list — why: anonymous visitors must never read or write tables directly.
 - Orfeo sync: cron /api/public/cron/sync-orfeo copies resources into orfeo_records (deleting rows no longer returned) then imports/enriches contacts; app→Orfeo writes (tasks, notes) go through orfeoWrite and are stored back into orfeo_records — why: orfeo_records stays the single local mirror.
+- Orfeo quick sync: cron /api/public/cron/sync-orfeo-quick every 5 min upserts only rows changed since api_connections.quick_sync_mark (plus tasks/newest notes); deletions stay with the 30-min full sync — why: Orfeo webhooks only cover project status changes.
