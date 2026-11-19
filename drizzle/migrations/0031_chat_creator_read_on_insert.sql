@@ -1,0 +1,1 @@
+CREATE POLICY "approved creator reads own channels" ON public.chat_channels FOR SELECT TO authenticated USING (public.is_approved(auth.uid()) AND created_by = auth.uid());

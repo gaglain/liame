@@ -218,6 +218,13 @@
       "when": 1795024258429,
       "tag": "0030_chat_allow_attachment_only",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795075370768,
+      "tag": "0031_chat_creator_read_on_insert",
+      "breakpoints": true
     }
   ]
 }

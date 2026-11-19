@@ -55,7 +55,18 @@ export function TeamChat({ fr, compact = false, onUnread }: { fr: boolean; compa
   const fTeam = useServerFn(listTeamMembers);
   const { data: team = [] } = useQuery({ queryKey: ["team"], queryFn: () => fTeam() });
   const meM = team.find((m) => m.me);
-  const meId = meM?.id ?? "";
+  const [meId, setMeId] = useState("");
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth.getUser().then(({ data }) => { if (mounted) setMeId(data.user?.id ?? ""); });
+    return () => { mounted = false; };
+  }, []);
+  const connectedCreator = async () => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) throw new Error(fr ? "Reconnectez-vous pour créer une conversation." : "Sign in again to create a conversation.");
+    setMeId(data.user.id);
+    return data.user.id;
+  };
   const [channels, setChannels] = useState<Channel[]>([]);
   const [active, setActive] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -107,25 +118,36 @@ export function TeamChat({ fr, compact = false, onUnread }: { fr: boolean; compa
   const publics = channels.filter((c) => c.kind !== "dm");
 
   const openDm = async (u: Member) => {
-    const name = dmName(meId, u.id);
+    try {
+    const owner = await connectedCreator();
+    const name = dmName(owner, u.id);
     let ch = channels.find((c) => c.name === name);
     if (!ch) {
-      const { data, error } = await supabase.from("chat_channels").insert({ name, kind: "dm", created_by: meId }).select("id, name, kind, created_by").single();
+      const { data, error } = await supabase.from("chat_channels").insert({ name, kind: "dm", created_by: owner }).select("id, name, kind, created_by").single();
       if (error || !data) { toast.error(error?.message ?? "Erreur"); return; }
-      await supabase.from("chat_channel_members").insert([{ channel_id: data.id, user_id: meId }, { channel_id: data.id, user_id: u.id }]);
-      ch = data as Channel; setChannels((p) => [...p, ch!]);
+      const { error: membersError } = await supabase.from("chat_channel_members").insert([{ channel_id: data.id, user_id: owner }, { channel_id: data.id, user_id: u.id }]);
+      if (membersError) { await supabase.from("chat_channels").delete().eq("id", data.id); throw membersError; }
+      ch = data as Channel;
+      const created = ch; setChannels((p) => p.some((x) => x.id === created.id) ? p : [...p, created]);
     }
     setActive(ch.id); if (compact) setShowList(false);
+    } catch (e) { toast.error((e as Error).message); }
   };
 
   const createChannel = async () => {
     if (!creating) return;
     const name = creating.name.trim().toLowerCase().replace(/^#/, "").replace(/\s+/g, "-").slice(0, 60);
     if (!name) return;
-    const { data, error } = await supabase.from("chat_channels").insert({ name, kind: creating.priv ? "private" : "channel", created_by: meId }).select("id, name, kind, created_by").single();
+    try {
+    const owner = await connectedCreator();
+    const { data, error } = await supabase.from("chat_channels").insert({ name, kind: creating.priv ? "private" : "channel", created_by: owner }).select("id, name, kind, created_by").single();
     if (error || !data) { toast.error(error?.message ?? "Erreur"); return; }
-    if (creating.priv) await supabase.from("chat_channel_members").insert([...new Set([meId, ...creating.members])].map((u) => ({ channel_id: data.id, user_id: u })));
-    setChannels((p) => [...p, data as Channel]); setActive(data.id); setCreating(null); if (compact) setShowList(false);
+    if (creating.priv) {
+      const { error: membersError } = await supabase.from("chat_channel_members").insert([...new Set([owner, ...creating.members])].map((u) => ({ channel_id: data.id, user_id: u })));
+      if (membersError) { await supabase.from("chat_channels").delete().eq("id", data.id); throw membersError; }
+    }
+    setChannels((p) => p.some((c) => c.id === data.id) ? p : [...p, data as Channel]); setActive(data.id); setCreating(null); if (compact) setShowList(false);
+    } catch (e) { toast.error((e as Error).message); }
   };
 
   const removeChannel = async (c: Channel) => {
