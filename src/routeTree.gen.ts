@@ -24,6 +24,7 @@ import { Route as AuthenticatedContactsTrackingRouteImport } from './routes/_aut
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDeliverabilityRouteImport } from './routes/_authenticated/deliverability'
+import { Route as AuthenticatedEmailTrackingRouteImport } from './routes/_authenticated/email-tracking'
 import { Route as AuthenticatedEnrichmentRouteImport } from './routes/_authenticated/enrichment'
 import { Route as AuthenticatedFormsRouteImport } from './routes/_authenticated/forms'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
@@ -124,6 +125,12 @@ const AuthenticatedDeliverabilityRoute =
   AuthenticatedDeliverabilityRouteImport.update({
     id: '/deliverability',
     path: '/deliverability',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedEmailTrackingRoute =
+  AuthenticatedEmailTrackingRouteImport.update({
+    id: '/email-tracking',
+    path: '/email-tracking',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedEnrichmentRoute = AuthenticatedEnrichmentRouteImport.update({
@@ -265,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
+  '/email-tracking': typeof AuthenticatedEmailTrackingRoute
   '/enrichment': typeof AuthenticatedEnrichmentRoute
   '/forms': typeof AuthenticatedFormsRoute
   '/inbox': typeof AuthenticatedInboxRoute
@@ -305,6 +313,7 @@ export interface FileRoutesByTo {
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deliverability': typeof AuthenticatedDeliverabilityRoute
+  '/email-tracking': typeof AuthenticatedEmailTrackingRoute
   '/enrichment': typeof AuthenticatedEnrichmentRoute
   '/forms': typeof AuthenticatedFormsRoute
   '/inbox': typeof AuthenticatedInboxRoute
@@ -347,6 +356,7 @@ export interface FileRoutesById {
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deliverability': typeof AuthenticatedDeliverabilityRoute
+  '/_authenticated/email-tracking': typeof AuthenticatedEmailTrackingRoute
   '/_authenticated/enrichment': typeof AuthenticatedEnrichmentRoute
   '/_authenticated/forms': typeof AuthenticatedFormsRoute
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
@@ -389,6 +399,7 @@ export interface FileRouteTypes {
     | '/crm'
     | '/dashboard'
     | '/deliverability'
+    | '/email-tracking'
     | '/enrichment'
     | '/forms'
     | '/inbox'
@@ -429,6 +440,7 @@ export interface FileRouteTypes {
     | '/crm'
     | '/dashboard'
     | '/deliverability'
+    | '/email-tracking'
     | '/enrichment'
     | '/forms'
     | '/inbox'
@@ -470,6 +482,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crm'
     | '/_authenticated/dashboard'
     | '/_authenticated/deliverability'
+    | '/_authenticated/email-tracking'
     | '/_authenticated/enrichment'
     | '/_authenticated/forms'
     | '/_authenticated/inbox'
@@ -617,6 +630,13 @@ declare module '@tanstack/react-router' {
       path: '/deliverability'
       fullPath: '/deliverability'
       preLoaderRoute: typeof AuthenticatedDeliverabilityRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/email-tracking': {
+      id: '/_authenticated/email-tracking'
+      path: '/email-tracking'
+      fullPath: '/email-tracking'
+      preLoaderRoute: typeof AuthenticatedEmailTrackingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/enrichment': {
@@ -802,6 +822,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDeliverabilityRoute: typeof AuthenticatedDeliverabilityRoute
+  AuthenticatedEmailTrackingRoute: typeof AuthenticatedEmailTrackingRoute
   AuthenticatedEnrichmentRoute: typeof AuthenticatedEnrichmentRoute
   AuthenticatedFormsRoute: typeof AuthenticatedFormsRoute
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
@@ -831,6 +852,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDeliverabilityRoute: AuthenticatedDeliverabilityRoute,
+  AuthenticatedEmailTrackingRoute: AuthenticatedEmailTrackingRoute,
   AuthenticatedEnrichmentRoute: AuthenticatedEnrichmentRoute,
   AuthenticatedFormsRoute: AuthenticatedFormsRoute,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,

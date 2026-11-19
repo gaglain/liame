@@ -63,6 +63,7 @@ type AppPath =
   | "/dashboard"
   | "/campaigns"
   | "/sends"
+  | "/email-tracking"
   | "/inbox"
   | "/forms"
   | "/calendar"
@@ -98,6 +99,7 @@ const groups: NavGroup[] = [
       { to: "/campaigns", key: "nav_campaigns", icon: Send },
       { to: "/inbox", key: "nav_inbox", icon: Inbox },
       { to: "/sends", key: "nav_sends", icon: MailCheck },
+      { to: "/email-tracking", key: "nav_email_tracking", icon: MailCheck },
       { to: "/calendar", key: "nav_calendar", icon: CalendarClock },
       { to: "/contacts-tracking", key: "nav_contacts_tracking", icon: MousePointerClick },
       { to: "/segments-tracking", key: "nav_segments_tracking", icon: Tags },
