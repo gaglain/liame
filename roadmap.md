@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Vérifier les deux affichages du chat, les créations privées et les invitations ; recharger les canaux après identification et changement de membres
 - [x] Corriger la création des canaux : publics et privés vérifiés à l’écran ; conversations privées vérifiées dans le code seulement
 - [x] Vérifier toutes les lectures, écritures et synchronisations des notes ; corriger les succès trompeurs et les notes supprimées encore affichées
 - [x] Modifier les tâches (app + Orfeo)

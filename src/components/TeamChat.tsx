@@ -54,8 +54,8 @@ function Attachment({ a }: { a: Att }) {
 export function TeamChat({ fr, compact = false, onUnread }: { fr: boolean; compact?: boolean; onUnread?: (n: number) => void }) {
   const fTeam = useServerFn(listTeamMembers);
   const { data: team = [] } = useQuery({ queryKey: ["team"], queryFn: () => fTeam() });
-  const meM = team.find((m) => m.me);
   const [meId, setMeId] = useState("");
+  const meM = team.find((m) => m.id === meId);
   useEffect(() => {
     let mounted = true;
     supabase.auth.getUser().then(({ data }) => { if (mounted) setMeId(data.user?.id ?? ""); });
@@ -81,12 +81,13 @@ export function TeamChat({ fr, compact = false, onUnread }: { fr: boolean; compa
   const activeRef = useRef(active); activeRef.current = active;
 
   const loadChannels = async () => {
-    const { data } = await supabase.from("chat_channels").select("id, name, kind, created_by").order("created_at");
+    const { data, error } = await supabase.from("chat_channels").select("id, name, kind, created_by").order("created_at");
+    if (error) { toast.error(error.message); return; }
     const list = (data ?? []) as Channel[];
     setChannels(list);
     setActive((cur) => cur || list.find((c) => c.kind === "channel")?.id || "");
   };
-  useEffect(() => { loadChannels(); }, []);
+  useEffect(() => { if (meId) loadChannels(); }, [meId]);
 
   useEffect(() => {
     if (!active) return;
@@ -103,6 +104,7 @@ export function TeamChat({ fr, compact = false, onUnread }: { fr: boolean; compa
       })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "chat_messages" }, (p) => setMessages((prev) => prev.filter((x) => x.id !== (p.old as Msg).id)))
       .on("postgres_changes", { event: "*", schema: "public", table: "chat_channels" }, () => loadChannels())
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_channel_members" }, () => loadChannels())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [meId]);
@@ -111,7 +113,7 @@ export function TeamChat({ fr, compact = false, onUnread }: { fr: boolean; compa
 
   const nameOf = (c: Channel) => {
     if (c.kind !== "dm") return c.name;
-    const other = c.name.replace(/^dm-/, "").split("-").length ? team.find((m) => !m.me && c.name.includes(m.id)) : null;
+    const other = team.find((m) => m.id !== meId && c.name === dmName(meId, m.id));
     return other?.name ?? (fr ? "Message privé" : "Direct message");
   };
   const current = channels.find((c) => c.id === active);
@@ -163,7 +165,7 @@ export function TeamChat({ fr, compact = false, onUnread }: { fr: boolean; compa
     setMentionQ(m ? (m[1] ?? "").toLowerCase() : null);
   };
   const pickMention = (u: Member) => { setText((t) => t.replace(/@([^\s@]{0,30})$/, `@${u.name} `)); setMentionQ(null); };
-  const suggestions = mentionQ === null ? [] : team.filter((m) => !m.me && m.name.toLowerCase().includes(mentionQ)).slice(0, 6);
+  const suggestions = mentionQ === null ? [] : team.filter((m) => m.id !== meId && m.name.toLowerCase().includes(mentionQ)).slice(0, 6);
 
   const send = async () => {
     const body = text.trim();
@@ -204,7 +206,7 @@ export function TeamChat({ fr, compact = false, onUnread }: { fr: boolean; compa
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={creating.priv} onChange={(e) => setCreating({ ...creating, priv: e.target.checked })} /> {fr ? "Privé (sur invitation)" : "Private (invite only)"}</label>
           {creating.priv && (
             <div className="max-h-28 space-y-1 overflow-y-auto">
-              {team.filter((m) => !m.me).map((m) => (
+              {team.filter((m) => m.id !== meId).map((m) => (
                 <label key={m.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={creating.members.includes(m.id)} onChange={(e) => setCreating({ ...creating, members: e.target.checked ? [...creating.members, m.id] : creating.members.filter((x) => x !== m.id) })} />{m.name}</label>
               ))}
             </div>
@@ -221,7 +223,7 @@ export function TeamChat({ fr, compact = false, onUnread }: { fr: boolean; compa
         </div>
       ))}
       <span className="mb-1 mt-3 px-1 text-xs font-semibold uppercase text-muted-foreground">{fr ? "Messages privés" : "Direct messages"}</span>
-      {team.filter((m) => !m.me).map((u) => {
+      {team.filter((m) => m.id !== meId).map((u) => {
         const ch = channels.find((c) => c.name === dmName(meId, u.id));
         return (
           <button key={u.id} onClick={() => openDm(u)} className={cn("flex items-center gap-2 rounded-md px-2 py-1 text-left", ch && active === ch.id ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
