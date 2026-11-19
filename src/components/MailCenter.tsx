@@ -12,6 +12,8 @@ import { listMailMessages, sendContactEmail } from "@/lib/mail.functions";
 import { searchCrmContacts } from "@/lib/crm.functions";
 import { listQuickTemplates, saveQuickTemplate } from "@/lib/quick-templates.functions";
 import { ClassicEditor } from "@/components/email/ClassicEditor";
+import { useMySignature } from "@/components/email/SignatureCard";
+import { buildSignature } from "@/lib/signature";
 import { Attachments, type Attachment } from "@/components/email/Attachments";
 
 type Mb = { id: string; label: string; from_email: string; provider: string; inbound_token: string | null };
@@ -88,6 +90,12 @@ export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", conta
   const [mailboxId, setMailboxId] = useState("");
   const [editorKey, setEditorKey] = useState(0);
   useEffect(() => { if (open) setTo(initialTo ? [initialTo.toLowerCase()] : []); }, [open, initialTo]);
+  const sigQ = useMySignature();
+  const sig = sigQ.data ? buildSignature(sigQ.data.html, sigQ.data.photo) : "";
+  useEffect(() => {
+    if (open && sig && !body.includes('data-signature="1"')) { setBody((b) => b + sig); setEditorKey((k) => k + 1); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, sig]);
   const fetchTpl = useServerFn(listQuickTemplates);
   const saveTpl = useServerFn(saveQuickTemplate);
   const tplQ = useQuery({ queryKey: ["quick-templates"], queryFn: () => fetchTpl(), enabled: open });
@@ -104,7 +112,7 @@ export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", conta
     setTplId(id);
     const t = tplData?.templates.find((x) => x.id === id);
     if (!t) return;
-    setSubject(t.subject); setBody(t.html_body); setFiles(t.attachments); setEditorKey((k) => k + 1);
+    setSubject(t.subject); setBody(t.html_body + (t.html_body.includes('data-signature="1"') ? "" : sig)); setFiles(t.attachments); setEditorKey((k) => k + 1);
   };
   const saveM = useMutation({
     mutationFn: () => {

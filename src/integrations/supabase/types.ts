@@ -1338,6 +1338,7 @@ export type Database = {
           full_name: string | null
           id: string
           locale: string
+          signature_html: string
         }
         Insert: {
           avatar_url?: string | null
@@ -1348,6 +1349,7 @@ export type Database = {
           full_name?: string | null
           id: string
           locale?: string
+          signature_html?: string
         }
         Update: {
           avatar_url?: string | null
@@ -1358,6 +1360,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           locale?: string
+          signature_html?: string
         }
         Relationships: []
       }

@@ -239,6 +239,13 @@
       "when": 1795111444697,
       "tag": "0033_email_templates_links",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795113010331,
+      "tag": "0034_profile_signature",
+      "breakpoints": true
     }
   ]
 }
