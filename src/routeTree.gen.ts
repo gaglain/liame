@@ -38,6 +38,7 @@ import { Route as AuthenticatedSegmentsTrackingRouteImport } from './routes/_aut
 import { Route as AuthenticatedSendsRouteImport } from './routes/_authenticated/sends'
 import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedTemplatesRouteImport } from './routes/_authenticated/templates'
 import { Route as FSlugRouteImport } from './routes/f.$slug'
 import { Route as AuthenticatedCampaignIdRouteImport } from './routes/_authenticated/campaign.$id'
 import { Route as AuthenticatedContactIdRouteImport } from './routes/_authenticated/contact.$id'
@@ -199,6 +200,11 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTemplatesRoute = AuthenticatedTemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const FSlugRoute = FSlugRouteImport.update({
   id: '/f/$slug',
   path: '/f/$slug',
@@ -286,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/sends': typeof AuthenticatedSendsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/templates': typeof AuthenticatedTemplatesRoute
   '/f/$slug': typeof FSlugRoute
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
@@ -327,6 +334,7 @@ export interface FileRoutesByTo {
   '/sends': typeof AuthenticatedSendsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/templates': typeof AuthenticatedTemplatesRoute
   '/f/$slug': typeof FSlugRoute
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
@@ -370,6 +378,7 @@ export interface FileRoutesById {
   '/_authenticated/sends': typeof AuthenticatedSendsRoute
   '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/templates': typeof AuthenticatedTemplatesRoute
   '/f/$slug': typeof FSlugRoute
   '/_authenticated/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/_authenticated/contact/$id': typeof AuthenticatedContactIdRoute
@@ -413,6 +422,7 @@ export interface FileRouteTypes {
     | '/sends'
     | '/sequences'
     | '/settings'
+    | '/templates'
     | '/f/$slug'
     | '/campaign/$id'
     | '/contact/$id'
@@ -454,6 +464,7 @@ export interface FileRouteTypes {
     | '/sends'
     | '/sequences'
     | '/settings'
+    | '/templates'
     | '/f/$slug'
     | '/campaign/$id'
     | '/contact/$id'
@@ -496,6 +507,7 @@ export interface FileRouteTypes {
     | '/_authenticated/sends'
     | '/_authenticated/sequences'
     | '/_authenticated/settings'
+    | '/_authenticated/templates'
     | '/f/$slug'
     | '/_authenticated/campaign/$id'
     | '/_authenticated/contact/$id'
@@ -730,6 +742,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/templates': {
+      id: '/_authenticated/templates'
+      path: '/templates'
+      fullPath: '/templates'
+      preLoaderRoute: typeof AuthenticatedTemplatesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/f/$slug': {
       id: '/f/$slug'
       path: '/f/$slug'
@@ -836,6 +855,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSendsRoute: typeof AuthenticatedSendsRoute
   AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedTemplatesRoute: typeof AuthenticatedTemplatesRoute
   AuthenticatedCampaignIdRoute: typeof AuthenticatedCampaignIdRoute
   AuthenticatedContactIdRoute: typeof AuthenticatedContactIdRoute
 }
@@ -866,6 +886,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSendsRoute: AuthenticatedSendsRoute,
   AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedTemplatesRoute: AuthenticatedTemplatesRoute,
   AuthenticatedCampaignIdRoute: AuthenticatedCampaignIdRoute,
   AuthenticatedContactIdRoute: AuthenticatedContactIdRoute,
 }

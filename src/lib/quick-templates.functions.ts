@@ -47,3 +47,12 @@ export const saveQuickTemplate = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { id: ins.id };
   });
+
+export const deleteQuickTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("email_templates").delete().eq("id", data.id).eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

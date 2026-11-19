@@ -485,3 +485,25 @@ export const updateContactEverywhere = createServerFn({ method: "POST" })
     });
     return { orfeo, failed, linked: true };
   });
+
+/** Create a show in Orfeo (optionally under an existing artist/ensemble) and mirror it locally. */
+export const createOrfeoSpectacle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    name: z.string().trim().min(1).max(200),
+    ensembleRecordId: z.string().uuid().nullable().default(null),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const conn = await orfeoConn(supabase, userId);
+    let ensemble: number | undefined;
+    if (data.ensembleRecordId) {
+      const { data: e } = await supabase.from("orfeo_records").select("external_id").eq("id", data.ensembleRecordId)
+        .eq("user_id", userId).eq("resource", "ensemble").maybeSingle();
+      if (!e) throw new Error("Artiste introuvable");
+      ensemble = Number(e.external_id);
+    }
+    const created = await orfeoWrite(conn, "POST", "/api/spectacle/", { name: data.name, ...(ensemble ? { ensemble } : {}) });
+    await storeRecord(supabase, userId, conn.id, "spectacle", { ...created, title: created['name'] ?? data.name });
+    return { ok: true };
+  });
