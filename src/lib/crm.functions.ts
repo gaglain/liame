@@ -169,9 +169,10 @@ export const searchCrmContacts = createServerFn({ method: "POST" })
       .eq("user_id", context.userId);
     const term = data.q.trim().replace(/[,()%*]/g, " ").trim();
     if (term) {
-      const words = term.split(/\s+/).slice(0, 4);
+      const words = term.split(/\s+/).slice(0, 8);
       for (const w of words) {
-        q = q.or(`email.ilike.%${w}%,first_name.ilike.%${w}%,last_name.ilike.%${w}%,phone.ilike.%${w}%,reason.ilike.%${w}%`);
+        const n = w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        q = q.ilike("search_text", `%${n}%`);
       }
     }
     if (data.status) q = q.eq("status", data.status);

@@ -627,6 +627,7 @@ export type Database = {
           phone: string | null
           reason: string | null
           score: number
+          search_text: string
           status: string
           tags: string[]
           user_id: string
@@ -648,6 +649,7 @@ export type Database = {
           phone?: string | null
           reason?: string | null
           score?: number
+          search_text?: string
           status?: string
           tags?: string[]
           user_id: string
@@ -669,6 +671,7 @@ export type Database = {
           phone?: string | null
           reason?: string | null
           score?: number
+          search_text?: string
           status?: string
           tags?: string[]
           user_id?: string

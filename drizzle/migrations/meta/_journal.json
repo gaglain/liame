@@ -225,6 +225,13 @@
       "when": 1795075370768,
       "tag": "0031_chat_creator_read_on_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795078340238,
+      "tag": "0032_contacts_search_text",
+      "breakpoints": true
     }
   ]
 }
