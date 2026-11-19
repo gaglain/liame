@@ -1,4 +1,5 @@
 import { orfeoAll, importOrfeoContacts, enrichFromOrfeo, type Connection } from "./integrations.functions";
+import { reconcileOrfeoNotes } from "./orfeo-notes-sync";
 
 /** Orfeo resources copied into the app on every automatic sync. */
 export const ORFEO_SYNC_RESOURCES = [
@@ -18,6 +19,11 @@ export async function syncOrfeoConnection(supabase: any, conn: Connection & { id
   for (const resource of ORFEO_SYNC_RESOURCES) {
     try {
       const items = await orfeoAll(conn, `/api/${resource}/?page_size=1000`);
+      if (resource === "note") {
+        await reconcileOrfeoNotes(supabase, conn.user_id, conn.id, items);
+        counts[resource] = items.length;
+        continue;
+      }
       const now = new Date().toISOString();
       for (let i = 0; i < items.length; i += 500) {
         const rows = items.slice(i, i + 500).filter((it) => it["pk"] != null || it["id"] != null).map((it) => ({
@@ -87,9 +93,9 @@ export async function quickSyncOrfeoConnection(supabase: any, conn: Connection &
   }
   try { await save("task", await orfeoAll(conn, "/api/task/?page_size=1000")); } catch (e) { errors.push(`task: ${(e as Error).message}`); }
   try {
-    const { callConnection } = await import("./integrations.functions");
-    const res = await callConnection(conn, `${new URL(conn.base_url).origin}/api/note/?page_size=200`, "token");
-    if (res.ok) await save("note", (JSON.parse(res.text).results ?? []) as Record<string, any>[]);
+    const items = await orfeoAll(conn, "/api/note/?page_size=1000");
+    await reconcileOrfeoNotes(supabase, conn.user_id, conn.id, items);
+    counts['note'] = items.length;
   } catch (e) { errors.push(`note: ${(e as Error).message}`); }
   const changed = QUICK_FILTERED.some((r) => (counts[r] ?? 0) > 0);
   let imported = 0;

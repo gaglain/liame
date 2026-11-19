@@ -311,10 +311,12 @@ export const getContactOrfeoActivity = createServerFn({ method: "POST" })
   });
 
 async function storeRecord(supabase: any, userId: string, connId: string, resource: string, it: Record<string, any>) {
-  await supabase.from("orfeo_records").upsert({
+  if (it['pk'] == null) throw new Error("Orfeo a répondu sans identifiant ; relancez la synchronisation avant de réessayer.");
+  const { error } = await supabase.from("orfeo_records").upsert({
     user_id: userId, connection_id: connId, resource, external_id: String(it["pk"]),
     label: String(it["title"] ?? it["content"] ?? it["pk"]).slice(0, 300), data: it, synced_at: new Date().toISOString(),
   }, { onConflict: "user_id,resource,external_id" });
+  if (error) throw new Error("Enregistré dans Orfeo, mais la copie Liame n'a pas été actualisée. Relancez la synchronisation, sans recréer cet élément.");
 }
 
 export const addOrfeoTask = createServerFn({ method: "POST" })

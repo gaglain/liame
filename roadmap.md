@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Vérifier toutes les lectures, écritures et synchronisations des notes ; corriger les succès trompeurs et les notes supprimées encore affichées
 - [x] Modifier les tâches (app + Orfeo)
 - [x] Retirer définitivement la modification de notes refusée par Orfeo
 - [x] Ajouter la suppression Orfeo avec confirmation ; aucun effacement réel de note utilisateur pendant les tests

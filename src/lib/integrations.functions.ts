@@ -378,6 +378,7 @@ export async function orfeoAll(connection: Connection, path: string): Promise<Re
     out.push(...(payload.results ?? []));
     next = payload.next ?? null;
   }
+  if (next) throw new Error("Synchronisation Orfeo incomplète : trop de pages, aucune suppression effectuée");
   return out;
 }
 
@@ -652,6 +653,13 @@ export const syncOrfeoResource = createServerFn({ method: "POST" })
     const start = data.path.startsWith("http") ? new URL(data.path) : new URL(data.path, base.origin);
     start.search = "";
     const resource = start.pathname.replace(/^\/api\//, "").replace(/\/+$/, "").split("/")[0] || "root";
+    if (resource === "note") {
+      if (start.pathname !== "/api/note/") throw new Error("Synchronisez la rubrique complète /api/note/");
+      const items = await orfeoAll(connection, "/api/note/?page_size=1000");
+      const { reconcileOrfeoNotes } = await import("./orfeo-notes-sync");
+      await reconcileOrfeoNotes(supabase, userId, data.id, items);
+      return { resource, total: items.length };
+    }
     let next: string | null = start.toString();
     let total = 0;
     for (let page = 0; next && page < 500; page++) {
