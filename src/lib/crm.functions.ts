@@ -243,20 +243,20 @@ export const getContactDetail = createServerFn({ method: "POST" })
     const cf = (contact.custom_fields ?? {}) as Record<string, unknown>;
     const sid = String(cf["orfeo_structure_id"] ?? "").trim();
     const sname = String(cf["structure"] ?? "").trim() || ((contact.tags ?? []) as string[])[0] || "";
-    let colleagues: { id: string; email: string; first_name: string | null; last_name: string | null; phone: string | null; custom_fields: Record<string, string | number | boolean | null> }[] = [];
+    let colleagues: { id: string; email: string; first_name: string | null; last_name: string | null; phone: string | null; status: string; reason: string | null; custom_fields: Record<string, string | number | boolean | null> }[] = [];
     if (sid || sname) {
-      let cq = supabase.from("contacts").select("id, email, first_name, last_name, phone, custom_fields").eq("user_id", userId);
+      let cq = supabase.from("contacts").select("id, email, first_name, last_name, phone, status, reason, custom_fields").eq("user_id", userId);
       cq = sid ? cq.eq("custom_fields->>orfeo_structure_id", sid) : cq.eq("custom_fields->>structure", sname);
       const { data: col } = await cq.order("last_name", { nullsFirst: false }).limit(200);
       colleagues = (col ?? []) as typeof colleagues;
       if (!colleagues.length && sname) {
-        const { data: col2 } = await supabase.from("contacts").select("id, email, first_name, last_name, phone, custom_fields").eq("user_id", userId).contains("tags", [sname]).limit(200);
+        const { data: col2 } = await supabase.from("contacts").select("id, email, first_name, last_name, phone, status, reason, custom_fields").eq("user_id", userId).contains("tags", [sname]).limit(200);
         colleagues = (col2 ?? []) as typeof colleagues;
       }
     }
     return {
       contact,
-      colleagues: colleagues.length ? colleagues : [{ id: contact.id, email: contact.email, first_name: contact.first_name, last_name: contact.last_name, phone: contact.phone, custom_fields: cf as Record<string, string | number | boolean | null> }],
+      colleagues: colleagues.length ? colleagues : [{ id: contact.id, email: contact.email, first_name: contact.first_name, last_name: contact.last_name, phone: contact.phone, status: contact.status, reason: contact.reason, custom_fields: cf as Record<string, string | number | boolean | null> }],
       listName: list?.name ?? null,
       company: company ?? null,
       deals: deals ?? [],

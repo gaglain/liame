@@ -12,6 +12,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
 import { getContactDetail, addContactNote } from "@/lib/crm.functions";
+import { verifyContactIds } from "@/lib/verify.functions";
+import { emailStatusLabel } from "@/lib/email-status";
+import { MailCheck } from "lucide-react";
 import { MailCenter } from "@/components/MailCenter";
 import { OrfeoActivityCard } from "@/components/OrfeoActivityCard";
 import { TasksCard } from "@/components/TasksCard";
@@ -54,6 +57,12 @@ function ContactPage() {
     onSuccess: () => { setNote({ subject: "", notes: "" }); qc.invalidateQueries({ queryKey: ["contact", id] }); toast.success(fr ? "Note ajoutée" : "Note added"); },
     onError: (e) => toast.error((e as Error).message),
   });
+  const verify = useServerFn(verifyContactIds);
+  const verifyM = useMutation({
+    mutationFn: (ids: string[]) => verify({ data: { ids } }),
+    onSuccess: (r) => { qc.invalidateQueries({ queryKey: ["contact", id] }); toast.success(fr ? `${r.results.length} email(s) vérifié(s)` : `${r.results.length} email(s) verified`); },
+    onError: (e) => toast.error((e as Error).message),
+  });
   const dt = (s: string | null) => (s ? new Date(s).toLocaleString(locale) : "—");
 
   if (isLoading) return <AppShell><p className="text-muted-foreground">{fr ? "Chargement…" : "Loading…"}</p></AppShell>;
@@ -76,7 +85,10 @@ function ContactPage() {
             <h1 className="text-3xl font-semibold">{structure || name || c.email}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-primary">{structure ? "Structure" : fr ? "Contact" : "Contact"}</span>
-              <Badge variant="outline">{c.status}</Badge>
+              {(() => { const st = emailStatusLabel(c.status, c.reason, fr); return <Badge variant={st.variant} title={st.detail}>{st.label}{st.detail ? ` · ${st.detail}` : ""}</Badge>; })()}
+              <Button size="sm" variant="outline" disabled={verifyM.isPending} onClick={() => verifyM.mutate([c.id])}>
+                <MailCheck className="mr-1 h-4 w-4" />{verifyM.isPending ? (fr ? "Vérification…" : "Verifying…") : (fr ? "Vérifier l'email" : "Verify email")}
+              </Button>
               {c.in_crm && <Badge>CRM</Badge>}
             </div>
             {place && <p className="mt-2 text-sm text-muted-foreground">{place}</p>}
@@ -88,6 +100,11 @@ function ContactPage() {
         <div className="mt-4">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {fr ? "Contacts de la structure" : "Contacts in this organisation"} ({data.colleagues.length})
+            {data.colleagues.length > 1 && (
+              <Button size="sm" variant="link" className="ml-2 h-auto p-0 normal-case" disabled={verifyM.isPending} onClick={() => verifyM.mutate(data.colleagues.map((p) => p.id))}>
+                {fr ? "Vérifier tous les emails" : "Verify all emails"}
+              </Button>
+            )}
           </p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {data.colleagues.map((p) => {
@@ -102,6 +119,7 @@ function ContactPage() {
                     <p className="truncate font-medium">{pn}</p>
                     {role && <p className="truncate text-xs text-muted-foreground">{role}</p>}
                     <p className="truncate text-muted-foreground">{p.email}{p.phone ? ` · ${p.phone}` : ""}</p>
+                    {(() => { const st = emailStatusLabel(p.status, p.reason, fr); return <Badge variant={st.variant} className="mt-1" title={st.detail}>{st.label}</Badge>; })()}
                   </div>
                 </Link>
               );

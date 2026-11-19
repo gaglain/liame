@@ -366,3 +366,26 @@ export const purgeAllContacts = createServerFn({ method: "POST" })
     await cleanupEmptyLists(context.supabase, context.userId);
     return { deleted: deleted?.length ?? 0 };
   });
+
+/** Verify specific contacts (e.g. from a contact page) and store the result on each contact. */
+export const verifyContactIds = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ ids: z.array(z.string().uuid()).min(1).max(200) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: rows, error } = await supabase.from("contacts").select("id, email").eq("user_id", userId).in("id", data.ids);
+    if (error) throw new Error(error.message);
+    const cache = new Map<string, boolean>();
+    const now = new Date().toISOString();
+    const out: { id: string; status: string; reason: string }[] = [];
+    for (const c of rows ?? []) {
+      const r = await verifyOne(c.email, cache);
+      const { error: upErr } = await supabase.from("contacts").update({
+        status: r.status, score: r.score, reason: r.reason, is_disposable: r.is_disposable,
+        is_role_account: r.is_role_account, mx_found: r.mx_found, verified_at: now,
+      }).eq("id", c.id).eq("user_id", userId);
+      if (upErr) throw new Error(upErr.message);
+      out.push({ id: c.id, status: r.status, reason: r.reason });
+    }
+    return { results: out };
+  });
