@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { ORFEO_NOTE_EDIT_ERROR, orfeoNotePath } from "./orfeo-note-rules";
 
 /**
  * Features built on synced Orfeo data (orfeo_records): places of contacts,
@@ -266,7 +267,7 @@ async function orfeoConn(supabase: any, userId: string) {
   return data;
 }
 
-async function orfeoWrite(conn: any, method: "POST" | "PATCH", path: string, body: unknown) {
+async function orfeoWrite(conn: any, method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) {
   const { callConnection, shortReason } = await import("./integrations.functions");
   const r = await callConnection(conn, `${new URL(conn.base_url).origin}${path}`, "token", undefined, { method, body });
   if (!r.ok) {
@@ -414,15 +415,25 @@ export const updateOrfeoTask = createServerFn({ method: "POST" })
 export const updateOrfeoNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ noteId: z.string().regex(/^\d+$/), content: z.string().trim().min(1).max(4000) }).parse(i))
+  .handler(async () => {
+    throw new Error(ORFEO_NOTE_EDIT_ERROR);
+  });
+
+export const deleteOrfeoNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ noteId: z.string().regex(/^\d+$/) }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const conn = await orfeoConn(supabase, userId);
-    const link = await recordLink(supabase, userId, "note", data.noteId);
-    const updated = await orfeoWrite(conn, "PATCH", `/api/note/${data.noteId}/`, {
-      ...link,
-      content: data.content.replace(/[<>&]/g, (m) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[m]!).replace(/\n/g, "<br>"),
-    });
-    await storeRecord(supabase, userId, conn.id, "note", updated);
+    const { data: record, error } = await supabase.from("orfeo_records")
+      .select("id").eq("user_id", userId).eq("connection_id", conn.id)
+      .eq("resource", "note").eq("external_id", data.noteId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!record) throw new Error("Note Orfeo introuvable");
+    await orfeoWrite(conn, "DELETE", orfeoNotePath(data.noteId));
+    const { error: removalError } = await supabase.from("orfeo_records").delete()
+      .eq("id", record.id).eq("user_id", userId);
+    if (removalError) throw new Error("Note supprimée dans Orfeo ; relancez la synchronisation pour actualiser Liame.");
     return { ok: true };
   });
 

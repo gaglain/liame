@@ -1,4 +1,6 @@
 # Roadmap
 - [x] Modifier les tâches (app + Orfeo)
-- [x] Modifier les notes Orfeo (déjà importées/synchronisées)
+- [x] Retirer définitivement la modification de notes refusée par Orfeo
+- [x] Ajouter la suppression Orfeo avec confirmation ; aucun effacement réel de note utilisateur pendant les tests
+- [x] Vérifier la confidentialité Orfeo : champ is_private documenté, mais aucune confidentialité personnelle garantie par une clé partagée ; réglage laissé dans Orfeo
 - [x] Discussion façon Slack : #canaux, @mentions, liens, pièces jointes, messages privés
