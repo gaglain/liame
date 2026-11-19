@@ -240,8 +240,23 @@ export const getContactDetail = createServerFn({ method: "POST" })
     const last = history.map((h) => h.clicked_at ?? h.opened_at).filter(Boolean).sort().pop() ?? null;
     const recency = last ? Math.max(0, 1 - (Date.now() - new Date(last).getTime()) / (90 * 864e5)) : 0;
     const engagement = sent ? Math.round(40 * (opened / sent) + 40 * (clicked / sent) + 20 * recency) : 0;
+    const cf = (contact.custom_fields ?? {}) as Record<string, unknown>;
+    const sid = String(cf["orfeo_structure_id"] ?? "").trim();
+    const sname = String(cf["structure"] ?? "").trim() || ((contact.tags ?? []) as string[])[0] || "";
+    let colleagues: { id: string; email: string; first_name: string | null; last_name: string | null; phone: string | null; custom_fields: unknown }[] = [];
+    if (sid || sname) {
+      let cq = supabase.from("contacts").select("id, email, first_name, last_name, phone, custom_fields").eq("user_id", userId);
+      cq = sid ? cq.eq("custom_fields->>orfeo_structure_id", sid) : cq.eq("custom_fields->>structure", sname);
+      const { data: col } = await cq.order("last_name", { nullsFirst: false }).limit(200);
+      colleagues = col ?? [];
+      if (!colleagues.length && sname) {
+        const { data: col2 } = await supabase.from("contacts").select("id, email, first_name, last_name, phone, custom_fields").eq("user_id", userId).contains("tags", [sname]).limit(200);
+        colleagues = col2 ?? [];
+      }
+    }
     return {
       contact,
+      colleagues: colleagues.length ? colleagues : [{ id: contact.id, email: contact.email, first_name: contact.first_name, last_name: contact.last_name, phone: contact.phone, custom_fields: contact.custom_fields }],
       listName: list?.name ?? null,
       company: company ?? null,
       deals: deals ?? [],

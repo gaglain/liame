@@ -83,13 +83,29 @@ function ContactPage() {
           </div>
           <div className="flex flex-col items-end gap-2">
           <EditContactDialog contactId={c.id} init={{ first_name: c.first_name ?? "", last_name: c.last_name ?? "", phone: c.phone ?? "", structure, address: String(custom["adresse"] ?? ""), zipcode: String(custom["code_postal"] ?? ""), city: String(custom["ville"] ?? "") }} />
-          <div className="flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2">
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-accent font-semibold text-accent-foreground">{(name || c.email).slice(0, 1).toUpperCase()}</span>
-            <div className="text-sm">
-              <p className="font-medium">{name || c.email}</p>
-              <p className="text-muted-foreground">{c.email}{c.phone ? ` · ${c.phone}` : ""}</p>
-            </div>
           </div>
+        </div>
+        <div className="mt-4">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {fr ? "Contacts de la structure" : "Contacts in this organisation"} ({data.colleagues.length})
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {data.colleagues.map((p) => {
+              const pn = [p.first_name, p.last_name].filter(Boolean).join(" ") || p.email;
+              const role = String(((p.custom_fields ?? {}) as Record<string, unknown>)["fonction"] ?? "");
+              const current = p.id === c.id;
+              return (
+                <Link key={p.id} to="/contact/$id" params={{ id: p.id }}
+                  className={`flex items-center gap-3 rounded-md border bg-card px-3 py-2 transition-colors hover:border-primary ${current ? "border-primary ring-1 ring-primary" : "border-border"}`}>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent font-semibold text-accent-foreground">{pn.slice(0, 1).toUpperCase()}</span>
+                  <div className="min-w-0 text-sm">
+                    <p className="truncate font-medium">{pn}</p>
+                    {role && <p className="truncate text-xs text-muted-foreground">{role}</p>}
+                    <p className="truncate text-muted-foreground">{p.email}{p.phone ? ` · ${p.phone}` : ""}</p>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </div>
