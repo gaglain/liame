@@ -10,9 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
+import { ClassicEditor } from "@/components/email/ClassicEditor";
+import { Attachments } from "@/components/email/Attachments";
 import { listQuickTemplates, saveQuickTemplate, deleteQuickTemplate } from "@/lib/quick-templates.functions";
 import { createOrfeoSpectacle } from "@/lib/orfeo.functions";
 
@@ -140,17 +141,15 @@ function TemplatesPage() {
       </div>
 
       <Dialog open={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
           <DialogHeader><DialogTitle>{draft?.id ? (fr ? "Modifier le modèle" : "Edit template") : (fr ? "Nouveau modèle" : "New template")}</DialogTitle></DialogHeader>
           {draft && <div className="space-y-3">
             <div><Label>{fr ? "Nom" : "Name"}</Label><Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
             <div><Label>{fr ? "Lié à" : "Linked to"}</Label><LinkSelect value={draft.link} onChange={(v) => setDraft({ ...draft, link: v })} all={fr ? "Aucun lien" : "None"} /></div>
             <div><Label>{fr ? "Objet" : "Subject"}</Label><Input value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} /></div>
-            <div><Label>{fr ? "Texte (HTML accepté)" : "Body (HTML allowed)"}</Label><Textarea rows={10} value={draft.html} onChange={(e) => setDraft({ ...draft, html: e.target.value })} /></div>
-            {draft.attachments.length > 0 && <div className="flex flex-wrap gap-1">{draft.attachments.map((a) => (
-              <Badge key={a.path} variant="outline" className="gap-1"><Paperclip className="h-3 w-3" />{a.name}
-                <button type="button" aria-label="x" onClick={() => setDraft({ ...draft, attachments: draft.attachments.filter((x) => x.path !== a.path) })}>×</button></Badge>))}</div>}
-            <p className="text-xs text-muted-foreground">{fr ? "Pour ajouter des pièces jointes, écrivez un email dans la Messagerie puis « Enregistrer comme modèle »." : "To add attachments, compose an email and use “Save as template”."}</p>
+            <div><Label>{fr ? "Contenu" : "Content"}</Label>
+              <ClassicEditor key={draft.id ?? "new"} html={draft.html} onChange={(h) => setDraft((d) => d && { ...d, html: h })} locale={fr ? "fr" : "en"} /></div>
+            <Attachments items={draft.attachments} onChange={(a) => setDraft((d) => d && { ...d, attachments: a })} locale={fr ? "fr" : "en"} />
           </div>}
           <DialogFooter><Button variant="outline" onClick={() => setDraft(null)}>{fr ? "Annuler" : "Cancel"}</Button><Button disabled={busy} onClick={onSave}>{fr ? "Enregistrer" : "Save"}</Button></DialogFooter>
         </DialogContent>

@@ -5,6 +5,7 @@ const TOOLS = [
   { cmd: "bold", label: "B", className: "font-bold" },
   { cmd: "italic", label: "I", className: "italic" },
   { cmd: "underline", label: "U", className: "underline" },
+  { cmd: "strikeThrough", label: "S", className: "line-through" },
   { cmd: "insertUnorderedList", label: "• —" },
   { cmd: "insertOrderedList", label: "1." },
   { cmd: "justifyLeft", label: "⯇" },
@@ -61,6 +62,24 @@ export function ClassicEditor({
           <option value="P">{fr ? "Paragraphe" : "Paragraph"}</option>
           <option value="BLOCKQUOTE">{fr ? "Citation" : "Quote"}</option>
         </select>
+        <select className="h-8 rounded-md border border-border bg-card px-2 text-sm" defaultValue=""
+          onChange={(e) => { if (e.target.value) run("fontName", e.target.value); }} aria-label={fr ? "Police" : "Font"}>
+          <option value="">{fr ? "Police" : "Font"}</option>
+          {["Helvetica", "Arial", "Georgia", "Times New Roman", "Verdana", "Courier New"].map((f) => <option key={f} value={f}>{f}</option>)}
+        </select>
+        <select className="h-8 rounded-md border border-border bg-card px-2 text-sm" defaultValue=""
+          onChange={(e) => { if (e.target.value) run("fontSize", e.target.value); }} aria-label={fr ? "Taille" : "Size"}>
+          <option value="">{fr ? "Taille" : "Size"}</option>
+          {[["1", "8pt"], ["2", "10pt"], ["3", "12pt"], ["4", "14pt"], ["5", "18pt"], ["6", "24pt"], ["7", "36pt"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <input
+          type="color"
+          className="h-8 w-10 rounded-md border border-border bg-card"
+          onChange={(e) => run("hiliteColor", e.target.value)}
+          defaultValue="#ffff00"
+          aria-label={fr ? "Surlignage" : "Highlight"}
+          title={fr ? "Surlignage" : "Highlight"}
+        />
         <input
           type="color"
           className="h-8 w-10 rounded-md border border-border bg-card"
