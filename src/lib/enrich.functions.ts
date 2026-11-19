@@ -332,7 +332,11 @@ export const getEnrichment = createServerFn({ method: "GET" })
       .limit(1000);
 
     if (data.listId) query = query.eq("list_id", data.listId);
-    if (data.search) query = query.ilike("email", `%${data.search}%`);
+    if (data.search) {
+      for (const w of data.search.replace(/[,()%*]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 8)) {
+        query = query.ilike("search_text", `%${w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()}%`);
+      }
+    }
 
     const { data: rows, error } = await query;
     if (error) throw new Error(error.message);
