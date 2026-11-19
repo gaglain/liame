@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { listMailMessages, sendContactEmail } from "@/lib/mail.functions";
 import { searchCrmContacts } from "@/lib/crm.functions";
+import { listQuickTemplates, saveQuickTemplate } from "@/lib/quick-templates.functions";
 import { ClassicEditor } from "@/components/email/ClassicEditor";
 import { Attachments, type Attachment } from "@/components/email/Attachments";
 
@@ -70,8 +71,10 @@ function RecipientField({ fr, label, value, onChange }: { fr: boolean; label: st
   );
 }
 
-export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", contactId, mailboxes }: {
-  fr: boolean; open: boolean; onOpenChange: (o: boolean) => void; to?: string; contactId?: string; mailboxes: Mb[];
+export type Suggestion = { email: string; name: string };
+
+export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", contactId, mailboxes, suggestions = [] }: {
+  fr: boolean; open: boolean; onOpenChange: (o: boolean) => void; to?: string; contactId?: string; mailboxes: Mb[]; suggestions?: Suggestion[];
 }) {
   const qc = useQueryClient();
   const send = useServerFn(sendContactEmail);
@@ -85,6 +88,42 @@ export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", conta
   const [mailboxId, setMailboxId] = useState("");
   const [editorKey, setEditorKey] = useState(0);
   useEffect(() => { if (open) setTo(initialTo ? [initialTo.toLowerCase()] : []); }, [open, initialTo]);
+  const fetchTpl = useServerFn(listQuickTemplates);
+  const saveTpl = useServerFn(saveQuickTemplate);
+  const tplQ = useQuery({ queryKey: ["quick-templates"], queryFn: () => fetchTpl(), enabled: open });
+  const [tplFilter, setTplFilter] = useState("");
+  const [tplId, setTplId] = useState("");
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [tplName, setTplName] = useState("");
+  const [tplLink, setTplLink] = useState("");
+  const tplData = tplQ.data;
+  const visibleTpls = (tplData?.templates ?? []).filter((t) => !tplFilter || t.list_id === tplFilter || t.orfeo_record_id === tplFilter);
+  const linkLabel = (t: { list_id: string | null; orfeo_record_id: string | null }) =>
+    tplData?.lists.find((l) => l.id === t.list_id)?.name ?? tplData?.targets.find((r) => r.id === t.orfeo_record_id)?.label ?? "";
+  const applyTpl = (id: string) => {
+    setTplId(id);
+    const t = tplData?.templates.find((x) => x.id === id);
+    if (!t) return;
+    setSubject(t.subject); setBody(t.html_body); setFiles(t.attachments); setEditorKey((k) => k + 1);
+  };
+  const saveM = useMutation({
+    mutationFn: () => {
+      const isList = tplData?.lists.some((l) => l.id === tplLink);
+      return saveTpl({ data: { name: tplName, subject, html: body, attachments: files, listId: isList ? tplLink : null, orfeoRecordId: tplLink && !isList ? tplLink : null } });
+    },
+    onSuccess: (r) => { toast.success(fr ? "Modèle enregistré" : "Template saved"); setSaveOpen(false); setTplId(r.id); qc.invalidateQueries({ queryKey: ["quick-templates"] }); },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  const linkOptions = (
+    <>
+      {(tplData?.lists.length ?? 0) > 0 && <optgroup label={fr ? "Listes de diffusion" : "Mailing lists"}>{tplData!.lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</optgroup>}
+      {[["spectacle", fr ? "Spectacles" : "Shows"], ["ensemble", fr ? "Artistes / ensembles" : "Artists"]].map(([k, lbl]) => {
+        const items = (tplData?.targets ?? []).filter((r) => r.kind === k);
+        return items.length ? <optgroup key={k} label={lbl}>{items.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</optgroup> : null;
+      })}
+    </>
+  );
+  const freeSuggestions = suggestions.filter((x) => !to.includes(x.email) && !cc.includes(x.email) && !bcc.includes(x.email));
   const plain = body.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
   const m = useMutation({
     mutationFn: () => send({ data: {
@@ -115,6 +154,27 @@ export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", conta
             <div className="flex-1"><RecipientField fr={fr} label={fr ? "À" : "To"} value={to} onChange={setTo} /></div>
             {!showCc && <Button type="button" variant="ghost" size="sm" className="mt-1" onClick={() => setShowCc(true)}>{fr ? "Cc / Cci" : "Cc / Bcc"}</Button>}
           </div>
+          {freeSuggestions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 text-xs">
+              <span className="text-muted-foreground">{fr ? "Même structure :" : "Same organisation:"}</span>
+              {freeSuggestions.map((x) => (
+                <span key={x.email} className="inline-flex items-center overflow-hidden rounded border border-border">
+                  <button type="button" className="px-2 py-0.5 hover:bg-muted" title={x.email} onClick={() => setTo([...to, x.email])}>+ {x.name !== x.email ? `${x.name} · ` : ""}{x.email}</button>
+                  <button type="button" className="border-l border-border px-1.5 py-0.5 text-muted-foreground hover:bg-muted" onClick={() => { setShowCc(true); setCc([...cc, x.email]); }}>Cc</button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <select aria-label={fr ? "Filtrer les modèles" : "Filter templates"} className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={tplFilter} onChange={(e) => setTplFilter(e.target.value)}>
+              <option value="">{fr ? "Tous les modèles" : "All templates"}</option>
+              {linkOptions}
+            </select>
+            <select aria-label={fr ? "Modèle" : "Template"} className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={tplId} onChange={(e) => applyTpl(e.target.value)}>
+              <option value="">{fr ? `Choisir un modèle (${visibleTpls.length})` : `Pick a template (${visibleTpls.length})`}</option>
+              {visibleTpls.map((t) => <option key={t.id} value={t.id}>{t.name}{linkLabel(t) ? ` — ${linkLabel(t)}` : ""}{t.attachments.length ? ` · 📎${t.attachments.length}` : ""}</option>)}
+            </select>
+          </div>
           {showCc && <>
             <RecipientField fr={fr} label="Cc" value={cc} onChange={setCc} />
             <RecipientField fr={fr} label={fr ? "Cci" : "Bcc"} value={bcc} onChange={setBcc} />
@@ -122,9 +182,24 @@ export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", conta
           <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={fr ? "Objet" : "Subject"} />
           <ClassicEditor key={editorKey} html={body} onChange={setBody} locale={fr ? "fr" : "en"} />
           <Attachments items={files} onChange={setFiles} locale={fr ? "fr" : "en"} />
-          <Button disabled={!to.length || !subject.trim() || !plain || m.isPending} onClick={() => m.mutate()}>
-            {m.isPending ? "…" : fr ? "Envoyer" : "Send"}
-          </Button>
+          {saveOpen && (
+            <div className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-[1fr_1fr_auto]">
+              <Input value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder={fr ? "Nom du modèle" : "Template name"} />
+              <select aria-label={fr ? "Rattacher à" : "Link to"} className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={tplLink} onChange={(e) => setTplLink(e.target.value)}>
+                <option value="">{fr ? "Sans rattachement" : "Not linked"}</option>
+                {linkOptions}
+              </select>
+              <Button type="button" disabled={!tplName.trim() || saveM.isPending} onClick={() => saveM.mutate()}>{fr ? "Enregistrer" : "Save"}</Button>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={!to.length || !subject.trim() || !plain || m.isPending} onClick={() => m.mutate()}>
+              {m.isPending ? "…" : fr ? "Envoyer" : "Send"}
+            </Button>
+            <Button type="button" variant="outline" disabled={!plain} onClick={() => { setTplName(subject); setTplLink(tplFilter); setSaveOpen((v) => !v); }}>
+              {fr ? "Enregistrer comme modèle" : "Save as template"}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -149,7 +224,7 @@ function StatusBadges({ fr, item }: { fr: boolean; item: { status: string; track
   );
 }
 
-export function MailCenter({ fr, contactId, email, title }: { fr: boolean; contactId?: string; email?: string; title?: string }) {
+export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: boolean; contactId?: string; email?: string; title?: string; suggestions?: Suggestion[] }) {
   const list = useServerFn(listMailMessages);
   const [raw, setRaw] = useState("");
   const [q, setQ] = useState("");
@@ -263,7 +338,7 @@ export function MailCenter({ fr, contactId, email, title }: { fr: boolean; conta
           )}
         </DialogContent>
       </Dialog>
-      <ComposeEmail fr={fr} open={compose} onOpenChange={setCompose} to={current?.dir === "in" ? current.who : email ?? ""} {...(contactId ? { contactId } : {})} mailboxes={data?.mailboxes ?? []} />
+      <ComposeEmail fr={fr} open={compose} onOpenChange={setCompose} to={current?.dir === "in" ? current.who : email ?? ""} {...(contactId ? { contactId } : {})} mailboxes={data?.mailboxes ?? []} suggestions={suggestions ?? []} />
     </Card>
   );
 }

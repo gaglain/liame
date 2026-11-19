@@ -879,7 +879,9 @@ export type Database = {
           editor_mode: string
           html_body: string
           id: string
+          list_id: string | null
           name: string
+          orfeo_record_id: string | null
           preheader: string | null
           project_id: string | null
           subject: string
@@ -892,7 +894,9 @@ export type Database = {
           editor_mode?: string
           html_body?: string
           id?: string
+          list_id?: string | null
           name: string
+          orfeo_record_id?: string | null
           preheader?: string | null
           project_id?: string | null
           subject?: string
@@ -905,13 +909,29 @@ export type Database = {
           editor_mode?: string
           html_body?: string
           id?: string
+          list_id?: string | null
           name?: string
+          orfeo_record_id?: string | null
           preheader?: string | null
           project_id?: string | null
           subject?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "email_templates_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "contact_lists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_templates_orfeo_record_id_fkey"
+            columns: ["orfeo_record_id"]
+            isOneToOne: false
+            referencedRelation: "orfeo_records"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "email_templates_project_id_fkey"
             columns: ["project_id"]

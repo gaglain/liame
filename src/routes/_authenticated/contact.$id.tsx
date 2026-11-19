@@ -192,7 +192,8 @@ function ContactPage() {
         </Card>
       </div>
 
-      <MailCenter fr={fr} contactId={c.id} email={c.email} title={fr ? "Emails avec ce contact" : "Emails with this contact"} />
+      <MailCenter fr={fr} contactId={c.id} email={c.email} title={fr ? "Emails avec ce contact" : "Emails with this contact"}
+        suggestions={data.colleagues.filter((p) => p.id !== c.id).map((p) => ({ email: p.email, name: [p.first_name, p.last_name].filter(Boolean).join(" ") || p.email }))} />
 
       <TasksCard fr={fr} contactId={c.id} />
 
