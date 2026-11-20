@@ -13,6 +13,8 @@ export const ContactFilterRulesSchema = z.object({
   country: z.string().trim().max(120).default(""),
   role: z.string().trim().max(120).default(""),
   categoryOrTag: z.string().trim().max(120).default(""),
+  category: z.string().trim().max(120).default(""),
+  tag: z.string().trim().max(120).default(""),
   periods: z.array(z.number().int().min(1).max(12)).max(12).default([]),
   emailStatus: z.enum(["all", "valid", "not_invalid"]).default("all"),
   hasPhone: z.boolean().default(false),
@@ -32,6 +34,8 @@ export const EMPTY_CONTACT_FILTERS: ContactFilterRules = {
   country: "",
   role: "",
   categoryOrTag: "",
+  category: "",
+  tag: "",
   periods: [],
   emailStatus: "all",
   hasPhone: false,
@@ -56,6 +60,8 @@ export type OrfeoStructureMeta = {
   notes: string;
   periods: number[];
   name: string;
+  category: string;
+  tags: string[];
 };
 
 export function normalizeSearch(value: string): string {
@@ -84,12 +90,31 @@ export function extractStructureMeta(data: unknown): OrfeoStructureMeta {
   const periods = rawPeriods
     .map((p) => Number(p))
     .filter((n) => Number.isInteger(n) && n >= 1 && n <= 12);
+  const rawCat = obj["category"];
+  const category =
+    rawCat && typeof rawCat === "object" && typeof (rawCat as Record<string, unknown>)["name"] === "string"
+      ? String((rawCat as Record<string, unknown>)["name"]).trim()
+      : typeof rawCat === "string"
+        ? rawCat.trim()
+        : "";
+  const rawTags = Array.isArray(obj["tags"]) ? obj["tags"] : [];
+  const tags = rawTags
+    .map((t) =>
+      t && typeof t === "object" && typeof (t as Record<string, unknown>)["name"] === "string"
+        ? String((t as Record<string, unknown>)["name"]).trim()
+        : typeof t === "string"
+          ? t.trim()
+          : "",
+    )
+    .filter(Boolean);
   return {
     zipcode: typeof obj["zipcode"] === "string" ? obj["zipcode"].trim() : "",
     city: typeof obj["city"] === "string" ? obj["city"].trim() : "",
     notes: typeof obj["notes"] === "string" ? obj["notes"].trim() : "",
     name: typeof obj["name"] === "string" ? obj["name"].trim() : "",
     periods,
+    category,
+    tags,
   };
 }
 
@@ -142,6 +167,15 @@ export function matchesContactFilters(
     if (!rules.periods.some((m) => periods.includes(m))) return false;
   }
 
+  if (rules.category) {
+    if (normalizeSearch(structure?.category ?? "") !== normalizeSearch(rules.category)) return false;
+  }
+  if (rules.tag) {
+    const wanted = normalizeSearch(rules.tag);
+    const allTags = [...(structure?.tags ?? []), ...(contact.tags ?? [])].map(normalizeSearch);
+    if (!allTags.includes(wanted)) return false;
+  }
+
   const haystack = normalizeSearch(
     [
       contact.email,
@@ -156,6 +190,8 @@ export function matchesContactFilters(
       cfString(cf, "fonction"),
       cfString(cf, "categorie"),
       structure?.name ?? "",
+      structure?.category ?? "",
+      ...(structure?.tags ?? []),
       notes,
     ].join(" "),
   );

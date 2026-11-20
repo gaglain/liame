@@ -32,6 +32,8 @@ const sampleStructure: OrfeoStructureMeta = {
   notes: "Festival arts de la rue et musique en août",
   name: "Festival d'Été",
   periods: [7, 8],
+  category: "ASSO_FESTIVAL",
+  tags: ["FESTIVAL", "JEUNE_PUBLIC_OK"],
 };
 
 test("matches postal code prefix (code postal démarrant par)", () => {
@@ -78,6 +80,20 @@ test("matches category/tag and email status filters", () => {
       sampleStructure,
     ),
   ).toBe(true);
+  expect(
+    matchesContactFilters(
+      sampleContact,
+      { ...EMPTY_CONTACT_FILTERS, category: "ASSO_FESTIVAL", tag: "FESTIVAL" },
+      sampleStructure,
+    ),
+  ).toBe(true);
+  expect(
+    matchesContactFilters(
+      sampleContact,
+      { ...EMPTY_CONTACT_FILTERS, category: "SMAC" },
+      sampleStructure,
+    ),
+  ).toBe(false);
   expect(
     matchesContactFilters(
       { ...sampleContact, status: "invalid" },

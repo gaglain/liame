@@ -1,5 +1,6 @@
 import { orfeoAll, importOrfeoContacts, enrichFromOrfeo, type Connection } from "./integrations.functions";
 import { reconcileOrfeoNotes } from "./orfeo-notes-sync";
+import { syncOrfeoStructureDetailsBatch } from "./orfeo-structure-details.server";
 
 /** Orfeo resources copied into the app on every automatic sync. */
 export const ORFEO_SYNC_RESOURCES = [
@@ -12,6 +13,37 @@ export const ORFEO_SYNC_RESOURCES = [
 
 const labelOf = (it: Record<string, any>) =>
   String(it["name"] ?? it["title"] ?? it["label"] ?? it["value"] ?? [it["first_name"], it["last_name"]].filter(Boolean).join(" ") ?? it["pk"] ?? "").slice(0, 300);
+
+/** Preserve detail-only fields (category, tags, _detail_synced) when upserting structure list items. */
+async function mergeStructureDetails(
+  supabase: any,
+  userId: string,
+  items: Record<string, any>[],
+): Promise<Record<string, any>[]> {
+  const pks = items.map((it) => String(it["pk"] ?? it["id"] ?? "")).filter(Boolean);
+  if (pks.length === 0) return items;
+  const { data: existing } = await supabase
+    .from("orfeo_records")
+    .select("external_id, data")
+    .eq("user_id", userId)
+    .eq("resource", "structure")
+    .in("external_id", pks);
+  const prevByPk = new Map<string, Record<string, unknown>>();
+  for (const r of existing ?? []) {
+    if (r.data && typeof r.data === "object") prevByPk.set(String(r.external_id), r.data as Record<string, unknown>);
+  }
+  return items.map((it) => {
+    const prev = prevByPk.get(String(it["pk"] ?? it["id"] ?? ""));
+    if (!prev || !prev["_detail_synced"]) return it;
+    const unchanged = !it["update_date"] || prev["update_date"] === it["update_date"];
+    return {
+      ...it,
+      category: it["category"] ?? prev["category"] ?? null,
+      tags: it["tags"] ?? prev["tags"] ?? [],
+      ...(unchanged ? { _detail_synced: prev["_detail_synced"] } : {}),
+    };
+  });
+}
 
 export async function syncOrfeoConnection(supabase: any, conn: Connection & { id: string; user_id: string }) {
   const counts: Record<string, number> = {};
@@ -26,7 +58,9 @@ export async function syncOrfeoConnection(supabase: any, conn: Connection & { id
       }
       const now = new Date().toISOString();
       for (let i = 0; i < items.length; i += 500) {
-        const rows = items.slice(i, i + 500).filter((it) => it["pk"] != null || it["id"] != null).map((it) => ({
+        const slice = items.slice(i, i + 500).filter((it) => it["pk"] != null || it["id"] != null);
+        const prepared = resource === "structure" ? await mergeStructureDetails(supabase, conn.user_id, slice) : slice;
+        const rows = prepared.map((it) => ({
           user_id: conn.user_id, connection_id: conn.id, resource,
           external_id: String(it["pk"] ?? it["id"]), label: labelOf(it), data: it, synced_at: now,
         }));
@@ -76,7 +110,9 @@ export async function quickSyncOrfeoConnection(supabase: any, conn: Connection &
   const save = async (resource: string, items: Record<string, any>[]) => {
     const now = new Date().toISOString();
     for (let i = 0; i < items.length; i += 500) {
-      const rows = items.slice(i, i + 500).filter((it) => it["pk"] != null).map((it) => ({
+      const slice = items.slice(i, i + 500).filter((it) => it["pk"] != null);
+      const prepared = resource === "structure" ? await mergeStructureDetails(supabase, conn.user_id, slice) : slice;
+      const rows = prepared.map((it) => ({
         user_id: conn.user_id, connection_id: conn.id, resource, external_id: String(it["pk"]), label: labelOf(it), data: it, synced_at: now,
       }));
       const { error } = await supabase.from("orfeo_records").upsert(rows, { onConflict: "user_id,resource,external_id" });
@@ -97,6 +133,10 @@ export async function quickSyncOrfeoConnection(supabase: any, conn: Connection &
     await reconcileOrfeoNotes(supabase, conn.user_id, conn.id, items);
     counts['note'] = items.length;
   } catch (e) { errors.push(`note: ${(e as Error).message}`); }
+  try {
+    const d = await syncOrfeoStructureDetailsBatch(supabase, conn, { limit: 40 });
+    counts["structure_details"] = d.updated;
+  } catch (e) { errors.push(`structure_details: ${(e as Error).message}`); }
   const changed = QUICK_FILTERED.some((r) => (counts[r] ?? 0) > 0);
   let imported = 0;
   if (changed) {

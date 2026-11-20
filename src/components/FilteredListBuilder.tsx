@@ -1,5 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Filter, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import {
   createFilteredList,
   getListFilterOptions,
   previewFilteredContacts,
+  syncOrfeoCategoriesBatch,
 } from "@/lib/filtered-lists.functions";
 
 const MONTHS_FR = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
@@ -21,14 +22,33 @@ const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"
 export function FilteredListBuilder({ onCreated }: { onCreated: () => void }) {
   const { locale } = useI18n();
   const fr = locale === "fr";
+  const qc = useQueryClient();
   const loadOpts = useServerFn(getListFilterOptions);
   const runPreview = useServerFn(previewFilteredContacts);
   const runCreate = useServerFn(createFilteredList);
+  const syncCats = useServerFn(syncOrfeoCategoriesBatch);
 
   const [name, setName] = useState("");
   const [rules, setRules] = useState<ContactFilterRules>(EMPTY_CONTACT_FILTERS);
+  const [syncProgress, setSyncProgress] = useState<{ synced: number; total: number } | null>(null);
 
   const { data: opts } = useQuery({ queryKey: ["list-filter-options"], queryFn: () => loadOpts() });
+
+  const syncCatsMut = useMutation({
+    mutationFn: async () => {
+      for (let i = 0; i < 80; i += 1) {
+        const r = await syncCats();
+        setSyncProgress({ synced: r.total - r.remaining, total: r.total });
+        if (r.remaining === 0 || r.updated === 0) break;
+      }
+    },
+    onSettled: () => {
+      setSyncProgress(null);
+      qc.invalidateQueries({ queryKey: ["list-filter-options"] });
+    },
+    onSuccess: () => toast.success(fr ? "Catégories et mots-clés Orfeo synchronisés" : "Orfeo categories & tags synced"),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Error"),
+  });
 
   const previewMut = useMutation({
     mutationFn: () => runPreview({ data: rules }),
@@ -52,7 +72,7 @@ export function FilteredListBuilder({ onCreated }: { onCreated: () => void }) {
     patch({ periods: rules.periods.includes(m) ? rules.periods.filter((x) => x !== m) : [...rules.periods, m] });
 
   const months = fr ? MONTHS_FR : MONTHS_EN;
-  const catSuggestions = [...new Set([...(opts?.orfeoCategories ?? []), ...(opts?.orfeoTags ?? [])])];
+  const missingCats = (opts?.structuresTotal ?? 0) > (opts?.structuresSynced ?? 0);
 
   return (
     <Card style={{ boxShadow: "var(--shadow-card)" }}>
@@ -68,6 +88,20 @@ export function FilteredListBuilder({ onCreated }: { onCreated: () => void }) {
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
+        {missingCats && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
+            <span>
+              {fr
+                ? `Catégories & mots-clés Orfeo synchronisés : ${syncProgress ? syncProgress.synced : (opts?.structuresSynced ?? 0)} / ${opts?.structuresTotal ?? 0} structures.`
+                : `Orfeo categories & tags synced: ${syncProgress ? syncProgress.synced : (opts?.structuresSynced ?? 0)} / ${opts?.structuresTotal ?? 0} structures.`}
+            </span>
+            <Button size="sm" variant="outline" disabled={syncCatsMut.isPending} onClick={() => syncCatsMut.mutate()}>
+              {syncCatsMut.isPending
+                ? fr ? "Synchronisation…" : "Syncing…"
+                : fr ? "Synchroniser les catégories Orfeo" : "Sync Orfeo categories"}
+            </Button>
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Input
             placeholder={fr ? "Nom de la nouvelle liste *" : "New list name *"}
@@ -129,19 +163,26 @@ export function FilteredListBuilder({ onCreated }: { onCreated: () => void }) {
             value={rules.role}
             onChange={(e) => patch({ role: e.target.value })}
           />
-          <div>
-            <Input
-              list="orfeo-cats-tags"
-              placeholder={fr ? "Catégorie ou étiquette (ex. FESTIVAL, SMAC…)" : "Category or tag"}
-              value={rules.categoryOrTag}
-              onChange={(e) => patch({ categoryOrTag: e.target.value })}
-            />
-            <datalist id="orfeo-cats-tags">
-              {catSuggestions.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </div>
+          <select
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            value={rules.category}
+            onChange={(e) => patch({ category: e.target.value })}
+          >
+            <option value="">{fr ? "Toutes les catégories Orfeo" : "All Orfeo categories"}</option>
+            {(opts?.orfeoCategories ?? []).map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+          <select
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            value={rules.tag}
+            onChange={(e) => patch({ tag: e.target.value })}
+          >
+            <option value="">{fr ? "Tous les mots-clés / tags Orfeo" : "All Orfeo tags"}</option>
+            {(opts?.orfeoTags ?? []).map((t) => (
+              <option key={t} value={t}>{t}</option>
+            ))}
+          </select>
           <select
             className="h-10 rounded-md border border-input bg-background px-3 text-sm"
             value={rules.emailStatus}
@@ -228,6 +269,7 @@ export function FilteredListBuilder({ onCreated }: { onCreated: () => void }) {
                       <th className="py-1 pr-3">{fr ? "Structure" : "Structure"}</th>
                       <th className="py-1 pr-3">Email</th>
                       <th className="py-1 pr-3">{fr ? "CP / Ville" : "Postal / City"}</th>
+                      <th className="py-1 pr-3">{fr ? "Catégorie / Tags" : "Category / Tags"}</th>
                       <th className="py-1">{fr ? "Périodes" : "Periods"}</th>
                     </tr>
                   </thead>
@@ -237,6 +279,9 @@ export function FilteredListBuilder({ onCreated }: { onCreated: () => void }) {
                         <td className="py-1 pr-3 font-medium">{c.structure || c.name || "—"}</td>
                         <td className="py-1 pr-3 text-muted-foreground">{c.email}</td>
                         <td className="py-1 pr-3">{[c.postal, c.city].filter(Boolean).join(" ") || "—"}</td>
+                        <td className="py-1 pr-3 text-muted-foreground">
+                          {[c.category, ...c.tags].filter(Boolean).join(" · ") || "—"}
+                        </td>
                         <td className="py-1">
                           {c.periods.length > 0 ? (
                             <Badge variant="outline" className="text-[10px]">

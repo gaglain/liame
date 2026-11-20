@@ -56,7 +56,7 @@ export const getListFilterOptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const [{ contacts, structures }, { data: cats }, { data: otags }] = await Promise.all([
+    const [{ contacts, structures }, { data: cats }, { data: otags }, { count: detailsSynced }] = await Promise.all([
       loadContactsAndStructures(supabase, userId),
       supabase
         .from("orfeo_records")
@@ -70,6 +70,12 @@ export const getListFilterOptions = createServerFn({ method: "GET" })
         .eq("user_id", userId)
         .eq("resource", "entitytag")
         .order("label", { ascending: true }),
+      supabase
+        .from("orfeo_records")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("resource", "structure")
+        .not("data->>_detail_synced", "is", null),
     ]);
 
     const regions = new Set<string>();
@@ -98,6 +104,8 @@ export const getListFilterOptions = createServerFn({ method: "GET" })
       orfeoTags: (otags ?? []).map((r) => r.label).filter(Boolean),
       totalContacts: contacts.length,
       withPeriodsCount: withPeriods,
+      structuresTotal: structures.size,
+      structuresSynced: detailsSynced ?? 0,
     };
   });
 
@@ -114,6 +122,8 @@ export const previewFilteredContacts = createServerFn({ method: "POST" })
       postal: string;
       city: string;
       periods: number[];
+      category: string;
+      tags: string[];
       status: string;
     }[] = [];
 
@@ -135,6 +145,8 @@ export const previewFilteredContacts = createServerFn({ method: "POST" })
           postal: (typeof cf["code_postal"] === "string" && cf["code_postal"]) || st?.zipcode || "",
           city: (typeof cf["ville"] === "string" && cf["ville"]) || st?.city || "",
           periods: st?.periods ?? [],
+          category: st?.category ?? "",
+          tags: st?.tags ?? [],
           status: c.status,
         });
       }
@@ -214,4 +226,21 @@ export const refreshFilteredList = createServerFn({ method: "POST" })
       if (insErr) throw new Error(insErr.message);
     }
     return { count: ids.length };
+  });
+
+export const syncOrfeoCategoriesBatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: conn } = await supabaseAdmin
+      .from("api_connections")
+      .select("id, user_id, base_url, contacts_path, auth_scheme, auth_header, secret_ciphertext")
+      .eq("user_id", context.userId)
+      .eq("provider", "orfeo")
+      .not("secret_ciphertext", "is", null)
+      .limit(1)
+      .maybeSingle();
+    if (!conn) throw new Error("Aucune connexion Orfeo configurée");
+    const { syncOrfeoStructureDetailsBatch } = await import("@/lib/orfeo-structure-details.server");
+    return syncOrfeoStructureDetailsBatch(supabaseAdmin, conn, { limit: 80 });
   });
