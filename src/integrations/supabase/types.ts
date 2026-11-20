@@ -1040,6 +1040,7 @@ export type Database = {
           from_email: string
           from_name: string | null
           id: string
+          link_clicks: Json
           mailbox_id: string | null
           opened_at: string | null
           opens_count: number
@@ -1067,6 +1068,7 @@ export type Database = {
           from_email: string
           from_name?: string | null
           id?: string
+          link_clicks?: Json
           mailbox_id?: string | null
           opened_at?: string | null
           opens_count?: number
@@ -1094,6 +1096,7 @@ export type Database = {
           from_email?: string
           from_name?: string | null
           id?: string
+          link_clicks?: Json
           mailbox_id?: string | null
           opened_at?: string | null
           opens_count?: number

@@ -246,6 +246,13 @@
       "when": 1795113010331,
       "tag": "0034_profile_signature",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795168389684,
+      "tag": "0035_mail_link_clicks",
+      "breakpoints": true
     }
   ]
 }

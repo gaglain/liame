@@ -218,6 +218,41 @@ const STATUS_LABEL: Record<string, [string, string]> = {
   sent: ["Envoyé", "Sent"], delivered: ["Délivré", "Delivered"], opened: ["Ouvert", "Opened"], clicked: ["Cliqué", "Clicked"],
   failed: ["Échec", "Failed"], bounced: ["Rejeté", "Bounced"], complained: ["Signalé spam", "Spam report"], received: ["Reçu", "Received"],
 };
+type Track = { opened: string | null; clicked: string | null; opens: number; clicks: number; links: [string, number][] };
+/** Prospect interest from one email: clicks weigh more than opens, repeated activity raises the score. */
+export function interestScore(t: { opens: number; clicks: number; links: [string, number][] }) {
+  return Math.min(100, (t.opens > 0 ? 20 : 0) + Math.min(t.opens - 1, 5) * 4 * Number(t.opens > 0) + (t.clicks > 0 ? 40 : 0) + Math.min(t.clicks - 1, 5) * 4 * Number(t.clicks > 0) + Math.min(t.links.length, 4) * 5);
+}
+function interestLabel(score: number, fr: boolean): [string, "default" | "secondary" | "outline"] {
+  if (score >= 60) return [fr ? "🔥 Chaud" : "🔥 Hot", "default"];
+  if (score >= 20) return [fr ? "Tiède" : "Warm", "secondary"];
+  return [fr ? "Froid" : "Cold", "outline"];
+}
+function InterestBadge({ fr, t }: { fr: boolean; t: Track }) {
+  const [l, v] = interestLabel(interestScore(t), fr);
+  return <Badge variant={v} className="shrink-0">{l}</Badge>;
+}
+function TrackReport({ fr, t }: { fr: boolean; t: Track }) {
+  const score = interestScore(t);
+  const [l, v] = interestLabel(score, fr);
+  const d = (x: string | null) => x ? new Date(x).toLocaleString(fr ? "fr" : "en") : "—";
+  return (
+    <div className="rounded-md border border-border bg-muted/30 p-3">
+      <div className="mb-2 flex flex-wrap items-center gap-3">
+        <span className="font-medium">{fr ? "Rapport" : "Report"}</span>
+        <span>{fr ? "Ouvertures" : "Opens"} : <b>{t.opens}</b></span>
+        <span>{fr ? "Clics" : "Clicks"} : <b>{t.clicks}</b></span>
+        <span className="text-xs text-muted-foreground">{fr ? "1re ouverture" : "First open"} {d(t.opened)} · {fr ? "1er clic" : "First click"} {d(t.clicked)}</span>
+        <Badge variant={v}>{l} · {score}/100</Badge>
+      </div>
+      {t.links.length ? (
+        <table className="w-full text-xs"><thead><tr className="text-left text-muted-foreground"><th className="py-1">{fr ? "Lien cliqué" : "Link"}</th><th className="w-16 text-right">{fr ? "Clics" : "Clicks"}</th></tr></thead>
+          <tbody>{t.links.map(([u, n]) => <tr key={u} className="border-t border-border"><td className="max-w-0 truncate py-1"><a href={u} target="_blank" rel="noreferrer" className="text-primary underline">{u}</a></td><td className="text-right font-medium">{n}</td></tr>)}</tbody></table>
+      ) : <p className="text-xs text-muted-foreground">{t.clicks ? (fr ? "Clics enregistrés avant le détail par lien." : "Clicks recorded before per-link detail.") : (fr ? "Aucun lien cliqué pour l'instant." : "No link clicked yet.")}</p>}
+    </div>
+  );
+}
+
 function StatusBadges({ fr, item }: { fr: boolean; item: { status: string; track?: { delivered: string | null; opened: string | null; clicked: string | null; bounced: string | null } | undefined } }) {
   const lbl = (k: string) => (STATUS_LABEL[k] ? STATUS_LABEL[k][fr ? 0 : 1] : k);
   const t = item.track;
@@ -249,13 +284,13 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
     placeholderData: keepPreviousData,
   });
 
-  type Item = { key: string; dir: "in" | "out"; kind: "mail" | "campaign"; who: string; from: string; subject: string; date: string; status: string; html?: string | null; text?: string | null; error?: string | null; extra?: string; track?: { delivered: string | null; opened: string | null; clicked: string | null; bounced: string | null; opens: number; clicks: number } };
+  type Item = { key: string; dir: "in" | "out"; kind: "mail" | "campaign"; who: string; from: string; subject: string; date: string; status: string; html?: string | null; text?: string | null; error?: string | null; extra?: string; track?: { delivered: string | null; opened: string | null; clicked: string | null; bounced: string | null; opens: number; clicks: number; links: [string, number][] } };
   const items: Item[] = [
     ...(data?.rows ?? []).map((r) => ({
       key: r.id, dir: r.direction as "in" | "out", kind: "mail" as const, who: r.direction === "in" ? r.from_email : r.to_email,
       from: r.from_email, subject: r.subject, date: r.created_at, status: r.status, html: r.body_html, text: r.body_text, error: r.error,
       extra: r.source === "inbound" || r.source === "imap" ? (r.direction === "out" ? (fr ? "envoyé hors de l'app (Orfeo, webmail…)" : "sent outside the app") : fr ? "reçu" : "received") : r.source === "form" ? (fr ? "email automatique du formulaire" : "form auto-reply") : fr ? "envoyé depuis l'app" : "sent from app",
-      ...((r.source === "app" || r.source === "form") ? { track: { delivered: r.delivered_at, opened: r.opened_at, clicked: r.clicked_at, bounced: r.bounced_at, opens: r.opens_count, clicks: r.clicks_count } } : {}),
+      ...((r.source === "app" || r.source === "form") ? { track: { delivered: r.delivered_at, opened: r.opened_at, clicked: r.clicked_at, bounced: r.bounced_at, opens: r.opens_count, clicks: r.clicks_count, links: Object.entries((r.link_clicks ?? {}) as Record<string, number>).sort((a, b) => b[1] - a[1]) } } : {}),
     })),
     ...(data?.campaigns ?? []).map((c) => ({
       key: `c-${c.id}`, dir: "out" as const, kind: "campaign" as const, who: c.email, from: "", subject: c.subject, date: c.sent_at ?? "",
@@ -306,6 +341,7 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
                     <p className="truncate text-xs text-muted-foreground">{i.extra}{i.from && i.dir === "out" ? ` · ${fr ? "depuis" : "from"} ${i.from}` : ""}{i.error ? ` · ${i.error}` : ""}</p>
                   </div>
                   <StatusBadges fr={fr} item={i} />
+                  {i.track && <InterestBadge fr={fr} t={i.track} />}
                   <span className="shrink-0 text-xs text-muted-foreground">{i.date ? new Date(i.date).toLocaleString(fr ? "fr" : "en") : ""}</span>
                 </button>
               </li>
@@ -332,6 +368,7 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
                 {fr ? "Ouvert" : "Opened"} : {current.track.opened ? `${new Date(current.track.opened).toLocaleString(fr ? "fr" : "en")} (${current.track.opens}×)` : (fr ? "non" : "no")} ·{" "}
                 {fr ? "Cliqué" : "Clicked"} : {current.track.clicked ? `${new Date(current.track.clicked).toLocaleString(fr ? "fr" : "en")} (${current.track.clicks}×)` : (fr ? "non" : "no")}
               </p>}
+              {current.track && <TrackReport fr={fr} t={current.track} />}
               {current.html ? (
                 <iframe title="email" sandbox="" srcDoc={current.html} className="h-[60vh] w-full rounded-md border border-border bg-background" />
               ) : current.text ? (

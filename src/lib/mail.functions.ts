@@ -85,7 +85,7 @@ export const listMailMessages = createServerFn({ method: "POST" })
     const size = 50;
     const sel = (s: string): string => s;
     let q = supabase.from("mail_messages")
-      .select(sel("id, contact_id, mailbox_id, direction, source, from_email, from_name, to_email, subject, body_html, body_text, status, error, created_at, delivered_at, bounced_at, opened_at, clicked_at, opens_count, clicks_count"), { count: "exact" })
+      .select(sel("id, contact_id, mailbox_id, direction, source, from_email, from_name, to_email, subject, body_html, body_text, status, error, created_at, delivered_at, bounced_at, opened_at, clicked_at, opens_count, clicks_count, link_clicks"), { count: "exact" })
       .eq("user_id", userId);
     if (data.direction !== "all") q = q.eq("direction", data.direction);
     if (data.mailboxId) q = q.eq("mailbox_id", data.mailboxId);
@@ -97,7 +97,7 @@ export const listMailMessages = createServerFn({ method: "POST" })
     const { data: rows, count, error } = await q
       .order("created_at", { ascending: false })
       .range(data.page * size, data.page * size + size - 1)
-      .returns<{ id: string; contact_id: string | null; mailbox_id: string | null; direction: string; source: string; from_email: string; from_name: string | null; to_email: string; subject: string; body_html: string | null; body_text: string | null; status: string; error: string | null; created_at: string; delivered_at: string | null; bounced_at: string | null; opened_at: string | null; clicked_at: string | null; opens_count: number; clicks_count: number }[]>();
+      .returns<{ id: string; contact_id: string | null; mailbox_id: string | null; direction: string; source: string; from_email: string; from_name: string | null; to_email: string; subject: string; body_html: string | null; body_text: string | null; status: string; error: string | null; created_at: string; delivered_at: string | null; bounced_at: string | null; opened_at: string | null; clicked_at: string | null; opens_count: number; clicks_count: number; link_clicks: Record<string, number> | null }[]>();
     if (error) throw new Error(error.message);
 
     let campaigns: { id: string; email: string; status: string; sent_at: string | null; opened_at: string | null; clicked_at: string | null; subject: string; name: string }[] = [];
