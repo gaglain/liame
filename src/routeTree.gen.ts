@@ -44,6 +44,8 @@ import { Route as FSlugRouteImport } from './routes/f.$slug'
 import { Route as AuthenticatedCampaignIdRouteImport } from './routes/_authenticated/campaign.$id'
 import { Route as AuthenticatedContactIdRouteImport } from './routes/_authenticated/contact.$id'
 import { Route as ApiPublicCronDispatchEmailsRouteImport } from './routes/api/public/cron/dispatch-emails'
+import { Route as ApiPublicCronRunSequencesRouteImport } from './routes/api/public/cron/run-sequences'
+import { Route as ApiPublicCronRunWarmupRouteImport } from './routes/api/public/cron/run-warmup'
 import { Route as ApiPublicCronSyncImapRouteImport } from './routes/api/public/cron/sync-imap'
 import { Route as ApiPublicCronSyncOrfeoRouteImport } from './routes/api/public/cron/sync-orfeo'
 import { Route as ApiPublicCronSyncOrfeoQuickRouteImport } from './routes/api/public/cron/sync-orfeo-quick'
@@ -232,6 +234,17 @@ const ApiPublicCronDispatchEmailsRoute =
     path: '/api/public/cron/dispatch-emails',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronRunSequencesRoute =
+  ApiPublicCronRunSequencesRouteImport.update({
+    id: '/api/public/cron/run-sequences',
+    path: '/api/public/cron/run-sequences',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicCronRunWarmupRoute = ApiPublicCronRunWarmupRouteImport.update({
+  id: '/api/public/cron/run-warmup',
+  path: '/api/public/cron/run-warmup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCronSyncImapRoute = ApiPublicCronSyncImapRouteImport.update({
   id: '/api/public/cron/sync-imap',
   path: '/api/public/cron/sync-imap',
@@ -304,6 +317,8 @@ export interface FileRoutesByFullPath {
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/cron/run-sequences': typeof ApiPublicCronRunSequencesRoute
+  '/api/public/cron/run-warmup': typeof ApiPublicCronRunWarmupRoute
   '/api/public/cron/sync-imap': typeof ApiPublicCronSyncImapRoute
   '/api/public/cron/sync-orfeo': typeof ApiPublicCronSyncOrfeoRoute
   '/api/public/cron/sync-orfeo-quick': typeof ApiPublicCronSyncOrfeoQuickRoute
@@ -347,6 +362,8 @@ export interface FileRoutesByTo {
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/cron/run-sequences': typeof ApiPublicCronRunSequencesRoute
+  '/api/public/cron/run-warmup': typeof ApiPublicCronRunWarmupRoute
   '/api/public/cron/sync-imap': typeof ApiPublicCronSyncImapRoute
   '/api/public/cron/sync-orfeo': typeof ApiPublicCronSyncOrfeoRoute
   '/api/public/cron/sync-orfeo-quick': typeof ApiPublicCronSyncOrfeoQuickRoute
@@ -392,6 +409,8 @@ export interface FileRoutesById {
   '/_authenticated/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/_authenticated/contact/$id': typeof AuthenticatedContactIdRoute
   '/api/public/cron/dispatch-emails': typeof ApiPublicCronDispatchEmailsRoute
+  '/api/public/cron/run-sequences': typeof ApiPublicCronRunSequencesRoute
+  '/api/public/cron/run-warmup': typeof ApiPublicCronRunWarmupRoute
   '/api/public/cron/sync-imap': typeof ApiPublicCronSyncImapRoute
   '/api/public/cron/sync-orfeo': typeof ApiPublicCronSyncOrfeoRoute
   '/api/public/cron/sync-orfeo-quick': typeof ApiPublicCronSyncOrfeoQuickRoute
@@ -437,6 +456,8 @@ export interface FileRouteTypes {
     | '/campaign/$id'
     | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/cron/run-sequences'
+    | '/api/public/cron/run-warmup'
     | '/api/public/cron/sync-imap'
     | '/api/public/cron/sync-orfeo'
     | '/api/public/cron/sync-orfeo-quick'
@@ -480,6 +501,8 @@ export interface FileRouteTypes {
     | '/campaign/$id'
     | '/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/cron/run-sequences'
+    | '/api/public/cron/run-warmup'
     | '/api/public/cron/sync-imap'
     | '/api/public/cron/sync-orfeo'
     | '/api/public/cron/sync-orfeo-quick'
@@ -524,6 +547,8 @@ export interface FileRouteTypes {
     | '/_authenticated/campaign/$id'
     | '/_authenticated/contact/$id'
     | '/api/public/cron/dispatch-emails'
+    | '/api/public/cron/run-sequences'
+    | '/api/public/cron/run-warmup'
     | '/api/public/cron/sync-imap'
     | '/api/public/cron/sync-orfeo'
     | '/api/public/cron/sync-orfeo-quick'
@@ -540,6 +565,8 @@ export interface RootRouteChildren {
   PendingRoute: typeof PendingRoute
   FSlugRoute: typeof FSlugRoute
   ApiPublicCronDispatchEmailsRoute: typeof ApiPublicCronDispatchEmailsRoute
+  ApiPublicCronRunSequencesRoute: typeof ApiPublicCronRunSequencesRoute
+  ApiPublicCronRunWarmupRoute: typeof ApiPublicCronRunWarmupRoute
   ApiPublicCronSyncImapRoute: typeof ApiPublicCronSyncImapRoute
   ApiPublicCronSyncOrfeoRoute: typeof ApiPublicCronSyncOrfeoRoute
   ApiPublicCronSyncOrfeoQuickRoute: typeof ApiPublicCronSyncOrfeoQuickRoute
@@ -796,6 +823,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronDispatchEmailsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/run-sequences': {
+      id: '/api/public/cron/run-sequences'
+      path: '/api/public/cron/run-sequences'
+      fullPath: '/api/public/cron/run-sequences'
+      preLoaderRoute: typeof ApiPublicCronRunSequencesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cron/run-warmup': {
+      id: '/api/public/cron/run-warmup'
+      path: '/api/public/cron/run-warmup'
+      fullPath: '/api/public/cron/run-warmup'
+      preLoaderRoute: typeof ApiPublicCronRunWarmupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/sync-imap': {
       id: '/api/public/cron/sync-imap'
       path: '/api/public/cron/sync-imap'
@@ -922,6 +963,8 @@ const rootRouteChildren: RootRouteChildren = {
   PendingRoute: PendingRoute,
   FSlugRoute: FSlugRoute,
   ApiPublicCronDispatchEmailsRoute: ApiPublicCronDispatchEmailsRoute,
+  ApiPublicCronRunSequencesRoute: ApiPublicCronRunSequencesRoute,
+  ApiPublicCronRunWarmupRoute: ApiPublicCronRunWarmupRoute,
   ApiPublicCronSyncImapRoute: ApiPublicCronSyncImapRoute,
   ApiPublicCronSyncOrfeoRoute: ApiPublicCronSyncOrfeoRoute,
   ApiPublicCronSyncOrfeoQuickRoute: ApiPublicCronSyncOrfeoQuickRoute,

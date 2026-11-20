@@ -18,3 +18,4 @@
 - Orfeo note edits fail safely without an outbound write; deletion targets an owned connection's mirrored note and removes the mirror only after upstream success — why: rejected edits and failed deletes must not produce misleading local changes.
 - Do not equate Orfeo's API-key-owner private notes with Liame-user privacy — why: a shared integration key does not establish individual authorship or access isolation.
 - Chat creation derives ownership from the current authenticated user and grants approved creators direct SELECT on their own channel rows — why: insert-returning cannot rely on a helper querying a row still being inserted.
+- Smart sequences (/api/public/cron/run-sequences) and peer-to-peer mailbox warm-up (/api/public/cron/run-warmup) run via managed HTTP schedules using sequence_enrollments and warmup_plans — why: serverless workers are stateless and warm-up exchanges only run across the user's own connected mailboxes.

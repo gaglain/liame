@@ -1567,6 +1567,66 @@ export type Database = {
         }
         Relationships: []
       }
+      sequence_enrollments: {
+        Row: {
+          contact_id: string
+          current_step: number
+          email: string
+          enrolled_at: string
+          id: string
+          last_mailbox_id: string | null
+          next_run_at: string
+          sequence_id: string
+          status: string
+          stopped_reason: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          contact_id: string
+          current_step?: number
+          email: string
+          enrolled_at?: string
+          id?: string
+          last_mailbox_id?: string | null
+          next_run_at?: string
+          sequence_id: string
+          status?: string
+          stopped_reason?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          contact_id?: string
+          current_step?: number
+          email?: string
+          enrolled_at?: string
+          id?: string
+          last_mailbox_id?: string | null
+          next_run_at?: string
+          sequence_id?: string
+          status?: string
+          stopped_reason?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sequence_enrollments_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sequence_enrollments_sequence_id_fkey"
+            columns: ["sequence_id"]
+            isOneToOne: false
+            referencedRelation: "sequences"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sequence_steps: {
         Row: {
           body: string | null
@@ -1579,6 +1639,7 @@ export type Database = {
           sequence_id: string
           step_order: number
           subject: string | null
+          task_assignee_id: string | null
           user_id: string
         }
         Insert: {
@@ -1592,6 +1653,7 @@ export type Database = {
           sequence_id: string
           step_order?: number
           subject?: string | null
+          task_assignee_id?: string | null
           user_id: string
         }
         Update: {
@@ -1605,6 +1667,7 @@ export type Database = {
           sequence_id?: string
           step_order?: number
           subject?: string | null
+          task_assignee_id?: string | null
           user_id?: string
         }
         Relationships: [
@@ -1620,23 +1683,53 @@ export type Database = {
       sequences: {
         Row: {
           created_at: string
+          daily_limit: number
           id: string
+          mailbox_ids: string[]
+          max_delay_sec: number
+          min_delay_sec: number
           name: string
+          ramp_up_enabled: boolean
+          ramp_up_increment: number
+          ramp_up_start: number
+          started_at: string | null
           status: string
+          stop_on_click: boolean
+          stop_on_reply: boolean
           user_id: string
         }
         Insert: {
           created_at?: string
+          daily_limit?: number
           id?: string
+          mailbox_ids?: string[]
+          max_delay_sec?: number
+          min_delay_sec?: number
           name: string
+          ramp_up_enabled?: boolean
+          ramp_up_increment?: number
+          ramp_up_start?: number
+          started_at?: string | null
           status?: string
+          stop_on_click?: boolean
+          stop_on_reply?: boolean
           user_id: string
         }
         Update: {
           created_at?: string
+          daily_limit?: number
           id?: string
+          mailbox_ids?: string[]
+          max_delay_sec?: number
+          min_delay_sec?: number
           name?: string
+          ramp_up_enabled?: boolean
+          ramp_up_increment?: number
+          ramp_up_start?: number
+          started_at?: string | null
           status?: string
+          stop_on_click?: boolean
+          stop_on_reply?: boolean
           user_id?: string
         }
         Relationships: []
@@ -1658,6 +1751,98 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      warmup_logs: {
+        Row: {
+          created_at: string
+          error: string | null
+          from_mailbox_id: string
+          id: string
+          kind: string
+          status: string
+          subject: string
+          to_mailbox_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          error?: string | null
+          from_mailbox_id: string
+          id?: string
+          kind?: string
+          status?: string
+          subject: string
+          to_mailbox_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          from_mailbox_id?: string
+          id?: string
+          kind?: string
+          status?: string
+          subject?: string
+          to_mailbox_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      warmup_plans: {
+        Row: {
+          created_at: string
+          daily_increment: number
+          daily_max: number
+          daily_start: number
+          enabled: boolean
+          id: string
+          last_run_at: string | null
+          mailbox_id: string
+          replied_today: number
+          reply_rate: number
+          sent_today: number
+          started_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          daily_increment?: number
+          daily_max?: number
+          daily_start?: number
+          enabled?: boolean
+          id?: string
+          last_run_at?: string | null
+          mailbox_id: string
+          replied_today?: number
+          reply_rate?: number
+          sent_today?: number
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          daily_increment?: number
+          daily_max?: number
+          daily_start?: number
+          enabled?: boolean
+          id?: string
+          last_run_at?: string | null
+          mailbox_id?: string
+          replied_today?: number
+          reply_rate?: number
+          sent_today?: number
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warmup_plans_mailbox_id_fkey"
+            columns: ["mailbox_id"]
+            isOneToOne: false
+            referencedRelation: "mailboxes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

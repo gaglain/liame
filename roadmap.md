@@ -1,9 +1,9 @@
-# Roadmap
-- [x] Vérifier les deux affichages du chat, les créations privées et les invitations ; recharger les canaux après identification et changement de membres
-- [x] Corriger la création des canaux : publics et privés vérifiés à l’écran ; conversations privées vérifiées dans le code seulement
-- [x] Vérifier toutes les lectures, écritures et synchronisations des notes ; corriger les succès trompeurs et les notes supprimées encore affichées
-- [x] Modifier les tâches (app + Orfeo)
-- [x] Retirer définitivement la modification de notes refusée par Orfeo
-- [x] Ajouter la suppression Orfeo avec confirmation ; aucun effacement réel de note utilisateur pendant les tests
-- [x] Vérifier la confidentialité Orfeo : champ is_private documenté, mais aucune confidentialité personnelle garantie par une clé partagée ; réglage laissé dans Orfeo
-- [x] Discussion façon Slack : #canaux, @mentions, liens, pièces jointes, messages privés
+# Feuille de route — Fonctionnalités Lemlist & Lemwarm
+
+- [x] Migration base de données : options de séquences (arrêt réponse, rotation boîtes, délais aléatoires, ramp-up), inscriptions (`sequence_enrollments`), assignation tâches manuelles, plans et journaux d'échauffement (`warmup_plans`, `warmup_logs`)
+- [x] Personnalisation avancée (`src/lib/personalize.ts`) : spintax `{a|b}` + variables avec texte de secours `{{champ|secours}}` + tests unitaires, branché dans campagnes et séquences
+- [x] Test anti-spam avant envoi (`src/lib/spam-check.ts`) + tests unitaires + carte UI dans Délivrabilité et aperçu dans Séquences
+- [x] Moteur de séquences intelligentes (`src/lib/sequence-rules.ts`, `src/lib/sequence-engine.server.ts`) : arrêt auto sur réponse/clic/rejet, rotation de boîtes, délais aléatoires, ramp-up, étapes manuelles créant de vraies tâches CRM + tests unitaires + cron `/api/public/cron/run-sequences`
+- [x] Échauffement entre boîtes connectées (`src/lib/warmup.server.ts`, `src/lib/warmup.functions.ts`, `src/components/WarmupCard.tsx`) + cron `/api/public/cron/run-warmup` + intégration dans Délivrabilité
+- [x] Interface Séquences enrichie (`src/routes/_authenticated/sequences.tsx` + composants modulaires) : réglages intelligents, inscription de contacts/listes, aperçu spintax, assignation tâches, exécution manuelle
+- [x] Vérification complète : build, tests unitaires, vérifications Playwright sur Séquences et Délivrabilité, mise à jour AGENTS.md et commit Git

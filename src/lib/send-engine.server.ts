@@ -8,6 +8,7 @@ import { PUBLIC_SITE_URL } from "@/lib/public-url";
  */
 import { decryptSecret } from "@/lib/mailboxCrypto.server";
 import { hardBouncedAddresses } from "@/lib/bounced-addresses";
+import { contactVars, renderPersonalizedText } from "@/lib/personalize";
 
 type Mailbox = {
   id: string;
@@ -344,15 +345,16 @@ export async function dispatchDueEmails(options: { userId?: string; max?: number
       html = fill(html);
     }
 
-    // Contact placeholders (used e.g. by form smartlinks): {{email}}, {{first_name}}, {{last_name}}
-    if (/\{\{\s*(email|first_name|last_name)\s*\}\}/.test(subject + html)) {
-      const { data: c } = await supabaseAdmin.from("contacts").select("first_name, last_name")
+    // Contact placeholders with fallbacks ({{prenom|Bonjour}}, {{structure|votre salle}}) + spintax ({a|b})
+    if (/\{\{[^}]+\}\}|\{[^{}]*\|[^{}]*\}/.test(subject + html)) {
+      const { data: c } = await supabaseAdmin
+        .from("contacts")
+        .select("first_name, last_name, tags, custom_fields")
         .eq("user_id", row.user_id).eq("email", row.email).maybeSingle();
-      const cv: Record<string, string> = { email: row.email, first_name: c?.first_name ?? "", last_name: c?.last_name ?? "" };
-      const fillC = (s: string, enc: boolean) => s.replace(/\{\{\s*(email|first_name|last_name)\s*\}\}/g, (_m, k: string) => enc ? encodeURIComponent(cv[k] ?? "") : (cv[k] ?? "").replace(/</g, "&lt;"));
-      subject = fillC(subject, false);
-      html = html.replace(/href="([^"]*)"/g, (_m, u: string) => `href="${fillC(u, true)}"`);
-      html = fillC(html, false);
+      const cv = contactVars({ email: row.email, ...(c ?? {}) });
+      subject = renderPersonalizedText(subject, cv);
+      html = html.replace(/href="([^"]*)"/g, (_m, u: string) => `href="${renderPersonalizedText(u, cv, { encodeUri: true })}"`);
+      html = renderPersonalizedText(html, cv, { escapeHtml: true });
     }
 
     try {

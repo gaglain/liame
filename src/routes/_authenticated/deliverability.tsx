@@ -11,6 +11,8 @@ import { useI18n } from "@/lib/i18n";
 import { checkDomain, getDomainChecks } from "@/lib/deliverability.functions";
 import { SendingDomains } from "@/components/email/SendingDomains";
 import { BounceReport } from "@/components/BounceReport";
+import { WarmupCard } from "@/components/WarmupCard";
+import { SpamCheckerCard } from "@/components/SpamCheckerCard";
 
 export const Route = createFileRoute("/_authenticated/deliverability")({
   head: () => ({
@@ -54,6 +56,10 @@ function Deliverability() {
   return (
     <AppShell>
       <SendingDomains />
+
+      <WarmupCard />
+
+      <SpamCheckerCard />
 
       <BounceReport />
 

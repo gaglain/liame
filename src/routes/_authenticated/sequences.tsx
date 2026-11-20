@@ -1,19 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { SequenceSettingsPanel } from "@/components/SequenceSettingsPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
+import { analyzeSpamRisk } from "@/lib/spam-check";
+import { renderPersonalizedText } from "@/lib/personalize";
+import { listTeamMembers } from "@/lib/tasks.functions";
 import {
   addSequenceStep,
   createSequence,
   deleteSequenceStep,
   getSequences,
+  runMySequencesNow,
   setSequenceStatus,
   type SequenceCondition,
 } from "@/lib/sequences.functions";
@@ -35,7 +40,7 @@ export const Route = createFileRoute("/_authenticated/sequences")({
   component: Sequences,
 });
 
-const channels = ["email", "linkedin", "phone", "sms"] as const;
+const channels = ["email", "phone", "linkedin", "sms", "task"] as const;
 
 const conditionFields = [
   { value: "opened_previous", fr: "A ouvert l'email précédent", en: "Opened previous email" },
@@ -62,10 +67,12 @@ function Sequences() {
   const fr = locale === "fr";
   const queryClient = useQueryClient();
   const fetchSequences = useServerFn(getSequences);
+  const fetchTeam = useServerFn(listTeamMembers);
   const create = useServerFn(createSequence);
   const addStep = useServerFn(addSequenceStep);
   const setStatus = useServerFn(setSequenceStatus);
   const removeStep = useServerFn(deleteSequenceStep);
+  const runNow = useServerFn(runMySequencesNow);
 
   const [name, setName] = useState("");
   const [step, setStep] = useState({
@@ -74,11 +81,14 @@ function Sequences() {
     delayDays: 2,
     subject: "",
     body: "",
+    taskAssigneeId: "",
   });
   const [logic, setLogic] = useState<"and" | "or">("and");
   const [conditions, setConditions] = useState<SequenceCondition[]>([]);
+  const [previewSeed, setPreviewSeed] = useState(0);
 
   const { data } = useQuery({ queryKey: ["sequences"], queryFn: () => fetchSequences() });
+  const { data: team } = useQuery({ queryKey: ["team-members"], queryFn: () => fetchTeam() });
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["sequences"] });
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "Error");
 
@@ -102,12 +112,26 @@ function Sequences() {
           ...(step.body.trim() ? { body: step.body.trim() } : {}),
           conditionLogic: logic,
           conditions,
+          taskAssigneeId: step.channel !== "email" && step.taskAssigneeId ? step.taskAssigneeId : null,
         },
       }),
     onSuccess: () => {
-      setStep({ ...step, subject: "", body: "" });
+      setStep({ ...step, subject: "", body: "", taskAssigneeId: "" });
       setConditions([]);
       toast.success(t("seq_step_added"));
+      invalidate();
+    },
+    onError,
+  });
+
+  const runMutation = useMutation({
+    mutationFn: () => runNow(),
+    onSuccess: (res) => {
+      toast.success(
+        fr
+          ? `Exécution : ${res.emailsSent} email(s), ${res.tasksCreated} tâche(s), ${res.stopped} arrêt(s)`
+          : `Run: ${res.emailsSent} email(s), ${res.tasksCreated} task(s), ${res.stopped} stopped`,
+      );
       invalidate();
     },
     onError,
@@ -122,13 +146,42 @@ function Sequences() {
 
   const sequences = data?.sequences ?? [];
   const steps = data?.steps ?? [];
+  const enrollments = data?.enrollments ?? [];
+  const mailboxes = data?.mailboxes ?? [];
+  const lists = data?.lists ?? [];
+  const members = team ?? [];
+  const memberById = new Map(members.map((m) => [m.id, m.name]));
+
+  const channelLabel = (ch: string) =>
+    ch === "task" ? (fr ? "Tâche manuelle" : "Manual task") : t(`ch_${ch}`);
+
+  const spamReport = useMemo(
+    () => (step.channel === "email" && (step.subject.trim() || step.body.trim()) ? analyzeSpamRisk(step.subject, step.body) : null),
+    [step.channel, step.subject, step.body],
+  );
+  const renderedPreview = useMemo(() => {
+    if (!step.subject.trim() && !step.body.trim()) return null;
+    const sample = { first_name: "Claire", structure: "Théâtre du Nord", ville: "Lille" };
+    return {
+      subject: renderPersonalizedText(step.subject, sample),
+      body: renderPersonalizedText(step.body, sample),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step.subject, step.body, previewSeed]);
 
   return (
     <AppShell>
       <Card style={{ boxShadow: "var(--shadow-card)" }}>
-        <CardHeader>
-          <CardTitle>{t("seq_new")}</CardTitle>
-          <p className="text-sm text-muted-foreground">{t("seq_sub")}</p>
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>{t("seq_new")}</CardTitle>
+            <p className="text-sm text-muted-foreground">{t("seq_sub")}</p>
+          </div>
+          {sequences.length > 0 && (
+            <Button size="sm" variant="outline" disabled={runMutation.isPending} onClick={() => runMutation.mutate()}>
+              {runMutation.isPending ? (fr ? "Exécution…" : "Running…") : fr ? "Exécuter les étapes dues" : "Run due steps"}
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="flex flex-col gap-3 sm:flex-row">
           <Input placeholder={t("seq_name")} value={name} onChange={(e) => setName(e.target.value)} />
@@ -164,7 +217,7 @@ function Sequences() {
               >
                 {channels.map((c) => (
                   <option key={c} value={c}>
-                    {t(`ch_${c}`)}
+                    {channelLabel(c)}
                   </option>
                 ))}
               </select>
@@ -177,17 +230,57 @@ function Sequences() {
                 placeholder={t("seq_delay")}
               />
             </div>
+            {step.channel !== "email" && members.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-muted-foreground">
+                  {fr ? "Tâche manuelle attribuée à :" : "Assign manual task to:"}
+                </span>
+                <select
+                  className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                  value={step.taskAssigneeId}
+                  onChange={(e) => setStep({ ...step, taskAssigneeId: e.target.value })}
+                >
+                  <option value="">{fr ? "Moi-même" : "Myself"}</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <Input
-              placeholder={t("camp_subject_a")}
+              placeholder={step.channel === "email" ? t("camp_subject_a") : fr ? "Titre de la tâche / appel (ex. Appeler {{prenom|le programmateur}})" : "Task / call title"}
               value={step.subject}
               onChange={(e) => setStep({ ...step, subject: e.target.value })}
             />
             <Textarea
               rows={4}
-              placeholder={t("camp_body")}
+              placeholder={
+                fr
+                  ? "Texte avec variations {Bonjour|Salut} et secours {{prenom|Madame, Monsieur}}, {{structure|votre lieu}}…"
+                  : "Text with {Hello|Hi} spintax and {{first_name|there}} fallbacks…"
+              }
               value={step.body}
               onChange={(e) => setStep({ ...step, body: e.target.value })}
             />
+            {renderedPreview && (
+              <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs sm:flex-row sm:items-start sm:justify-between">
+                <div className="space-y-1">
+                  <p className="font-medium">
+                    {fr ? "Aperçu spintax / personnalisation" : "Spintax / personalisation preview"}
+                    {spamReport && (
+                      <span className={`ml-2 font-semibold ${spamReport.level === "safe" ? "text-success" : "text-destructive"}`}>
+                        · Anti-spam {spamReport.score}/100
+                      </span>
+                    )}
+                  </p>
+                  {renderedPreview.subject && <p className="font-medium">{renderedPreview.subject}</p>}
+                  {renderedPreview.body && <p className="whitespace-pre-wrap text-muted-foreground">{renderedPreview.body}</p>}
+                </div>
+                <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={() => setPreviewSeed((v) => v + 1)}>
+                  {fr ? "Autre variante" : "Roll"}
+                </Button>
+              </div>
+            )}
             <div className="space-y-3 rounded-lg border border-border p-3">
               <div className="flex flex-wrap items-center gap-3">
                 <p className="text-sm font-medium">
@@ -290,15 +383,18 @@ function Sequences() {
         </Card>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         {sequences.map((s) => {
           const own = steps.filter((st) => st.sequence_id === s.id);
+          const ownEnrollments = enrollments.filter((e) => e.sequence_id === s.id);
           return (
             <Card key={s.id} style={{ boxShadow: "var(--shadow-card)" }}>
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                   <CardTitle>{s.name}</CardTitle>
-                  <p className="text-xs text-muted-foreground">{t(`seq_status_${s.status}`)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t(`seq_status_${s.status}`)} · {ownEnrollments.length} {fr ? "inscrit(s)" : "enrolled"}
+                  </p>
                 </div>
                 <Button
                   size="sm"
@@ -310,7 +406,7 @@ function Sequences() {
                   {s.status === "active" ? t("pause") : t("activate")}
                 </Button>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
                 {own.length === 0 ? (
                   <p className="text-sm text-muted-foreground">{t("seq_no_steps")}</p>
                 ) : (
@@ -319,7 +415,10 @@ function Sequences() {
                       <li key={st.id} className="rounded-md border border-border p-3 text-sm">
                         <div className="flex items-start justify-between gap-2">
                           <p className="font-medium">
-                            {st.step_order}. {t(`ch_${st.channel}`)} · J+{st.delay_days}
+                            {st.step_order}. {channelLabel(st.channel)} · J+{st.delay_days}
+                            {st.task_assignee_id && memberById.get(st.task_assignee_id)
+                              ? ` · ${memberById.get(st.task_assignee_id)}`
+                              : ""}
                           </p>
                           <button
                             className="text-xs text-destructive"
@@ -351,6 +450,12 @@ function Sequences() {
                     ))}
                   </ol>
                 )}
+                <SequenceSettingsPanel
+                  seq={s}
+                  mailboxes={mailboxes}
+                  lists={lists}
+                  enrollments={ownEnrollments}
+                />
               </CardContent>
             </Card>
           );
