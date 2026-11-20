@@ -177,7 +177,20 @@ export const searchCrmContacts = createServerFn({ method: "POST" })
     }
     if (data.status) q = q.eq("status", data.status);
     if (data.scope === "crm") q = q.eq("in_crm", true);
-    if (data.listId) q = q.eq("list_id", data.listId);
+    if (data.listId) {
+      const { data: members } = await context.supabase
+        .from("contact_list_members")
+        .select("contact_id")
+        .eq("user_id", context.userId)
+        .eq("list_id", data.listId)
+        .limit(5000);
+      const memberIds = (members ?? []).map((m) => m.contact_id);
+      if (memberIds.length > 0) {
+        q = q.or(`list_id.eq.${data.listId},id.in.(${memberIds.slice(0, 500).join(",")})`);
+      } else {
+        q = q.eq("list_id", data.listId);
+      }
+    }
     if (data.tag) q = q.contains("tags", [data.tag]);
     const from = data.page * data.pageSize;
     const { data: rows, count, error } = await q

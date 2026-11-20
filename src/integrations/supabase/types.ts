@@ -592,21 +592,60 @@ export type Database = {
         }
         Relationships: []
       }
+      contact_list_members: {
+        Row: {
+          contact_id: string
+          created_at: string
+          list_id: string
+          user_id: string
+        }
+        Insert: {
+          contact_id: string
+          created_at?: string
+          list_id: string
+          user_id: string
+        }
+        Update: {
+          contact_id?: string
+          created_at?: string
+          list_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_list_members_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contact_list_members_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "contact_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contact_lists: {
         Row: {
           created_at: string
+          filter_rules: Json | null
           id: string
           name: string
           user_id: string
         }
         Insert: {
           created_at?: string
+          filter_rules?: Json | null
           id?: string
           name: string
           user_id: string
         }
         Update: {
           created_at?: string
+          filter_rules?: Json | null
           id?: string
           name?: string
           user_id?: string

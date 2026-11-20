@@ -226,14 +226,34 @@ export const enrollListInSequence = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: contacts, error: cErr } = await supabase
-      .from("contacts")
-      .select("id, email")
-      .eq("user_id", userId)
-      .eq("list_id", data.listId)
-      .limit(1000);
+    const [{ data: direct, error: cErr }, { data: members }] = await Promise.all([
+      supabase
+        .from("contacts")
+        .select("id, email")
+        .eq("user_id", userId)
+        .eq("list_id", data.listId)
+        .limit(1000),
+      supabase
+        .from("contact_list_members")
+        .select("contact_id")
+        .eq("user_id", userId)
+        .eq("list_id", data.listId)
+        .limit(1000),
+    ]);
     if (cErr) throw new Error(cErr.message);
-    if (!contacts || contacts.length === 0) return { enrolled: 0 };
+    const seen = new Map<string, { id: string; email: string }>();
+    for (const c of direct ?? []) seen.set(c.id, c);
+    const missing = (members ?? []).map((m) => m.contact_id).filter((id) => !seen.has(id));
+    for (let i = 0; i < missing.length; i += 500) {
+      const { data: extra } = await supabase
+        .from("contacts")
+        .select("id, email")
+        .eq("user_id", userId)
+        .in("id", missing.slice(i, i + 500));
+      for (const c of extra ?? []) seen.set(c.id, c);
+    }
+    const contacts = [...seen.values()];
+    if (contacts.length === 0) return { enrolled: 0 };
 
     const now = new Date().toISOString();
     const rows = contacts.map((c) => ({

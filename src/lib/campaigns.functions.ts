@@ -153,16 +153,47 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
 
     const dailyLimit = data.dailyLimit ?? campaign.daily_limit ?? 100;
 
-    let query = supabase
-      .from("contacts")
-      .select("id, email")
-      .eq("user_id", userId)
-      .in("status", ["valid", "risky"])
-      .order("score", { ascending: false })
-      .limit(50000);
-    if (campaign.list_id) query = query.eq("list_id", campaign.list_id);
-    const { data: contacts, error: contactsError } = await query;
-    if (contactsError) throw new Error(contactsError.message);
+    let contacts: { id: string; email: string }[] = [];
+    if (campaign.list_id) {
+      const [{ data: direct }, { data: members }] = await Promise.all([
+        supabase
+          .from("contacts")
+          .select("id, email")
+          .eq("user_id", userId)
+          .eq("list_id", campaign.list_id)
+          .in("status", ["valid", "risky"])
+          .limit(50000),
+        supabase
+          .from("contact_list_members")
+          .select("contact_id")
+          .eq("user_id", userId)
+          .eq("list_id", campaign.list_id)
+          .limit(50000),
+      ]);
+      const seen = new Map<string, { id: string; email: string }>();
+      for (const c of direct ?? []) seen.set(c.id, c);
+      const missingIds = (members ?? []).map((m) => m.contact_id).filter((id) => !seen.has(id));
+      for (let i = 0; i < missingIds.length; i += 500) {
+        const { data: extra } = await supabase
+          .from("contacts")
+          .select("id, email")
+          .eq("user_id", userId)
+          .in("id", missingIds.slice(i, i + 500))
+          .in("status", ["valid", "risky"]);
+        for (const c of extra ?? []) seen.set(c.id, c);
+      }
+      contacts = [...seen.values()];
+    } else {
+      const { data, error: contactsError } = await supabase
+        .from("contacts")
+        .select("id, email")
+        .eq("user_id", userId)
+        .in("status", ["valid", "risky"])
+        .order("score", { ascending: false })
+        .limit(50000);
+      if (contactsError) throw new Error(contactsError.message);
+      contacts = data ?? [];
+    }
 
     const sendHour = data.sendHour ?? campaign.send_hour ?? 9;
     const start = new Date(data.startAt ?? campaign.scheduled_at ?? Date.now());

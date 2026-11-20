@@ -12,7 +12,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
 import { createList, deleteList, emptyList, getLists, getImportFields, importMappedCsv, renameList } from "@/lib/lists.functions";
+import { refreshFilteredList } from "@/lib/filtered-lists.functions";
 import { CsvMappingDialog, type MappedImport } from "@/components/CsvMappingDialog";
+import { FilteredListBuilder } from "@/components/FilteredListBuilder";
 import { getDuplicates, mergeDuplicates } from "@/lib/dedupe.functions";
 import { verifyListContacts } from "@/lib/verify.functions";
 
@@ -42,6 +44,7 @@ function Lists() {
   const rename = useServerFn(renameList);
   const remove = useServerFn(deleteList);
   const empty = useServerFn(emptyList);
+  const refreshFiltered = useServerFn(refreshFilteredList);
   const importCsv = useServerFn(importMappedCsv);
   const fetchFields = useServerFn(getImportFields);
   const [csvText, setCsvText] = useState<string | null>(null);
@@ -145,6 +148,15 @@ function Lists() {
       queryClient.invalidateQueries({ queryKey: ["import-fields"] });
       setImportName("");
       if (fileRef.current) fileRef.current.value = "";
+      refresh();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const refreshListMutation = useMutation({
+    mutationFn: (id: string) => refreshFiltered({ data: { id } }),
+    onSuccess: (res) => {
+      toast.success(locale === "fr" ? `Liste actualisée (${res.count} contacts)` : `List refreshed (${res.count} contacts)`);
       refresh();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -264,6 +276,8 @@ function Lists() {
         </Card>
       </div>
 
+      <FilteredListBuilder onCreated={refresh} />
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("lists_all")}</CardTitle>
@@ -297,7 +311,14 @@ function Lists() {
                     </Button>
                   </div>
                 ) : (
-                  <p className="truncate font-medium">{list.name}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate font-medium">{list.name}</p>
+                    {list.isFiltered && (
+                      <Badge variant="secondary" className="text-[11px]">
+                        {locale === "fr" ? "Liste filtrée" : "Filtered list"}
+                      </Badge>
+                    )}
+                  </div>
                 )}
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <Badge variant="outline">
@@ -316,6 +337,16 @@ function Lists() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 sm:justify-end">
+                {list.isFiltered && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={refreshListMutation.isPending}
+                    onClick={() => refreshListMutation.mutate(list.id)}
+                  >
+                    {locale === "fr" ? "Actualiser" : "Refresh"}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"

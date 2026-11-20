@@ -9,16 +9,16 @@ export const getLists = createServerFn({ method: "GET" })
 
     const { data: lists } = await supabase
       .from("contact_lists")
-      .select("id, name, created_at")
+      .select("id, name, filter_rules, created_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
 
     // The backend returns at most 1000 rows per request: read every page.
-    const rows: { list_id: string | null; status: string; in_crm: boolean }[] = [];
+    const rows: { id: string; list_id: string | null; status: string; in_crm: boolean }[] = [];
     for (let from = 0; ; from += 1000) {
       const { data: page, error } = await supabase
         .from("contacts")
-        .select("list_id, status, in_crm")
+        .select("id, list_id, status, in_crm")
         .eq("user_id", userId)
         .order("id", { ascending: true })
         .range(from, from + 999);
@@ -26,10 +26,47 @@ export const getLists = createServerFn({ method: "GET" })
       rows.push(...(page ?? []));
       if (!page || page.length < 1000) break;
     }
+
+    // Also load multi-list memberships (filtered lists)
+    const memberMap = new Map<string, Set<string>>();
+    for (let from = 0; ; from += 1000) {
+      const { data: mPage } = await supabase
+        .from("contact_list_members")
+        .select("list_id, contact_id")
+        .eq("user_id", userId)
+        .range(from, from + 999);
+      for (const m of mPage ?? []) {
+        let set = memberMap.get(m.list_id);
+        if (!set) {
+          set = new Set<string>();
+          memberMap.set(m.list_id, set);
+        }
+        set.add(m.contact_id);
+      }
+      if (!mPage || mPage.length < 1000) break;
+    }
+
+    const byId = new Map(rows.map((r) => [r.id, r]));
     const summary = (lists ?? []).map((list) => {
-      const own = rows.filter((c) => c.list_id === list.id);
+      const extraIds = memberMap.get(list.id);
+      const seen = new Set<string>();
+      const own: typeof rows = [];
+      for (const c of rows) {
+        if (c.list_id === list.id) {
+          seen.add(c.id);
+          own.push(c);
+        }
+      }
+      if (extraIds) {
+        for (const cid of extraIds) {
+          if (seen.has(cid)) continue;
+          const row = byId.get(cid);
+          if (row) own.push(row);
+        }
+      }
       return {
         ...list,
+        isFiltered: Boolean(list.filter_rules),
         total: own.length,
         valid: own.filter((c) => c.status === "valid").length,
         risky: own.filter((c) => c.status === "risky").length,
