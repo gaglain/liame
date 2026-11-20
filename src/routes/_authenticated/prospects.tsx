@@ -43,8 +43,12 @@ function ProspectsPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-semibold">{fr ? "Prospects" : "Prospects"}</h1>
-          <p className="text-sm text-muted-foreground">{fr ? "Contacts classés par note d'intérêt, selon les ouvertures et clics des emails envoyés depuis Liame." : "Contacts ranked by interest from opens and clicks."}</p>
+          <p className="text-sm text-muted-foreground">{fr ? "Contacts classés par note d'intérêt. Les emails écrits directement dans Gmail / OVH sont comptés à part : ils n'ont pas de suivi d'ouverture ni de clic." : "Contacts ranked by interest. Gmail/OVH emails are counted separately (untracked)."}</p>
         </div>
+        {q.data && <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          {[[fr ? "Envoyés depuis Liame" : "Sent from Liame", q.data.totals.sent], [fr ? "Synchronisés Gmail / OVH" : "Synced Gmail / OVH", q.data.totals.synced], [fr ? "Ouvertures" : "Opens", q.data.totals.opens], [fr ? "Clics" : "Clicks", q.data.totals.clicks], [fr ? "Part suivie" : "Tracked share", `${q.data.totals.sent + q.data.totals.synced ? Math.round(100 * q.data.totals.sent / (q.data.totals.sent + q.data.totals.synced)) : 0} %`]].map(([l, v]) => (
+            <Card key={String(l)}><CardContent className="p-4"><div className="text-xs text-muted-foreground">{l}</div><div className="text-2xl font-semibold">{v}</div></CardContent></Card>))}
+        </div>}
         <Card>
           <CardHeader className="space-y-3">
             <CardTitle className="text-base">{q.data ? `${q.data.total} ${fr ? "contact(s)" : "contact(s)"}` : "…"}</CardTitle>
@@ -64,8 +68,8 @@ function ProspectsPage() {
             <table className="w-full text-sm">
               <thead><tr className="border-b border-border text-left text-xs text-muted-foreground">
                 <th className="py-2">{fr ? "Note" : "Score"}</th><th>Contact</th><th>{fr ? "Structure" : "Organization"}</th>
-                <th className="text-right">{fr ? "Envoyés" : "Sent"}</th><th className="text-right">{fr ? "Ouvertures" : "Opens"}</th><th className="text-right">{fr ? "Clics" : "Clicks"}</th>
-                <th className="text-right">{fr ? "Liens" : "Links"}</th><th className="text-right">{fr ? "Dernière activité" : "Last activity"}</th><th className="text-right">{fr ? "Dernier envoi" : "Last sent"}</th>
+                <th className="text-right" title={fr ? "Envoyés depuis Liame, avec suivi" : "Sent from Liame, tracked"}>{fr ? "Envoyés (suivis)" : "Sent (tracked)"}</th><th className="text-right" title={fr ? "Écrits directement dans Gmail / OVH, sans suivi" : "Written in Gmail/OVH, untracked"}>{fr ? "Gmail / OVH" : "Gmail / OVH"}</th><th className="text-right">{fr ? "Ouvertures" : "Opens"}</th><th className="text-right">{fr ? "Clics" : "Clicks"}</th>
+                <th className="text-right">{fr ? "Liens cliqués" : "Links clicked"}</th><th className="text-right">{fr ? "Dernière activité" : "Last activity"}</th><th className="text-right">{fr ? "Dernier envoi" : "Last sent"}</th>
               </tr></thead>
               <tbody>
                 {(q.data?.rows ?? []).map((r) => { const [l, v] = lvl(r.level); return (
@@ -74,7 +78,7 @@ function ProspectsPage() {
                     <td>{r.contactId ? <Link to="/contact/$id" params={{ id: r.contactId }} className="text-primary hover:underline">{r.name || r.email}</Link> : r.email}
                       {r.name && <div className="text-xs text-muted-foreground">{r.email}</div>}</td>
                     <td>{r.structure || "—"}</td>
-                    <td className="text-right">{r.sent}</td><td className="text-right">{r.opens}</td><td className="text-right">{r.clicks}</td><td className="text-right">{r.links}</td>
+                    <td className="text-right">{r.sent}</td><td className="text-right text-muted-foreground">{r.synced}</td><td className="text-right">{r.opens}</td><td className="text-right">{r.clicks}</td><td className="text-right">{r.links}</td>
                     <td className="text-right">{d(r.lastActivity)}</td><td className="text-right">{d(r.lastSent)}</td>
                   </tr>); })}
               </tbody>
