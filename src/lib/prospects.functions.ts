@@ -20,7 +20,7 @@ export const listProspects = createServerFn({ method: "POST" })
     const [mm, cr, sy] = await Promise.all([
       supabase.from("mail_messages").select("to_email, cc, created_at, opened_at, clicked_at, opens_count, clicks_count, link_clicks")
         .eq("user_id", userId).eq("direction", "out").in("source", ["app", "form"]).gte("created_at", since).limit(50000),
-      supabase.from("campaign_recipients").select("email, sent_at, opened_at, clicked_at, opens_count, clicks_count, last_click_url")
+      supabase.from("campaign_recipients").select("email, sent_at, opened_at, clicked_at, opens_count, clicks_count, last_click_url, link_clicks")
         .eq("user_id", userId).not("sent_at", "is", null).gte("sent_at", since).limit(50000),
       supabase.from("mail_messages").select("to_email, cc, created_at")
         .eq("user_id", userId).eq("direction", "out").in("source", ["gmail", "imap", "inbound"]).gte("created_at", since).limit(50000),
@@ -42,7 +42,7 @@ export const listProspects = createServerFn({ method: "POST" })
       const links = Object.keys((m.link_clicks ?? {}) as Record<string, number>);
       for (const a of addrs) add(a, m.created_at, m.opened_at, m.clicked_at, m.opens_count ?? 0, m.clicks_count ?? 0, links);
     }
-    for (const r of cr.data ?? []) add(r.email, r.sent_at!, r.opened_at, r.clicked_at, r.opens_count ?? 0, r.clicks_count ?? 0, r.last_click_url ? [r.last_click_url] : []);
+    for (const r of cr.data ?? []) add(r.email, r.sent_at!, r.opened_at, r.clicked_at, r.opens_count ?? 0, r.clicks_count ?? 0, Object.keys((r.link_clicks ?? {}) as Record<string, number>).length ? Object.keys(r.link_clicks as Record<string, number>) : r.last_click_url ? [r.last_click_url] : []);
 
     for (const m of sy.data ?? []) {
       const addrs = new Set(`${m.to_email ?? ""},${m.cc ?? ""}`.split(/[,;]/).map((x) => (x.match(/[^\s<>"]+@[^\s<>"]+/)?.[0] ?? "").toLowerCase()).filter(Boolean));

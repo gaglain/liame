@@ -232,6 +232,7 @@ export type Database = {
           error: string | null
           id: string
           last_click_url: string | null
+          link_clicks: Json
           opened_at: string | null
           opens_count: number
           provider_message_id: string | null
@@ -253,6 +254,7 @@ export type Database = {
           error?: string | null
           id?: string
           last_click_url?: string | null
+          link_clicks?: Json
           opened_at?: string | null
           opens_count?: number
           provider_message_id?: string | null
@@ -274,6 +276,7 @@ export type Database = {
           error?: string | null
           id?: string
           last_click_url?: string | null
+          link_clicks?: Json
           opened_at?: string | null
           opens_count?: number
           provider_message_id?: string | null

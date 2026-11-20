@@ -253,6 +253,13 @@
       "when": 1795168389684,
       "tag": "0035_mail_link_clicks",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795171819674,
+      "tag": "0036_campaign_link_clicks",
+      "breakpoints": true
     }
   ]
 }

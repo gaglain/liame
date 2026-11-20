@@ -29,7 +29,9 @@ function escapeAttr(value: string) {
 
 /** Rewrite every http link to a tracked redirect and append the open pixel. */
 export function injectTracking(html: string, token: string, base: string) {
-  const tracked = html.replace(/href\s*=\s*"(https?:\/\/[^"]+)"/gi, (_match, url: string) => {
+  // Handles double- and single-quoted hrefs and HTML-escaped ampersands so every link gets its own counter.
+  const tracked = html.replace(/href\s*=\s*(["'])(https?:\/\/[^"']+)\1/gi, (_match, _q: string, raw: string) => {
+    const url = raw.replace(/&amp;/g, "&").trim();
     if (url.includes("/api/public/t/")) return `href="${escapeAttr(url)}"`;
     const redirect = `${base}/api/public/t/c?r=${token}&u=${encodeURIComponent(url)}`;
     return `href="${escapeAttr(redirect)}"`;
