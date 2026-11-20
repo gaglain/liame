@@ -7,6 +7,7 @@ import { PUBLIC_SITE_URL } from "@/lib/public-url";
  * appended, so opens and clicks recorded on the Sends page are real.
  */
 import { decryptSecret } from "@/lib/mailboxCrypto.server";
+import { hardBouncedAddresses } from "@/lib/bounced-addresses";
 
 type Mailbox = {
   id: string;
@@ -256,6 +257,9 @@ export async function dispatchDueEmails(options: { userId?: string; max?: number
   if (error) throw new Error(error.message);
   if (!due || due.length === 0) return { sent: 0, failed: 0, skipped: 0 };
 
+  // Addresses that already hard-bounced are dropped before the provider is called.
+  const bounced = await hardBouncedAddresses(supabaseAdmin, [...new Set(due.map((r) => r.user_id))]);
+
   const campaignCache = new Map<string, Campaign | null>();
   const mailboxCache = new Map<string, Mailbox | null>();
   const orfeoCache = new Map<string, Record<string, unknown>>();
@@ -264,6 +268,14 @@ export async function dispatchDueEmails(options: { userId?: string; max?: number
   let skipped = 0;
 
   for (const row of due) {
+    if (bounced.has(row.email.toLowerCase())) {
+      await supabaseAdmin
+        .from("campaign_recipients")
+        .update({ status: "bounced", error: "adresse déjà rejetée lors d'un envoi précédent" })
+        .eq("id", row.id);
+      skipped += 1;
+      continue;
+    }
     let campaign = campaignCache.get(row.campaign_id);
     if (campaign === undefined) {
       const { data } = await supabaseAdmin

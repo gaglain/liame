@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { classifyBounce } from "./bounce";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";
 
@@ -219,9 +220,10 @@ export async function syncGmailMailbox(db: SupabaseClient<Database>, box: Box) {
       if (!out && /mailer-daemon|postmaster/i.test(from.email)) {
         const refs = [...text.matchAll(/Message-ID:\s*(<[^>]+>)/gi)].map((m) => m[1]!);
         if (refs.length) {
+          const reason = classifyBounce(`${subject} ${text}`)?.reason ?? "rejet sans motif";
           const { count } = await db
             .from("mail_messages")
-            .update({ status: "bounced", bounced_at: new Date().toISOString() }, { count: "exact" })
+            .update({ status: "bounced", bounced_at: new Date().toISOString(), error: reason }, { count: "exact" })
             .eq("user_id", box.user_id)
             .in("provider_message_id", refs);
           bounced += count ?? 0;

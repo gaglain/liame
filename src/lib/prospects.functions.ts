@@ -12,22 +12,35 @@ export const listProspects = createServerFn({ method: "POST" })
     days: z.number().int().min(0).max(3650).default(30),
     structure: z.string().max(200).default(""),
     email: z.string().max(200).default(""),
-    level: z.enum(["all", "hot", "warm", "cold"]).default("all"),
+    level: z.enum(["all", "hot", "warm", "cold", "unreachable"]).default("all"),
   }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const since = data.days ? new Date(Date.now() - data.days * 86400000).toISOString() : "1970-01-01T00:00:00Z";
-    const [mm, cr, sy] = await Promise.all([
+    const [mm, cr, sy, br, mb] = await Promise.all([
       supabase.from("mail_messages").select("to_email, cc, created_at, opened_at, clicked_at, opens_count, clicks_count, link_clicks")
         .eq("user_id", userId).eq("direction", "out").in("source", ["app", "form"]).gte("created_at", since).limit(50000),
       supabase.from("campaign_recipients").select("email, sent_at, opened_at, clicked_at, opens_count, clicks_count, last_click_url, link_clicks")
         .eq("user_id", userId).not("sent_at", "is", null).gte("sent_at", since).limit(50000),
       supabase.from("mail_messages").select("to_email, cc, created_at")
         .eq("user_id", userId).eq("direction", "out").in("source", ["gmail", "imap", "inbound"]).gte("created_at", since).limit(50000),
+      // A dead address stays dead: rejections are read over all time, not just the chosen period.
+      supabase.from("campaign_recipients").select("email").eq("user_id", userId).in("status", ["bounced", "complained"]).limit(50000),
+      supabase.from("mail_messages").select("to_email, cc").eq("user_id", userId).eq("direction", "out").not("bounced_at", "is", null).limit(50000),
     ]);
     if (sy.error) throw new Error(sy.error.message);
     if (mm.error) throw new Error(mm.error.message);
     if (cr.error) throw new Error(cr.error.message);
+    if (br.error) throw new Error(br.error.message);
+    if (mb.error) throw new Error(mb.error.message);
+    const bounced = new Set<string>();
+    for (const r of (br.data ?? []) as { email: string }[]) bounced.add(r.email.toLowerCase());
+    for (const m of (mb.data ?? []) as { to_email: string; cc: string | null }[]) {
+      for (const a of `${m.to_email ?? ""},${m.cc ?? ""}`.split(/[,;]/)) {
+        const e = a.match(/[^\s<>"]+@[^\s<>"]+/)?.[0];
+        if (e) bounced.add(e.toLowerCase());
+      }
+    }
     const map = new Map<string, Agg>();
     const add = (email: string, sentAt: string, opened: string | null, clicked: string | null, opens: number, clicks: number, links: string[]) => {
       const e = email.toLowerCase();
@@ -65,10 +78,11 @@ export const listProspects = createServerFn({ method: "POST" })
     const sq = norm(data.structure.trim()), eq = data.email.trim().toLowerCase();
     const rows = [...map.values()].map((a) => {
       const c = contacts.get(a.email);
-      const score = interestScore({ opens: a.opens, clicks: a.clicks, links: a.links.size });
-      return { email: a.email, contactId: c?.id ?? null, name: c?.name ?? "", structure: c?.structure ?? "", sent: a.sent, synced: a.synced, opens: a.opens, clicks: a.clicks, links: a.links.size, lastSent: a.lastSent, lastActivity: a.lastActivity, score, level: interestLevel(score) };
+      const unreachable = bounced.has(a.email);
+      const score = unreachable ? 0 : interestScore({ opens: a.opens, clicks: a.clicks, links: a.links.size });
+      return { email: a.email, contactId: c?.id ?? null, name: c?.name ?? "", structure: c?.structure ?? "", sent: a.sent, synced: a.synced, opens: a.opens, clicks: a.clicks, links: a.links.size, lastSent: a.lastSent, lastActivity: a.lastActivity, score, level: unreachable ? "unreachable" : interestLevel(score) };
     }).filter((r) => (!sq || norm(r.structure).includes(sq)) && (!eq || r.email.includes(eq)) && (data.level === "all" || r.level === data.level))
       .sort((x, y) => y.score - x.score || (y.lastActivity ?? "").localeCompare(x.lastActivity ?? ""));
-    const totals = rows.reduce((t, r) => ({ sent: t.sent + r.sent, synced: t.synced + r.synced, opens: t.opens + r.opens, clicks: t.clicks + r.clicks, links: t.links + r.links }), { sent: 0, synced: 0, opens: 0, clicks: 0, links: 0 });
+    const totals = rows.reduce((t, r) => ({ sent: t.sent + r.sent, synced: t.synced + r.synced, opens: t.opens + r.opens, clicks: t.clicks + r.clicks, links: t.links + r.links, unreachable: t.unreachable + (r.level === "unreachable" ? 1 : 0) }), { sent: 0, synced: 0, opens: 0, clicks: 0, links: 0, unreachable: 0 });
     return { rows: rows.slice(0, 2000), total: rows.length, totals };
   });

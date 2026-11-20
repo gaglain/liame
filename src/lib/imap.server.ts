@@ -2,6 +2,7 @@ import tls from "node:tls";
 import PostalMime from "postal-mime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { classifyBounce } from "./bounce";
 
 /** Minimal IMAP client (TLS, LOGIN, LIST, SELECT, UID SEARCH/FETCH) over node:tls. */
 type Untagged = { text: string; literals: Buffer[] };
@@ -162,7 +163,8 @@ export async function syncImapMailbox(db: SupabaseClient<Database>, box: Box, pa
           if (!t.sent && /mailer-daemon|postmaster/i.test(from)) {
             const orig = [...text.matchAll(/Message-ID:\s*(<[^>]+>)/gi)].map((m) => m[1]!).filter((x) => x !== p.messageId);
             if (orig.length) {
-              const { count } = await db.from("mail_messages").update({ status: "bounced", bounced_at: new Date().toISOString() }, { count: "exact" })
+              const reason = classifyBounce(`${p.subject ?? ""} ${text}`)?.reason ?? "rejet sans motif";
+              const { count } = await db.from("mail_messages").update({ status: "bounced", bounced_at: new Date().toISOString(), error: reason }, { count: "exact" })
                 .eq("user_id", box.user_id).in("provider_message_id", orig);
               bounced += count ?? 0;
             }

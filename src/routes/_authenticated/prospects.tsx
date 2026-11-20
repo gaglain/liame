@@ -30,12 +30,12 @@ function ProspectsPage() {
   const fr = locale === "fr";
   const fetchP = useServerFn(listProspects);
   const [days, setDays] = useState(30);
-  const [level, setLevel] = useState<"all" | "hot" | "warm" | "cold">("all");
+  const [level, setLevel] = useState<"all" | "hot" | "warm" | "cold" | "unreachable">("all");
   const [rawS, setRawS] = useState(""); const [rawE, setRawE] = useState("");
   const [structure, setStructure] = useState(""); const [email, setEmail] = useState("");
   useEffect(() => { const t = setTimeout(() => { setStructure(rawS); setEmail(rawE); }, 300); return () => clearTimeout(t); }, [rawS, rawE]);
   const q = useQuery({ queryKey: ["prospects", days, level, structure, email], queryFn: () => fetchP({ data: { days, level, structure, email } }), placeholderData: keepPreviousData });
-  const lvl = (l: string): [string, "default" | "secondary" | "outline"] => l === "hot" ? [fr ? "🔥 Chaud" : "🔥 Hot", "default"] : l === "warm" ? [fr ? "Tiède" : "Warm", "secondary"] : [fr ? "Froid" : "Cold", "outline"];
+  const lvl = (l: string): [string, "default" | "secondary" | "outline" | "destructive"] => l === "unreachable" ? [fr ? "🚫 Injoignable" : "🚫 Unreachable", "destructive"] : l === "hot" ? [fr ? "🔥 Chaud" : "🔥 Hot", "default"] : l === "warm" ? [fr ? "Tiède" : "Warm", "secondary"] : [fr ? "Froid" : "Cold", "outline"];
   const d = (x: string | null) => x ? new Date(x).toLocaleDateString(fr ? "fr" : "en") : "—";
 
   return (
@@ -43,10 +43,10 @@ function ProspectsPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-semibold">{fr ? "Prospects" : "Prospects"}</h1>
-          <p className="text-sm text-muted-foreground">{fr ? "Contacts classés par note d'intérêt. Les emails écrits directement dans Gmail / OVH sont comptés à part : ils n'ont pas de suivi d'ouverture ni de clic." : "Contacts ranked by interest. Gmail/OVH emails are counted separately (untracked)."}</p>
+          <p className="text-sm text-muted-foreground">{fr ? "Contacts classés par note d'intérêt. Les emails écrits directement dans Gmail / OVH sont comptés à part : ils n'ont pas de suivi d'ouverture ni de clic. Une adresse déjà rejetée est marquée « Injoignable » et n'est plus re-sollicitée." : "Contacts ranked by interest. Gmail/OVH emails are counted separately (untracked). An address that already bounced is flagged “Unreachable” and not re-solicited."}</p>
         </div>
-        {q.data && <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          {[[fr ? "Envoyés depuis Liame" : "Sent from Liame", q.data.totals.sent], [fr ? "Synchronisés Gmail / OVH" : "Synced Gmail / OVH", q.data.totals.synced], [fr ? "Ouvertures" : "Opens", q.data.totals.opens], [fr ? "Clics" : "Clicks", q.data.totals.clicks], [fr ? "Part suivie" : "Tracked share", `${q.data.totals.sent + q.data.totals.synced ? Math.round(100 * q.data.totals.sent / (q.data.totals.sent + q.data.totals.synced)) : 0} %`]].map(([l, v]) => (
+        {q.data && <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+          {[[fr ? "Envoyés depuis Liame" : "Sent from Liame", q.data.totals.sent], [fr ? "Synchronisés Gmail / OVH" : "Synced Gmail / OVH", q.data.totals.synced], [fr ? "Ouvertures" : "Opens", q.data.totals.opens], [fr ? "Clics" : "Clicks", q.data.totals.clicks], [fr ? "Part suivie" : "Tracked share", `${q.data.totals.sent + q.data.totals.synced ? Math.round(100 * q.data.totals.sent / (q.data.totals.sent + q.data.totals.synced)) : 0} %`], [fr ? "Injoignables" : "Unreachable", q.data.totals.unreachable]].map(([l, v]) => (
             <Card key={String(l)}><CardContent className="p-4"><div className="text-xs text-muted-foreground">{l}</div><div className="text-2xl font-semibold">{v}</div></CardContent></Card>))}
         </div>}
         <Card>
@@ -59,6 +59,7 @@ function ProspectsPage() {
               <select className={sel} value={level} onChange={(e) => setLevel(e.target.value as typeof level)} aria-label={fr ? "Intérêt" : "Interest"}>
                 <option value="all">{fr ? "Tous les niveaux" : "All levels"}</option>
                 <option value="hot">{fr ? "Chauds" : "Hot"}</option><option value="warm">{fr ? "Tièdes" : "Warm"}</option><option value="cold">{fr ? "Froids" : "Cold"}</option>
+                <option value="unreachable">{fr ? "Injoignables" : "Unreachable"}</option>
               </select>
               <Input className="w-56" value={rawS} onChange={(e) => setRawS(e.target.value)} placeholder={fr ? "Structure…" : "Organization…"} />
               <Input className="w-56" value={rawE} onChange={(e) => setRawE(e.target.value)} placeholder="Email…" />
