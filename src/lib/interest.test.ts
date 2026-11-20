@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { interestScore } from "@/components/MailCenter";
+import { interestScore } from "./interest";
 
 test("unopened email is cold (0)", () => { expect(interestScore({ opens: 0, clicks: 0, links: [] })).toBe(0); });
 test("single open scores 20", () => { expect(interestScore({ opens: 1, clicks: 0, links: [] })).toBe(20); });

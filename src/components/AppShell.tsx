@@ -15,6 +15,7 @@ import {
   KeyRound,
   ListChecks,
   MailCheck,
+  Flame,
   FileText,
   Menu,
   MessagesSquare,
@@ -66,6 +67,7 @@ type AppPath =
   | "/sends"
   | "/email-tracking"
   | "/templates"
+  | "/prospects"
   | "/inbox"
   | "/forms"
   | "/calendar"
@@ -103,6 +105,7 @@ const groups: NavGroup[] = [
       { to: "/sends", key: "nav_sends", icon: MailCheck },
       { to: "/email-tracking", key: "nav_email_tracking", icon: MailCheck },
       { to: "/templates", key: "nav_templates", icon: FileText },
+      { to: "/prospects", key: "nav_prospects", icon: Flame },
       { to: "/calendar", key: "nav_calendar", icon: CalendarClock },
       { to: "/contacts-tracking", key: "nav_contacts_tracking", icon: MousePointerClick },
       { to: "/segments-tracking", key: "nav_segments_tracking", icon: Tags },
