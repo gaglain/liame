@@ -207,13 +207,13 @@ function Dashboard() {
   const selection = contacts.filter(
     (c) =>
       (selectedCats.length === 0 || selectedCats.includes(c.status as (typeof selectedCats)[number])) &&
-      (!scopeList || c.list_id === scopeList),
+      (!scopeList || c.list_ids.includes(scopeList)),
   );
 
   const listNameById = new Map(lists.map((l) => [l.id, l.name]));
 
   const filteredContacts = contacts.filter(
-    (c) => (!resultStatus || c.status === resultStatus) && (!resultList || c.list_id === resultList),
+    (c) => (!resultStatus || c.status === resultStatus) && (!resultList || c.list_ids.includes(resultList)),
   );
 
   const sortValue = (c: (typeof contacts)[number], key: string): string | number => {

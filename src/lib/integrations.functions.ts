@@ -682,6 +682,31 @@ export const syncOrfeoResource = createServerFn({ method: "POST" })
           synced_at: new Date().toISOString(),
         }));
       if (rows.length) {
+        if (resource === "structure") {
+          const pks = rows.map((row) => row.external_id);
+          const { data: prevRows } = await supabase
+            .from("orfeo_records")
+            .select("external_id, data")
+            .eq("user_id", userId)
+            .eq("resource", "structure")
+            .in("external_id", pks);
+          const prevMap = new Map(
+            (prevRows ?? []).map((pr) => [String(pr.external_id), pr.data as Record<string, unknown>]),
+          );
+          for (const row of rows) {
+            const prev = prevMap.get(row.external_id);
+            const cur = row.data as unknown as Record<string, unknown>;
+            if (prev?.["_detail_synced"]) {
+              const unchanged = !cur["update_date"] || prev["update_date"] === cur["update_date"];
+              row.data = {
+                ...cur,
+                category: cur["category"] ?? prev["category"] ?? null,
+                tags: cur["tags"] ?? prev["tags"] ?? [],
+                ...(unchanged ? { _detail_synced: prev["_detail_synced"] } : {}),
+              } as never;
+            }
+          }
+        }
         const { error } = await supabase.from("orfeo_records").upsert(rows, { onConflict: "user_id,resource,external_id" });
         if (error) throw new Error(error.message);
         total += rows.length;

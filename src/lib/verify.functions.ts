@@ -186,20 +186,49 @@ export const verifyListContacts = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    let q = supabase
-      .from("contacts")
-      .select("id, email")
+    const { data: members } = await supabase
+      .from("contact_list_members")
+      .select("contact_id")
       .eq("user_id", userId)
       .eq("list_id", data.listId)
-      .order("id", { ascending: true })
-      .limit(200);
-    if (data.all) {
-      if (data.afterId) q = q.gt("id", data.afterId);
+      .limit(5000);
+    const memberIds = (members ?? []).map((m) => m.contact_id);
+
+    let pending: { id: string; email: string }[] = [];
+    if (memberIds.length > 0) {
+      for (let i = 0; i < memberIds.length && pending.length < 200; i += 500) {
+        let mq = supabase
+          .from("contacts")
+          .select("id, email")
+          .eq("user_id", userId)
+          .in("id", memberIds.slice(i, i + 500))
+          .order("id", { ascending: true });
+        if (data.all) {
+          if (data.afterId) mq = mq.gt("id", data.afterId);
+        } else {
+          mq = mq.eq("status", "unknown");
+        }
+        const { data: chunk, error: mErr } = await mq.limit(200 - pending.length);
+        if (mErr) throw new Error(mErr.message);
+        pending.push(...(chunk ?? []));
+      }
     } else {
-      q = q.eq("status", "unknown");
+      let q = supabase
+        .from("contacts")
+        .select("id, email")
+        .eq("user_id", userId)
+        .eq("list_id", data.listId)
+        .order("id", { ascending: true })
+        .limit(200);
+      if (data.all) {
+        if (data.afterId) q = q.gt("id", data.afterId);
+      } else {
+        q = q.eq("status", "unknown");
+      }
+      const { data: rows, error } = await q;
+      if (error) throw new Error(error.message);
+      pending = rows ?? [];
     }
-    const { data: pending, error } = await q;
-    if (error) throw new Error(error.message);
     if (!pending?.length) return { verified: 0, lastId: null as string | null };
     const lastId = pending[pending.length - 1]!.id as string;
 
@@ -253,11 +282,28 @@ export const getWorkspace = createServerFn({ method: "GET" })
       verified_at: string | null;
       in_crm: boolean;
       list_id: string | null;
+      list_ids: string[];
       first_name: string | null;
       last_name: string | null;
       phone: string | null;
       tags: string[];
     }> = [];
+    const membershipsByContact = new Map<string, string[]>();
+    const listHasMembers = new Set<string>();
+    for (let from = 0; ; from += 1000) {
+      const { data: mPage } = await supabase
+        .from("contact_list_members")
+        .select("list_id, contact_id")
+        .eq("user_id", userId)
+        .range(from, from + 999);
+      for (const m of mPage ?? []) {
+        listHasMembers.add(m.list_id);
+        const arr = membershipsByContact.get(m.contact_id) ?? [];
+        arr.push(m.list_id);
+        membershipsByContact.set(m.contact_id, arr);
+      }
+      if (!mPage || mPage.length < 1000) break;
+    }
     const pageSize = 1000;
     for (let from = 0; ; from += pageSize) {
       const { data: page, error } = await supabase
@@ -267,7 +313,11 @@ export const getWorkspace = createServerFn({ method: "GET" })
         .order("id", { ascending: true })
         .range(from, from + pageSize - 1);
       if (error) throw new Error(error.message);
-      list.push(...(page ?? []));
+      for (const row of page ?? []) {
+        const extra = membershipsByContact.get(row.id) ?? [];
+        const list_ids = row.list_id ? [...new Set([row.list_id, ...extra])] : extra;
+        list.push({ ...row, list_ids });
+      }
       if (!page || page.length < pageSize) break;
     }
 
@@ -282,7 +332,9 @@ export const getWorkspace = createServerFn({ method: "GET" })
     return {
       profile: profile ?? null,
       contacts: list,
-      lists: (lists ?? []).filter((l: { id: string }) => list.some((c) => c.list_id === l.id)),
+      lists: (lists ?? []).filter(
+        (l: { id: string }) => listHasMembers.has(l.id) || list.some((c) => c.list_id === l.id),
+      ),
       stats: {
         total: list.length,
         valid: list.filter((c) => c.status === "valid").length,
@@ -300,14 +352,22 @@ const SelectionInput = z.object({
 
 /** Remove lists that no longer hold a single contact, so their names stop showing up. */
 async function cleanupEmptyLists(supabase: any, userId: string) {
-  const { data: lists } = await supabase.from("contact_lists").select("id").eq("user_id", userId);
+  const { data: lists } = await supabase.from("contact_lists").select("id, filter_rules").eq("user_id", userId);
   for (const l of lists ?? []) {
-    const { count } = await supabase
-      .from("contacts")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("list_id", l.id);
-    if (!count) {
+    if (l.filter_rules) continue;
+    const [{ count: directCount }, { count: memberCount }] = await Promise.all([
+      supabase
+        .from("contacts")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("list_id", l.id),
+      supabase
+        .from("contact_list_members")
+        .select("contact_id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("list_id", l.id),
+    ]);
+    if (!directCount && !memberCount) {
       await supabase.from("contact_lists").delete().eq("id", l.id).eq("user_id", userId);
     }
   }
@@ -318,6 +378,32 @@ export const importToCrm = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => SelectionInput.parse(input))
   .handler(async ({ data, context }) => {
+    let memberIds: string[] = [];
+    if (data.listId) {
+      const { data: m } = await context.supabase
+        .from("contact_list_members")
+        .select("contact_id")
+        .eq("user_id", context.userId)
+        .eq("list_id", data.listId)
+        .limit(5000);
+      memberIds = (m ?? []).map((r) => r.contact_id);
+    }
+    if (memberIds.length > 0) {
+      let imported = 0;
+      for (let i = 0; i < memberIds.length; i += 500) {
+        const { data: updated, error } = await context.supabase
+          .from("contacts")
+          .update({ in_crm: true })
+          .eq("user_id", context.userId)
+          .eq("in_crm", false)
+          .in("status", data.statuses)
+          .in("id", memberIds.slice(i, i + 500))
+          .select("id");
+        if (error) throw new Error(error.message);
+        imported += updated?.length ?? 0;
+      }
+      return { imported };
+    }
     let query = context.supabase
       .from("contacts")
       .update({ in_crm: true })

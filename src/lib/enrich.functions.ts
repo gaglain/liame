@@ -324,6 +324,16 @@ export const getEnrichment = createServerFn({ method: "GET" })
       .parse(data ?? {}),
   )
   .handler(async ({ data, context }) => {
+    let memberIds: string[] = [];
+    if (data.listId) {
+      const { data: m } = await context.supabase
+        .from("contact_list_members")
+        .select("contact_id")
+        .eq("user_id", context.userId)
+        .eq("list_id", data.listId)
+        .limit(1000);
+      memberIds = (m ?? []).map((r) => r.contact_id);
+    }
     let query = context.supabase
       .from("contacts")
       .select(CONTACT_COLUMNS)
@@ -331,7 +341,11 @@ export const getEnrichment = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(1000);
 
-    if (data.listId) query = query.eq("list_id", data.listId);
+    if (data.listId) {
+      query = memberIds.length > 0
+        ? query.or(`list_id.eq.${data.listId},id.in.(${memberIds.slice(0, 500).join(",")})`)
+        : query.eq("list_id", data.listId);
+    }
     if (data.search) {
       for (const w of data.search.replace(/[,()%*]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 8)) {
         query = query.ilike("search_text", `%${w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()}%`);
@@ -401,6 +415,16 @@ export const enrichContacts = createServerFn({ method: "POST" })
       .parse(data ?? {}),
   )
   .handler(async ({ data, context }) => {
+    let memberIds: string[] = [];
+    if (!data.ids?.length && data.listId) {
+      const { data: m } = await context.supabase
+        .from("contact_list_members")
+        .select("contact_id")
+        .eq("user_id", context.userId)
+        .eq("list_id", data.listId)
+        .limit(1000);
+      memberIds = (m ?? []).map((r) => r.contact_id);
+    }
     let query = context.supabase
       .from("contacts")
       .select(CONTACT_COLUMNS)
@@ -409,7 +433,11 @@ export const enrichContacts = createServerFn({ method: "POST" })
       .limit(1000);
 
     if (data.ids?.length) query = query.in("id", data.ids);
-    else if (data.listId) query = query.eq("list_id", data.listId);
+    else if (data.listId) {
+      query = memberIds.length > 0
+        ? query.or(`list_id.eq.${data.listId},id.in.(${memberIds.slice(0, 500).join(",")})`)
+        : query.eq("list_id", data.listId);
+    }
 
     const { data: rows, error } = await query;
     if (error) throw new Error(error.message);

@@ -146,6 +146,11 @@ export const emptyList = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), keepCrm: z.boolean().default(true) }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    await context.supabase
+      .from("contact_list_members")
+      .delete()
+      .eq("user_id", context.userId)
+      .eq("list_id", data.id);
     let query = context.supabase.from("contacts").delete().eq("user_id", context.userId).eq("list_id", data.id);
     if (data.keepCrm) query = query.eq("in_crm", false);
     const { data: deleted, error } = await query.select("id");
