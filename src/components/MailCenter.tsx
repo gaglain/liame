@@ -15,6 +15,8 @@ import { ClassicEditor } from "@/components/email/ClassicEditor";
 import { useMySignature } from "@/components/email/SignatureCard";
 import { buildSignature } from "@/lib/signature";
 import { Attachments, type Attachment } from "@/components/email/Attachments";
+import { MailThreadDialog, type ThreadMessage } from "@/components/email/MailThreadDialog";
+import { groupMessagesIntoThreads, snippetFromBody } from "@/lib/mail-threads";
 
 type Mb = { id: string; label: string; from_email: string; provider: string; inbound_token: string | null };
 
@@ -75,8 +77,8 @@ function RecipientField({ fr, label, value, onChange }: { fr: boolean; label: st
 
 export type Suggestion = { email: string; name: string };
 
-export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", contactId, mailboxes, suggestions = [] }: {
-  fr: boolean; open: boolean; onOpenChange: (o: boolean) => void; to?: string; contactId?: string; mailboxes: Mb[]; suggestions?: Suggestion[];
+export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", initialSubject = "", contactId, mailboxes, suggestions = [] }: {
+  fr: boolean; open: boolean; onOpenChange: (o: boolean) => void; to?: string; initialSubject?: string; contactId?: string; mailboxes: Mb[]; suggestions?: Suggestion[];
 }) {
   const qc = useQueryClient();
   const send = useServerFn(sendContactEmail);
@@ -89,7 +91,11 @@ export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", conta
   const [files, setFiles] = useState<Attachment[]>([]);
   const [mailboxId, setMailboxId] = useState("");
   const [editorKey, setEditorKey] = useState(0);
-  useEffect(() => { if (open) setTo(initialTo ? [initialTo.toLowerCase()] : []); }, [open, initialTo]);
+  useEffect(() => {
+    if (!open) return;
+    setTo(initialTo ? [initialTo.toLowerCase()] : []);
+    if (initialSubject) setSubject(initialSubject);
+  }, [open, initialTo, initialSubject]);
   const sigQ = useMySignature();
   const sig = sigQ.data ? buildSignature(sigQ.data.html, sigQ.data.photo) : "";
   useEffect(() => {
@@ -275,7 +281,8 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
   const [mailboxId, setMailboxId] = useState("");
   const [page, setPage] = useState(0);
   const [compose, setCompose] = useState(false);
-  const [openMsg, setOpenMsg] = useState<string | null>(null);
+  const [replyDraft, setReplyDraft] = useState<{ to: string; subject: string } | null>(null);
+  const [openThreadKey, setOpenThreadKey] = useState<string | null>(null);
   useEffect(() => { const t = setTimeout(() => { setQ(raw); setPage(0); }, 300); return () => clearTimeout(t); }, [raw]);
 
   const { data } = useQuery({
@@ -284,11 +291,10 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
     placeholderData: keepPreviousData,
   });
 
-  type Item = { key: string; dir: "in" | "out"; kind: "mail" | "campaign"; who: string; from: string; subject: string; date: string; status: string; html?: string | null; text?: string | null; error?: string | null; extra?: string; track?: { delivered: string | null; opened: string | null; clicked: string | null; bounced: string | null; opens: number; clicks: number; links: [string, number][] } };
-  const items: Item[] = [
+  const items: ThreadMessage[] = [
     ...(data?.rows ?? []).map((r) => ({
       key: r.id, dir: r.direction as "in" | "out", kind: "mail" as const, who: r.direction === "in" ? r.from_email : r.to_email,
-      from: r.from_email, subject: r.subject, date: r.created_at, status: r.status, html: r.body_html, text: r.body_text, error: r.error,
+      from: r.from_email, fromName: r.from_name, to: r.to_email, cc: r.cc, subject: r.subject, date: r.created_at, status: r.status, html: r.body_html, text: r.body_text, error: r.error,
       extra: r.source === "inbound" || r.source === "imap" ? (r.direction === "out" ? (fr ? "envoyé hors de l'app (Orfeo, webmail…)" : "sent outside the app") : fr ? "reçu" : "received") : r.source === "form" ? (fr ? "email automatique du formulaire" : "form auto-reply") : fr ? "envoyé depuis l'app" : "sent from app",
       ...((r.source === "app" || r.source === "form") ? { track: { delivered: r.delivered_at, opened: r.opened_at, clicked: r.clicked_at, bounced: r.bounced_at, opens: r.opens_count, clicks: r.clicks_count, links: Object.entries((r.link_clicks ?? {}) as Record<string, number>).sort((a, b) => b[1] - a[1]) } } : {}),
     })),
@@ -297,7 +303,8 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
       status: c.clicked_at ? "clicked" : c.opened_at ? "opened" : c.status, extra: `${fr ? "Campagne" : "Campaign"} : ${c.name}`,
     })),
   ].sort((a, b) => b.date.localeCompare(a.date));
-  const current = items.find((i) => i.key === openMsg);
+  const threads = groupMessagesIntoThreads(items);
+  const activeThread = threads.find((t) => t.threadKey === openThreadKey);
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.pageSize ?? 50)));
 
   return (
@@ -305,7 +312,7 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
       <CardHeader className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">{title ?? (fr ? "Emails entrants et sortants" : "Incoming & outgoing email")}</CardTitle>
-          <Button size="sm" onClick={() => setCompose(true)}><PenSquare className="mr-1 h-4 w-4" />{fr ? "Écrire un email" : "Write email"}</Button>
+          <Button size="sm" onClick={() => { setReplyDraft(null); setCompose(true); }}><PenSquare className="mr-1 h-4 w-4" />{fr ? "Écrire un email" : "Write email"}</Button>
         </div>
         <div className="flex flex-wrap gap-2">
           <div className="relative min-w-56 flex-1">
@@ -326,26 +333,42 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
         </div>
       </CardHeader>
       <CardContent>
-        {items.length === 0 ? (
+        {threads.length === 0 ? (
           <p className="text-sm text-muted-foreground">{fr ? "Aucun email pour l'instant." : "No email yet."}</p>
         ) : (
           <ul className="divide-y divide-border rounded-md border border-border">
-            {items.map((i) => (
-              <li key={i.key}>
-                <button className="flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-muted/50" onClick={() => setOpenMsg(i.key)}>
-                  {i.kind === "campaign" ? <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                    : i.dir === "in" ? <ArrowDownLeft className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    : <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm"><span className="font-medium">{i.who}</span> · {i.subject || (fr ? "(sans objet)" : "(no subject)")}</p>
-                    <p className="truncate text-xs text-muted-foreground">{i.extra}{i.from && i.dir === "out" ? ` · ${fr ? "depuis" : "from"} ${i.from}` : ""}{i.error ? ` · ${i.error}` : ""}</p>
-                  </div>
-                  <StatusBadges fr={fr} item={i} />
-                  {i.track && <InterestBadge fr={fr} t={i.track} />}
-                  <span className="shrink-0 text-xs text-muted-foreground">{i.date ? new Date(i.date).toLocaleString(fr ? "fr" : "en") : ""}</span>
-                </button>
-              </li>
-            ))}
+            {threads.map((t) => {
+              const i = t.latest;
+              const snippet = snippetFromBody(i.text, i.html, 95);
+              const participantText = t.participants.slice(0, 2).join(", ") + (t.participants.length > 2 ? ` +${t.participants.length - 2}` : "");
+              return (
+                <li key={t.threadKey}>
+                  <button className="flex w-full items-start gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50" onClick={() => setOpenThreadKey(t.threadKey)}>
+                    {i.kind === "campaign" ? <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                      : i.dir === "in" ? <ArrowDownLeft className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      : <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-medium text-foreground">{participantText || i.who}</span>
+                        {t.items.length > 1 && (
+                          <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
+                            {t.items.length}
+                          </span>
+                        )}
+                        <span className="truncate text-sm text-foreground/90">— {t.baseSubject || (fr ? "(sans objet)" : "(no subject)")}</span>
+                      </div>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {snippet || i.extra}
+                        {i.error ? ` · ${i.error}` : ""}
+                      </p>
+                    </div>
+                    <StatusBadges fr={fr} item={i} />
+                    {i.track && <InterestBadge fr={fr} t={i.track} />}
+                    <span className="shrink-0 text-xs text-muted-foreground">{i.date ? new Date(i.date).toLocaleString(fr ? "fr" : "en") : ""}</span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
         {pages > 1 && (
@@ -357,33 +380,33 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
         )}
       </CardContent>
 
-      <Dialog open={!!current} onOpenChange={(o) => !o && setOpenMsg(null)}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader><DialogTitle>{current?.subject || (fr ? "(sans objet)" : "(no subject)")}</DialogTitle></DialogHeader>
-          {current && (
-            <div className="space-y-2 text-sm">
-              <p className="text-muted-foreground">{current.dir === "in" ? `${fr ? "De" : "From"} ${current.who}` : `${fr ? "À" : "To"} ${current.who}${current.from ? ` · ${fr ? "depuis" : "from"} ${current.from}` : ""}`} · {new Date(current.date).toLocaleString(fr ? "fr" : "en")}</p>
-              {current.track && <p className="text-xs text-muted-foreground">
-                {fr ? "Délivré" : "Delivered"} : {current.track.delivered ? new Date(current.track.delivered).toLocaleString(fr ? "fr" : "en") : "—"} ·{" "}
-                {fr ? "Ouvert" : "Opened"} : {current.track.opened ? `${new Date(current.track.opened).toLocaleString(fr ? "fr" : "en")} (${current.track.opens}×)` : (fr ? "non" : "no")} ·{" "}
-                {fr ? "Cliqué" : "Clicked"} : {current.track.clicked ? `${new Date(current.track.clicked).toLocaleString(fr ? "fr" : "en")} (${current.track.clicks}×)` : (fr ? "non" : "no")}
-              </p>}
-              {current.track && <TrackReport fr={fr} t={current.track} />}
-              {current.html ? (
-                <iframe title="email" sandbox="" srcDoc={current.html} className="h-[60vh] w-full rounded-md border border-border bg-background" />
-              ) : current.text ? (
-                <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-md border border-border p-3">{current.text}</pre>
-              ) : (
-                <p className="text-muted-foreground">{current.extra}</p>
-              )}
-              {current.dir === "in" && (
-                <Button size="sm" onClick={() => { setOpenMsg(null); setCompose(true); }}>{fr ? "Répondre" : "Reply"}</Button>
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-      <ComposeEmail fr={fr} open={compose} onOpenChange={setCompose} to={current?.dir === "in" ? current.who : email ?? ""} {...(contactId ? { contactId } : {})} mailboxes={data?.mailboxes ?? []} suggestions={suggestions ?? []} />
+      <MailThreadDialog
+        fr={fr}
+        open={!!activeThread}
+        onOpenChange={(o) => !o && setOpenThreadKey(null)}
+        initialMessages={activeThread?.items ?? []}
+        subject={activeThread?.baseSubject ?? ""}
+        onReply={(target) => {
+          setOpenThreadKey(null);
+          setReplyDraft(target);
+          setCompose(true);
+        }}
+        renderStatus={(m) => <StatusBadges fr={fr} item={m} />}
+        renderTrackReport={(t) => <TrackReport fr={fr} t={t} />}
+      />
+      <ComposeEmail
+        fr={fr}
+        open={compose}
+        onOpenChange={(o) => {
+          setCompose(o);
+          if (!o) setReplyDraft(null);
+        }}
+        to={replyDraft?.to ?? email ?? ""}
+        initialSubject={replyDraft?.subject ?? ""}
+        {...(contactId ? { contactId } : {})}
+        mailboxes={data?.mailboxes ?? []}
+        suggestions={suggestions ?? []}
+      />
     </Card>
   );
 }
