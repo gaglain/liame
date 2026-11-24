@@ -21,3 +21,13 @@ import { parseRecipients as pr } from "./forms-shared";
 test("parseRecipients splits, dedupes and drops invalid", () => {
   expect(pr("a@x.fr, B@x.fr;\nb@x.fr  nope")).toEqual(["a@x.fr", "b@x.fr"]);
 });
+
+import { formatDateAnswer } from "./forms-shared";
+test("formatDateAnswer renders ISO dates in the chosen format", () => {
+  expect(formatDateAnswer("2026-12-31")).toBe("31/12/2026");
+  expect(formatDateAnswer("2026-12-31", "dd/mm/yy")).toBe("31/12/26");
+  expect(formatDateAnswer("2026-12-31", "mm/dd/yyyy")).toBe("12/31/2026");
+  expect(formatDateAnswer("2026-12-31", "yyyy-mm-dd")).toBe("2026-12-31");
+  expect(formatDateAnswer("pas une date", "dd/mm/yyyy")).toBe("pas une date");
+  expect(formatDateAnswer("", "dd/mm/yyyy")).toBe("");
+});

@@ -15,7 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { deleteForm, listForms, listSubmissions, saveForm } from "@/lib/forms.functions";
-import { FIELD_TYPES, keyFromLabel, parseRecipients, renderTemplate, type FieldType, type FormField } from "@/lib/forms-shared";
+import { FIELD_TYPES, formatDateAnswer, keyFromLabel, parseRecipients, renderTemplate, type DateFormat, type FieldType, type FormField } from "@/lib/forms-shared";
 
 export const Route = createFileRoute("/_authenticated/forms")({
   head: () => ({
@@ -39,7 +39,7 @@ const CRM_OPTIONS = [["", "Ne pas enregistrer"], ["email", "Email"], ["first_nam
 
 type Draft = {
   id?: string; title: string; description: string; fields: FormField[]; isPublished: boolean;
-  settings: { listId: string; mailboxId: string; notifyEmail: string; buttonLabel: string; thankYou: string; redirectUrl: string; accent: string; autoReply: { enabled: boolean; subject: string; html: string } };
+  settings: { listId: string; mailboxId: string; notifyEmail: string; buttonLabel: string; thankYou: string; redirectUrl: string; accent: string; dateFormat: DateFormat; autoReply: { enabled: boolean; subject: string; html: string } };
 };
 const empty = (): Draft => ({
   title: "Nouveau formulaire", description: "", isPublished: true,
@@ -47,7 +47,7 @@ const empty = (): Draft => ({
     { id: crypto.randomUUID(), key: "prenom", label: "Prénom", type: "text", required: true, placeholder: "", options: [], crmField: "first_name" },
     { id: crypto.randomUUID(), key: "email", label: "Email", type: "email", required: true, placeholder: "vous@exemple.fr", options: [], crmField: "email" },
   ],
-  settings: { listId: "", mailboxId: "", notifyEmail: "", buttonLabel: "Envoyer", thankYou: "Merci, nous revenons vers vous très vite.", redirectUrl: "", accent: "",
+  settings: { listId: "", mailboxId: "", notifyEmail: "", buttonLabel: "Envoyer", thankYou: "Merci, nous revenons vers vous très vite.", redirectUrl: "", accent: "", dateFormat: "dd/mm/yyyy",
     autoReply: { enabled: true, subject: "Merci {{prenom}} !", html: "<p>Bonjour {{prenom}},</p><p>Nous avons bien reçu votre réponse au formulaire « {{form_title}} ».</p>" } },
 });
 
@@ -193,6 +193,13 @@ function FormsPage() {
             </select></div>
           <div><Label>Mettre en copie (Cc) de chaque réponse</Label><Textarea rows={3} placeholder={"vous@exemple.fr, collegue@exemple.fr\nautre@exemple.fr"} value={draft.settings.notifyEmail} onChange={(e) => updS({ notifyEmail: e.target.value })} /><p className="text-xs text-muted-foreground mt-1">{parseRecipients(draft.settings.notifyEmail).length} destinataire(s) · séparez les adresses par une virgule ou un retour à la ligne. Chacun reçoit toutes les réponses remplies (jusqu'à 50 personnes).</p></div>
 
+          <div><Label>Format de date affiché</Label>
+            <select className="h-10 w-full rounded-md border bg-background px-2 text-sm" value={draft.settings.dateFormat} onChange={(e) => updS({ dateFormat: e.target.value as DateFormat })}>
+              <option value="dd/mm/yyyy">JJ/MM/AAAA (31/12/2026)</option>
+              <option value="dd/mm/yy">JJ/MM/AA (31/12/26)</option>
+              <option value="mm/dd/yyyy">MM/JJ/AAAA (12/31/2026)</option>
+              <option value="yyyy-mm-dd">AAAA-MM-JJ (2026-12-31)</option>
+            </select><p className="text-xs text-muted-foreground mt-1">S'applique aux réponses, au récapitulatif email et aux variables {"{{date}}"}.</p></div>
           <div><Label>Texte du bouton</Label><Input value={draft.settings.buttonLabel} onChange={(e) => updS({ buttonLabel: e.target.value })} /></div>
           <div><Label>Rediriger après envoi (URL, optionnel)</Label><Input placeholder="https://" value={draft.settings.redirectUrl} onChange={(e) => updS({ redirectUrl: e.target.value })} /></div>
           <div className="sm:col-span-2"><Label>Message de remerciement</Label><Textarea value={draft.settings.thankYou} onChange={(e) => updS({ thankYou: e.target.value })} /></div>
@@ -207,7 +214,7 @@ function FormsPage() {
           </>}
         </CardContent></Card></TabsContent>
 
-        {draft.id && <TabsContent value="responses"><Responses formId={draft.id} fields={draft.fields} /></TabsContent>}
+        {draft.id && <TabsContent value="responses"><Responses formId={draft.id} fields={draft.fields} dateFormat={draft.settings.dateFormat} /></TabsContent>}
       </Tabs>
     </AppShell>
   );
@@ -220,14 +227,18 @@ function LinkRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Responses({ formId, fields }: { formId: string; fields: FormField[] }) {
+function Responses({ formId, fields, dateFormat }: { formId: string; fields: FormField[]; dateFormat: DateFormat }) {
   const fn = useServerFn(listSubmissions);
   const { data: rows = [] } = useQuery({ queryKey: ["form-subs", formId], queryFn: () => fn({ data: { formId } }) });
   const cols = fields.filter((f) => f.type !== "heading");
+  const cell = (c: FormField, a: Record<string, string>) => {
+    const v = a[c.key] ?? "";
+    return c.type === "date" && v ? formatDateAnswer(v, dateFormat) : v;
+  };
   const exportCsv = () => {
     const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
     const lines = [["Date", ...cols.map((c) => c.label), "Provenance", "Email auto"].map(q).join(","),
-      ...rows.map((r) => { const a = r.answers as Record<string, string>; return [new Date(r.created_at).toLocaleString(), ...cols.map((c) => a[c.key] ?? ""), r.source, r.email_status ?? ""].map((x) => q(String(x))).join(","); })];
+      ...rows.map((r) => { const a = r.answers as Record<string, string>; return [new Date(r.created_at).toLocaleString(), ...cols.map((c) => cell(c, a)), r.source, r.email_status ?? ""].map((x) => q(String(x))).join(","); })];
     const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
     const el = document.createElement("a"); el.href = url; el.download = "reponses.csv"; el.click();
   };
@@ -237,7 +248,7 @@ function Responses({ formId, fields }: { formId: string; fields: FormField[] }) 
       <CardContent className="overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="border-b text-left text-muted-foreground"><th className="p-2">Date</th>{cols.map((c) => <th key={c.id} className="p-2">{c.label}</th>)}<th className="p-2">Provenance</th><th className="p-2">Email auto</th></tr></thead>
         <tbody>{rows.map((r) => { const a = r.answers as Record<string, string>; return (
-          <tr key={r.id} className="border-b"><td className="p-2 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>{cols.map((c) => <td key={c.id} className="p-2">{a[c.key]}</td>)}<td className="p-2">{r.source}</td><td className="p-2">{r.email_status === "sent" ? "Envoyé" : r.email_status ?? "—"}</td></tr>
+          <tr key={r.id} className="border-b"><td className="p-2 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>{cols.map((c) => <td key={c.id} className="p-2">{cell(c, a)}</td>)}<td className="p-2">{r.source}</td><td className="p-2">{r.email_status === "sent" ? "Envoyé" : r.email_status ?? "—"}</td></tr>
         ); })}</tbody>
       </table></CardContent></Card>
   );

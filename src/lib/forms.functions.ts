@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { Json } from "@/integrations/supabase/types";
-import { fieldSchema, settingsSchema, renderTemplate, parseRecipients, type FormField, type FormSettings } from "@/lib/forms-shared";
+import { fieldSchema, settingsSchema, renderTemplate, parseRecipients, formatDateAnswer, type FormField, type FormSettings } from "@/lib/forms-shared";
 
 const slugify = () => Math.random().toString(36).slice(2, 10);
 
@@ -137,7 +137,10 @@ export const submitPublicForm = createServerFn({ method: "POST" })
       form_id: form.id, user_id: form.user_id, contact_id: contactId, email, answers, source: data.source,
     }).select("id").single();
 
-    const vars: Record<string, string> = { ...answers, email: email ?? "", form_title: form.title };
+    const dateFormat = settings.dateFormat ?? "dd/mm/yyyy";
+    const display: Record<string, string> = { ...answers };
+    for (const f of fields) if (f.type === "date" && display[f.key]) display[f.key] = formatDateAnswer(display[f.key]!, dateFormat);
+    const vars: Record<string, string> = { ...display, email: email ?? "", form_title: form.title };
     let emailStatus: string | null = null;
     const { data: mailbox } = settings.mailboxId
       ? await db.from("mailboxes").select("id, label, provider, from_email, from_name, secret_ciphertext").eq("id", settings.mailboxId).eq("user_id", form.user_id).maybeSingle()
@@ -145,7 +148,7 @@ export const submitPublicForm = createServerFn({ method: "POST" })
     const { sendOne, injectTracking, trackingBaseUrl } = await import("@/lib/send-engine.server");
 
     const recipients = parseRecipients(settings.notifyEmail ?? "").filter((r) => r !== email);
-    const rows = fields.filter((f) => f.type !== "heading").map((f) => `<tr><td style="padding:6px 10px;color:#475569;border-bottom:1px solid #E2E8F0;vertical-align:top"><strong>${esc(f.label)}</strong></td><td style="padding:6px 10px;border-bottom:1px solid #E2E8F0">${esc(answers[f.key] ?? "") || "<em style='color:#94A3B8'>—</em>"}</td></tr>`).join("");
+    const rows = fields.filter((f) => f.type !== "heading").map((f) => `<tr><td style="padding:6px 10px;color:#475569;border-bottom:1px solid #E2E8F0;vertical-align:top"><strong>${esc(f.label)}</strong></td><td style="padding:6px 10px;border-bottom:1px solid #E2E8F0">${esc(display[f.key] ?? "") || "<em style='color:#94A3B8'>—</em>"}</td></tr>`).join("");
     const recapTable = `<div style="font-family:Arial,sans-serif;color:#0F172A;margin-top:24px"><h3 style="margin:0 0 8px">Récapitulatif : ${esc(form.title)}</h3><table style="border-collapse:collapse;width:100%">${rows}</table></div>`;
     let ccDone = false;
     if (settings.autoReply?.enabled && email && mailbox) {

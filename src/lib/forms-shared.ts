@@ -15,8 +15,25 @@ export const fieldSchema = z.object({
 });
 export type FormField = z.infer<typeof fieldSchema>;
 
+export const DATE_FORMATS = ["dd/mm/yyyy", "dd/mm/yy", "mm/dd/yyyy", "yyyy-mm-dd"] as const;
+export type DateFormat = (typeof DATE_FORMATS)[number];
+
+/** Display an ISO date answer (YYYY-MM-DD) in the chosen format; returns the input unchanged when it is not an ISO date. */
+export function formatDateAnswer(value: string, format: DateFormat = "dd/mm/yyyy"): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+  if (!m) return value;
+  const [, y, mo, d] = m as unknown as [string, string, string, string];
+  switch (format) {
+    case "dd/mm/yy": return `${d}/${mo}/${y.slice(2)}`;
+    case "mm/dd/yyyy": return `${mo}/${d}/${y}`;
+    case "yyyy-mm-dd": return `${y}-${mo}-${d}`;
+    default: return `${d}/${mo}/${y}`;
+  }
+}
+
 export const settingsSchema = z.object({
   listId: z.string().max(40).default(""),
+  dateFormat: z.enum(DATE_FORMATS).default("dd/mm/yyyy"),
   mailboxId: z.string().max(40).default(""),
   notifyEmail: z.string().max(4000).default(""),
   buttonLabel: z.string().max(100).default(""),
