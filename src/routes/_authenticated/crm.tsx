@@ -24,13 +24,13 @@ import { getSettings, setContactFields } from "@/lib/settings.functions";
 export const Route = createFileRoute("/_authenticated/crm")({
   head: () => ({
     meta: [
-      { title: "CRM contacts, entreprises et deals — Inboxly" },
+      { title: "Contacts et structures synchronisés avec Orfeo — Liame" },
       {
         name: "description",
         content:
           "Gérez vos entreprises, vos contacts, votre pipeline de deals et vos activités commerciales dans un CRM intégré.",
       },
-      { property: "og:title", content: "CRM contacts, entreprises et deals — Inboxly" },
+      { property: "og:title", content: "Contacts et structures synchronisés avec Orfeo — Liame" },
       { property: "og:description", content: "CRM intégré : entreprises, contacts, pipeline de deals et activités." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

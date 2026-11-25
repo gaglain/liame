@@ -1,5 +1,10 @@
 # Feuille de route — Fonctionnalités Lemlist & Lemwarm
 
+## Création CRM et Orfeo
+- [x] Lire les champs créables Orfeo et les champs personnalisés Liame.
+- [x] Ajouter création de structure/contact et liaison, avec reprise des synchronisations incomplètes.
+- [x] Vérifier les formulaires et les règles de synchronisation (création réelle contact + structure + lien + email confirmée dans Orfeo et fiche Liame ; données de test supprimées ; photo et reprise après interruption non testées en réel).
+
 - [x] Migration base de données : options de séquences (arrêt réponse, rotation boîtes, délais aléatoires, ramp-up), inscriptions (`sequence_enrollments`), assignation tâches manuelles, plans et journaux d'échauffement (`warmup_plans`, `warmup_logs`)
 - [x] Personnalisation avancée (`src/lib/personalize.ts`) : spintax `{a|b}` + variables avec texte de secours `{{champ|secours}}` + tests unitaires, branché dans campagnes et séquences
 - [x] Test anti-spam avant envoi (`src/lib/spam-check.ts`) + tests unitaires + carte UI dans Délivrabilité et aperçu dans Séquences

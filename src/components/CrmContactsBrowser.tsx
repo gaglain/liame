@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { searchCrmContacts } from "@/lib/crm.functions";
+import { CreateCrmDialog } from '@/components/CreateCrmDialog';
 
 type Sort = "email" | "first_name" | "last_name" | "score" | "status" | "created_at" | "verified_at";
 const sel = "h-9 rounded-md border border-input bg-background px-2 text-sm";
@@ -52,10 +53,10 @@ export function CrmContactsBrowser({ fr, onTotal }: { fr: boolean; onTotal?: (n:
   return (
     <Card style={{ boxShadow: "var(--shadow-card)" }}>
       <CardHeader className="space-y-3">
-        <CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle>
           {fr ? "Tous les contacts" : "All contacts"}{" "}
           <span className="text-sm font-normal text-muted-foreground">({total.toLocaleString(fr ? "fr" : "en")})</span>
-        </CardTitle>
+        </CardTitle><CreateCrmDialog fr={fr} /></div>
         <div className="relative">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input className="pl-9" value={raw} onChange={(e) => setRaw(e.target.value)}

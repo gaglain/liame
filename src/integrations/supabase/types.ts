@@ -763,6 +763,39 @@ export type Database = {
         }
         Relationships: []
       }
+      crm_creation_requests: {
+        Row: {
+          created_at: string
+          error: string | null
+          id: string
+          payload: Json
+          progress: Json
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          error?: string | null
+          id: string
+          payload: Json
+          progress?: Json
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          id?: string
+          payload?: Json
+          progress?: Json
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       custom_fields: {
         Row: {
           created_at: string
