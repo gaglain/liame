@@ -88,8 +88,10 @@ export async function createCrmOrfeo(db: any, userId: string, input: any) {
       const fields = schemas[resource] ?? [];
       if (!fields.length) throw new Error(`Orfeo ne permet pas la création : ${resource}`);
       const body = creationPayload(fields, values);
+      // Pace sequential writes so Orfeo's rate limiter is not tripped by the burst.
+      await new Promise(r => setTimeout(r, 700));
       let res;
-      try { res = await callConnection(conn, `${new URL(conn.base_url).origin}/api/${resource}/`, 'token', undefined, { method: 'POST', body, maxRetries: 1, timeoutMs: 15000 }); }
+      try { res = await callConnection(conn, `${new URL(conn.base_url).origin}/api/${resource}/`, 'token', undefined, { method: 'POST', body, maxRetries: 6, timeoutMs: 15000 }); }
       catch { uncertain = true; throw new Error('Réponse Orfeo interrompue. Vérifiez si l’élément existe avant toute nouvelle création.'); }
       if (!res.ok) {
         if (res.status === 429) throw new Error('Orfeo ralentit temporairement les requêtes. Patientez quelques secondes puis réessayez.');
@@ -138,7 +140,13 @@ export async function createCrmOrfeo(db: any, userId: string, input: any) {
           const bytes = Uint8Array.from(atob(data.photo.base64), c => c.charCodeAt(0));
           const form = new FormData();
           form.append('photo', new Blob([bytes], { type: data.photo.type }), data.photo.name);
-          const r = await fetch(`${new URL(conn.base_url).origin}/api/person/${person.pk}/`, { method: 'PATCH', headers: { Authorization: `Token ${decryptSecret(conn.secret_ciphertext)}`, Accept: 'application/json' }, body: form });
+          const photoHeaders = { Authorization: `Token ${decryptSecret(conn.secret_ciphertext)}`, Accept: 'application/json' };
+          let r = await fetch(`${new URL(conn.base_url).origin}/api/person/${person.pk}/`, { method: 'PATCH', headers: photoHeaders, body: form });
+          for (let a = 0; r.status === 429 && a < 6; a++) {
+            const ra = Number(r.headers.get('retry-after'));
+            await new Promise(res => setTimeout(res, Math.min(Number.isFinite(ra) && ra > 0 ? ra * 1000 + 300 : 1500 * (a + 1), 15000)));
+            r = await fetch(`${new URL(conn.base_url).origin}/api/person/${person.pk}/`, { method: 'PATCH', headers: photoHeaders, body: form });
+          }
           if (!r.ok) throw new Error(`Photo refusée par Orfeo (${r.status}). Le contact a été créé ; réessayez la synchronisation.`);
           const updated = await r.json() as any;
           progress.person = updated; progress.photoDone = true; await checkpoint(); await mirror('person', updated);

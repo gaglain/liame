@@ -269,7 +269,7 @@ async function orfeoConn(supabase: any, userId: string) {
 
 async function orfeoWrite(conn: any, method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) {
   const { callConnection, shortReason } = await import("./integrations.functions");
-  const r = await callConnection(conn, `${new URL(conn.base_url).origin}${path}`, "token", undefined, { method, body, maxRetries: 1, timeoutMs: 15000 });
+  const r = await callConnection(conn, `${new URL(conn.base_url).origin}${path}`, "token", undefined, { method, body, maxRetries: 6, timeoutMs: 15000 });
   if (!r.ok) {
     if (r.status === 429) throw new Error("Orfeo ralentit temporairement les requêtes. Patientez quelques secondes puis réessayez.");
     const why = r.status === 403 ? "votre clé Orfeo n'a pas le droit de modifier" : shortReason(r.status, r.text);
