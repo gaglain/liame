@@ -47,7 +47,12 @@ export function CreateCrmDialog({ fr }: { fr: boolean }) {
     onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ['crm-contacts'] }); qc.invalidateQueries({ queryKey: ['crm'] }); qc.invalidateQueries({ queryKey: ['orfeo-creation-fields'] });
       setCreatedId(result.contactId ?? null);
-      if (!result.complete) { setPartial(true); toast.error(result.error ?? 'Synchronisation incomplète'); return; }
+      if (!result.complete) {
+        if (result.hasProgress) setPartial(true);
+        else { setPartial(false); setRequestId(crypto.randomUUID()); }
+        toast.error(result.error ?? 'Synchronisation incomplète');
+        return;
+      }
       setPartial(false); toast.success(fr ? (sync && connected ? 'Création synchronisée avec Orfeo' : 'Création enregistrée dans Liame') : 'Saved successfully');
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Error'),
@@ -78,6 +83,15 @@ export function CreateCrmDialog({ fr }: { fr: boolean }) {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-primary" disabled={!connected} checked={sync && connected} onChange={e => setSync(e.target.checked)} />{fr ? 'Créer également dans Orfeo' : 'Also create in Orfeo'}</label>
           {connected && sync && config.warnings.length > 0 && <p role="alert" className="text-destructive">{config.warnings.join(' · ')}</p>}
           {mode !== 'structure' && <section className="space-y-3"><h3 className="font-semibold">{fr ? 'Personne et coordonnées' : 'Person & contact information'}</h3><div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label htmlFor="person-civilite" className="text-sm font-medium">{fr ? 'Civilité' : 'Title'}</label>
+              <select id="person-civilite" className={selectClass} value={customFields['civilite'] ?? ''} onChange={e => setCustomFields({ ...customFields, civilite: e.target.value })}>
+                <option value="">—</option>
+                <option value="Mme">Mme</option>
+                <option value="M.">M.</option>
+              </select>
+              {connected && sync && <p className="text-xs text-muted-foreground">{fr ? 'Enregistrée dans Liame (Orfeo ne permet pas de choisir une civilité existante via l’API).' : 'Saved in Liame (Orfeo API does not accept existing titles on creation).'}</p>}
+            </div>
             {fields(connected && sync ? schemas['person'] ?? [] : localPerson, person, setPerson, 'person')}
             <div className="space-y-1"><label htmlFor="new-email" className="text-sm font-medium">Email *</label><Input id="new-email" type="email" required value={email} onChange={e => setEmail(e.target.value)} /></div>
             <div className="space-y-1"><label htmlFor="new-phone" className="text-sm font-medium">{fr ? 'Téléphone' : 'Phone'}</label><Input id="new-phone" type="tel" value={phone} onChange={e => setPhone(e.target.value)} /></div>

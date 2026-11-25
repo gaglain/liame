@@ -119,7 +119,7 @@ export async function createCrmOrfeo(db: any, userId: string, input: any) {
         structure: String(structure?.name ?? ''), fonction: String(data.link.title ?? ''),
         adresse: [address.address1, address.address2].filter(Boolean).join(', '), code_postal: String(address.zipcode ?? ''), ville: String(address.city ?? ''),
         orfeo_person_id: String(person.pk ?? ''), orfeo_structure_id: String(structure?.pk ?? ''),
-        civilite: String(person.civility?.name ?? ''), ...(data.photo ? { photo: `data:${data.photo.type};base64,${data.photo.base64}` } : {}) };
+        civilite: String(person.civility?.name || data.customFields?.civilite || ''), ...(data.photo ? { photo: `data:${data.photo.type};base64,${data.photo.base64}` } : {}) };
       const { error } = await db.from('contacts').upsert({ id: progress.contactId, user_id: userId, email, first_name: person.first_name || null,
         last_name: person.last_name || null, phone: data.phone || null, in_crm: true, tags: structure?.name ? [structure.name] : [], custom_fields,
         ...(progress.companyId ? { company_id: progress.companyId } : {}) }, { onConflict: 'id' });
@@ -127,10 +127,10 @@ export async function createCrmOrfeo(db: any, userId: string, input: any) {
     }
     const { error } = await db.from('crm_creation_requests').update({ status: 'complete', progress, error: null }).eq('id', job.id).eq('user_id', userId);
     if (error) throw new Error(error.message);
-    return { contactId: progress.contactId ?? null, companyId: progress.companyId ?? null, complete: true, error: null };
+    return { contactId: progress.contactId ?? null, companyId: progress.companyId ?? null, complete: true, hasProgress: true, error: null };
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Création impossible';
     await db.from('crm_creation_requests').update({ status: uncertain ? 'uncertain' : 'partial', progress, error: message }).eq('id', job.id).eq('user_id', userId);
-    return { contactId: progress.contactId ?? null, companyId: progress.companyId ?? null, complete: false, error: message };
+    return { contactId: progress.contactId ?? null, companyId: progress.companyId ?? null, complete: false, hasProgress: uncertain || Object.keys(progress).length > 0, error: message };
   }
 }

@@ -19,3 +19,14 @@ function rejection(fn: () => unknown) {
     expect(rejection(() => creationPayload([{ key: 'person', label: 'Personne', type: 'integer', required: true }], {}))).toEqual('Personne : valeur obligatoire');
     expect(rejection(() => creationPayload([{ key: 'region', label: 'Région', type: 'integer', required: false }], { region: 'abc' }))).toEqual('Région : nombre invalide');
   });
+  test('exclut civility (objet imbriqué à pk en lecture seule) refusé par Orfeo à la création', () => {
+    const fields = writableFields({
+      actions: {
+        POST: {
+          civility: { type: 'nested object', required: false, read_only: false, label: 'Civility', children: { pk: { type: 'integer', read_only: true }, name: { type: 'string', required: true, read_only: false } } },
+          first_name: { type: 'string', required: false, read_only: false, label: 'Prénom' },
+        },
+      },
+    });
+    expect(fields.map(f => f.key)).toEqual(['first_name']);
+  });

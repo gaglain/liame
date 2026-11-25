@@ -1,15 +1,18 @@
 export type OrfeoField = {
   key: string; label: string; type: string; required: boolean; read_only?: boolean;
   max_length?: number; choices?: { value: string | number; display_name: string }[];
-  child?: { type: string }; allow_null?: boolean;
+  child?: { type: string }; children?: Record<string, { read_only?: boolean }>; allow_null?: boolean;
 };
 
 export function writableFields(metadata: Record<string, any>): OrfeoField[] {
   const fields = metadata['actions']?.['POST'];
   if (!fields || typeof fields !== 'object') return [];
-  return Object.entries(fields).filter(([key, value]) =>
-    !(value as any).read_only && !['pk', 'id', 'created_by', 'updated_by', 'creation_date'].includes(key),
-  ).map(([key, value]) => ({ ...(value as Omit<OrfeoField, 'key'>), key }));
+  return Object.entries(fields).filter(([key, value]) => {
+    const field = value as OrfeoField;
+    if (field.read_only || ['pk', 'id', 'created_by', 'updated_by', 'creation_date'].includes(key)) return false;
+    if (field.type === 'nested object' && field.children?.['pk']?.read_only) return false;
+    return true;
+  }).map(([key, value]) => ({ ...(value as Omit<OrfeoField, 'key'>), key }));
 }
 
 export function creationPayload(fields: OrfeoField[], values: Record<string, unknown>) {
