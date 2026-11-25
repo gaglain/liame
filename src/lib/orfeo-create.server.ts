@@ -1,5 +1,45 @@
-import { creationPayload, writableFields } from './orfeo-create-rules';
+import { creationPayload, DEFAULT_ORFEO_SCHEMAS, type OrfeoField, writableFields } from './orfeo-create-rules';
 import { callConnection, shortReason } from './integrations.functions';
+
+const RESOURCES = ['person', 'structure', 'structureperson', 'entitycontactinfo'] as const;
+const schemaCache = new Map<string, { at: number; schemas: Record<string, OrfeoField[]> }>();
+const SCHEMA_TTL_MS = 60 * 60 * 1000;
+
+export async function loadOrfeoCreationSchemas(conn: any): Promise<{ schemas: Record<string, OrfeoField[]>; warnings: string[]; throttled: boolean }> {
+  const cached = schemaCache.get(conn.id);
+  if (cached && Date.now() - cached.at < SCHEMA_TTL_MS) return { schemas: cached.schemas, warnings: [], throttled: false };
+  const origin = new URL(conn.base_url).origin;
+  const schemas: Record<string, OrfeoField[]> = {};
+  const warnings: string[] = [];
+  let throttled = false;
+  let allLive = true;
+  await Promise.all(RESOURCES.map(async resource => {
+    try {
+      const res = await callConnection(conn, `${origin}/api/${resource}/`, 'token', undefined, { method: 'OPTIONS', maxRetries: 0, timeoutMs: 4500 });
+      if (res.ok) {
+        const parsed = writableFields(JSON.parse(res.text));
+        if (parsed.length) { schemas[resource] = parsed; return; }
+      }
+      if (res.status === 429) {
+        throttled = true; allLive = false;
+        schemas[resource] = cached?.schemas[resource] ?? DEFAULT_ORFEO_SCHEMAS[resource] ?? [];
+        return;
+      }
+      allLive = false;
+      if (res.status === 401 || res.status === 403) {
+        schemas[resource] = [];
+        warnings.push(`${resource} : accès refusé par Orfeo (${res.status})`);
+      } else {
+        schemas[resource] = cached?.schemas[resource] ?? DEFAULT_ORFEO_SCHEMAS[resource] ?? [];
+      }
+    } catch {
+      throttled = true; allLive = false;
+      schemas[resource] = cached?.schemas[resource] ?? DEFAULT_ORFEO_SCHEMAS[resource] ?? [];
+    }
+  }));
+  if (allLive) schemaCache.set(conn.id, { at: Date.now(), schemas });
+  return { schemas, warnings, throttled };
+}
 
 export async function createCrmOrfeo(db: any, userId: string, input: any) {
   const { error: insertError } = await db.from('crm_creation_requests').upsert({ id: input.requestId, user_id: userId, payload: input }, { onConflict: 'id', ignoreDuplicates: true });
@@ -27,14 +67,7 @@ export async function createCrmOrfeo(db: any, userId: string, input: any) {
       if (error) throw new Error(error.message);
       if (duplicate && duplicate.id !== progress.contactId) throw new Error('Cette adresse existe déjà dans le CRM. Ouvrez sa fiche plutôt que de créer un doublon.');
     }
-    const schemas: Record<string, ReturnType<typeof writableFields>> = {};
-    if (data.sync) {
-      await Promise.all(['person', 'structure', 'structureperson', 'entitycontactinfo'].map(async resource => {
-        const res = await callConnection(conn, `${new URL(conn.base_url).origin}/api/${resource}/`, 'token', undefined, { method: 'OPTIONS' });
-        if (!res.ok) throw new Error(`Impossible de lire les champs Orfeo : ${resource}`);
-        schemas[resource] = writableFields(JSON.parse(res.text));
-      }));
-    }
+    const { schemas } = data.sync ? await loadOrfeoCreationSchemas(conn) : { schemas: {} as Record<string, OrfeoField[]> };
     // Validate all user-provided field sets before creating the first upstream row.
     if (data.sync) {
       if (data.mode !== 'contact') creationPayload(schemas['structure'] ?? [], data.structure);
@@ -56,9 +89,10 @@ export async function createCrmOrfeo(db: any, userId: string, input: any) {
       if (!fields.length) throw new Error(`Orfeo ne permet pas la création : ${resource}`);
       const body = creationPayload(fields, values);
       let res;
-      try { res = await callConnection(conn, `${new URL(conn.base_url).origin}/api/${resource}/`, 'token', undefined, { method: 'POST', body }); }
+      try { res = await callConnection(conn, `${new URL(conn.base_url).origin}/api/${resource}/`, 'token', undefined, { method: 'POST', body, maxRetries: 1, timeoutMs: 15000 }); }
       catch { uncertain = true; throw new Error('Réponse Orfeo interrompue. Vérifiez si l’élément existe avant toute nouvelle création.'); }
       if (!res.ok) {
+        if (res.status === 429) throw new Error('Orfeo ralentit temporairement les requêtes. Patientez quelques secondes puis réessayez.');
         if (res.status >= 500) uncertain = true;
         throw new Error(`Orfeo a refusé ${resource} (${res.status}) : ${shortReason(res.status, res.text)}`);
       }

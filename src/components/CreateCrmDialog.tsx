@@ -77,11 +77,12 @@ export function CreateCrmDialog({ fr }: { fr: boolean }) {
   return <>
     <Button size="sm" onClick={() => { setOpen(true); if (!requestId) setRequestId(crypto.randomUUID()); }}><Plus className="mr-2 h-4 w-4" />{fr ? 'Créer un contact / une structure' : 'Create contact / organization'}</Button>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>{fr ? 'Nouveau contact ou structure' : 'New contact or organization'}</DialogTitle></DialogHeader>
-      {isFetching && !config ? <Loader2 className="h-5 w-5 animate-spin" /> : error ? <p role="alert" className="text-destructive">{error.message}</p> : config ? <form className="space-y-5" onSubmit={e => { e.preventDefault(); mutation.mutate(); }}>
+      {isFetching && !config ? <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />{fr ? 'Chargement du formulaire…' : 'Loading form…'}</div> : error ? <p role="alert" className="text-destructive">{error.message}</p> : config ? <form className="space-y-5" onSubmit={e => { e.preventDefault(); mutation.mutate(); }}>
         <fieldset disabled={Boolean(started)} className="space-y-5">
           <div className="flex flex-wrap gap-2">{(['contact', 'structure', 'both'] as const).map(value => <Button key={value} type="button" size="sm" variant={mode === value ? 'default' : 'outline'} onClick={() => setMode(value)}>{value === 'contact' ? 'Contact' : value === 'structure' ? 'Structure' : fr ? 'Contact + nouvelle structure' : 'Contact + new organization'}</Button>)}</div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-primary" disabled={!connected} checked={sync && connected} onChange={e => setSync(e.target.checked)} />{fr ? 'Créer également dans Orfeo' : 'Also create in Orfeo'}</label>
           {connected && sync && config.warnings.length > 0 && <p role="alert" className="text-destructive">{config.warnings.join(' · ')}</p>}
+          {connected && sync && config.throttled && <p className="text-xs text-muted-foreground">{fr ? 'Orfeo limite temporairement le rythme des requêtes : les champs standards sont affichés.' : 'Orfeo is currently rate-limiting requests: standard fields are displayed.'}</p>}
           {mode !== 'structure' && <section className="space-y-3"><h3 className="font-semibold">{fr ? 'Personne et coordonnées' : 'Person & contact information'}</h3><div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <label htmlFor="person-civilite" className="text-sm font-medium">{fr ? 'Civilité' : 'Title'}</label>

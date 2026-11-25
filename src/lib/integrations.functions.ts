@@ -114,7 +114,7 @@ type AuthScheme = "bearer" | "token" | "api_key_header" | "query";
 
 const AUTH_SCHEMES: AuthScheme[] = ["bearer", "token", "api_key_header", "query"];
 
-export async function callConnection(connection: Connection, path: string, scheme?: AuthScheme, header?: string, init?: { method: string; body?: unknown }) {
+export async function callConnection(connection: Connection, path: string, scheme?: AuthScheme, header?: string, init?: { method: string; body?: unknown; maxRetries?: number; timeoutMs?: number }) {
   const { decryptSecret } = await import("./mailboxCrypto.server");
   const token = connection.secret_ciphertext ? decryptSecret(connection.secret_ciphertext) : "";
   const url = new URL(
@@ -135,13 +135,15 @@ export async function callConnection(connection: Connection, path: string, schem
   if (init) {
     req.method = init.method;
     if (init.body !== undefined) { headers["Content-Type"] = "application/json"; req.body = JSON.stringify(init.body); }
+    if (init.timeoutMs) req.signal = AbortSignal.timeout(init.timeoutMs);
   }
+  const maxRetries = init?.maxRetries ?? 8;
   let response = await fetch(url, req);
-  for (let attempt = 0; response.status === 429 && attempt < 8; attempt++) {
+  for (let attempt = 0; response.status === 429 && attempt < maxRetries; attempt++) {
     const ra = Number(response.headers.get("retry-after"));
     const wait = Number.isFinite(ra) && ra > 0 ? ra * 1000 + 300 : 1500 * (attempt + 1);
     await new Promise((r) => setTimeout(r, Math.min(wait, 15000)));
-    response = await fetch(url, req);
+    response = await fetch(url, init?.timeoutMs ? { ...req, signal: AbortSignal.timeout(init.timeoutMs) } : req);
   }
   const text = await response.text();
   return {

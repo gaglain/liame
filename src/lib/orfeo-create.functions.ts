@@ -1,6 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { writableFields } from './orfeo-create-rules';
 import { z } from 'zod';
 
 export const createContactAndStructure = createServerFn({ method: 'POST' })
@@ -37,15 +36,8 @@ export const getOrfeoCreationFields = createServerFn({ method: 'GET' })
       records.push(...(data ?? []));
       if (!data || data.length < 1000) break;
     }
-    if (!connection) return { connected: false, schemas: {}, warnings: [], customFields: customFields ?? [], records };
-    const { callConnection } = await import('./integrations.functions');
-    const schemas: Record<string, ReturnType<typeof writableFields>> = {};
-    const warnings: string[] = [];
-    await Promise.all(['person', 'structure', 'structureperson', 'entitycontactinfo'].map(async resource => {
-      const r = await callConnection(connection, `${new URL(connection.base_url).origin}/api/${resource}/`, 'token', undefined, { method: 'OPTIONS' });
-      try { schemas[resource] = r.ok ? writableFields(JSON.parse(r.text)) : []; }
-      catch { schemas[resource] = []; }
-      if (!schemas[resource]?.length) warnings.push(`${resource} : champs de création non accessibles (${r.status})`);
-    }));
-    return { connected: true, schemas, warnings, customFields: customFields ?? [], records };
+    if (!connection) return { connected: false, schemas: {}, warnings: [], throttled: false, customFields: customFields ?? [], records };
+    const { loadOrfeoCreationSchemas } = await import('./orfeo-create.server');
+    const { schemas, warnings, throttled } = await loadOrfeoCreationSchemas(connection);
+    return { connected: true, schemas, warnings, throttled, customFields: customFields ?? [], records };
   });

@@ -4,6 +4,58 @@ export type OrfeoField = {
   child?: { type: string }; children?: Record<string, { read_only?: boolean }>; allow_null?: boolean;
 };
 
+export const DEFAULT_ORFEO_SCHEMAS: Record<string, OrfeoField[]> = {
+  person: [
+    { key: 'first_name', label: 'Prénom', type: 'string', required: false, max_length: 200 },
+    { key: 'last_name', label: 'Nom', type: 'string', required: false, max_length: 200 },
+    { key: 'address1', label: 'Adresse', type: 'string', required: false, max_length: 200 },
+    { key: 'address2', label: 'Adresse (2)', type: 'string', required: false, max_length: 200 },
+    { key: 'zipcode', label: 'Code postal', type: 'string', required: false, max_length: 40 },
+    { key: 'city', label: 'Ville', type: 'string', required: false, max_length: 200 },
+    { key: 'photo', label: 'Photo', type: 'image upload', required: false },
+  ],
+  structure: [
+    { key: 'name', label: 'Nom', type: 'string', required: true, max_length: 200 },
+    { key: 'address1', label: 'Adresse', type: 'string', required: false, max_length: 200 },
+    { key: 'address2', label: 'Adresse (2)', type: 'string', required: false, max_length: 200 },
+    { key: 'zipcode', label: 'Code postal', type: 'string', required: false, max_length: 40 },
+    { key: 'city', label: 'Ville', type: 'string', required: false, max_length: 200 },
+    { key: 'cedex', label: 'Cedex', type: 'string', required: false, max_length: 40 },
+    { key: 'region', label: 'Région', type: 'field', required: false },
+    { key: 'parent', label: 'Entité parente', type: 'field', required: false },
+    { key: 'periods', label: 'Mois de programmation/clôture', type: 'list', required: false, child: { type: 'integer' } },
+    { key: 'notes', label: 'Notes', type: 'string', required: false },
+    { key: 'siret_number', label: 'SIRET', type: 'string', required: false, max_length: 40 },
+    { key: 'ape_code', label: 'Code APE', type: 'string', required: false, max_length: 20 },
+    { key: 'licence_number', label: 'Numéro de licence', type: 'string', required: false, max_length: 100 },
+    { key: 'intracommunity_vat', label: 'TVA intracommunautaire', type: 'string', required: false, max_length: 40 },
+    { key: 'fiscal_name', label: 'Raison sociale fiscale', type: 'string', required: false, max_length: 200 },
+    { key: 'fiscal_address1', label: 'Adresse fiscale', type: 'string', required: false, max_length: 200 },
+    { key: 'fiscal_address2', label: 'Adresse fiscale (2)', type: 'string', required: false, max_length: 200 },
+    { key: 'fiscal_zipcode', label: 'Code postal fiscal', type: 'string', required: false, max_length: 40 },
+    { key: 'fiscal_city', label: 'Ville fiscale', type: 'string', required: false, max_length: 200 },
+    { key: 'fiscal_country', label: 'Pays fiscal', type: 'field', required: false },
+    { key: 'signatory_name', label: 'Nom du signataire', type: 'string', required: false, max_length: 200 },
+    { key: 'signatory_function', label: 'Fonction du signataire', type: 'string', required: false, max_length: 200 },
+    { key: 'signatory_email', label: 'Email du signataire', type: 'email', required: false, max_length: 200 },
+    { key: 'signatory_phone', label: 'Téléphone du signataire', type: 'string', required: false, max_length: 40 },
+  ],
+  structureperson: [
+    { key: 'person', label: 'Personne', type: 'field', required: true },
+    { key: 'structure', label: 'Structure', type: 'field', required: true },
+    { key: 'title', label: 'Fonction', type: 'string', required: false, max_length: 200 },
+    { key: 'is_favorite', label: 'Contact principal', type: 'boolean', required: false },
+  ],
+  entitycontactinfo: [
+    { key: 'type', label: 'Type', type: 'string', required: true },
+    { key: 'value', label: 'Valeur', type: 'string', required: true, max_length: 255 },
+    { key: 'notes', label: 'Notes', type: 'string', required: false, max_length: 400 },
+    { key: 'entity', label: 'Entité', type: 'field', required: false },
+    { key: 'structure_contact', label: 'Contact structure', type: 'field', required: false },
+    { key: 'no_emailing', label: 'Pas d’emailing', type: 'boolean', required: false },
+  ],
+};
+
 export function writableFields(metadata: Record<string, any>): OrfeoField[] {
   const fields = metadata['actions']?.['POST'];
   if (!fields || typeof fields !== 'object') return [];
