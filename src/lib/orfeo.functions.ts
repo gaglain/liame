@@ -364,14 +364,16 @@ export const addOrfeoNote = createServerFn({ method: "POST" })
     const { data: c } = await supabase.from("contacts").select("custom_fields").eq("id", data.contactId).eq("user_id", userId).maybeSingle();
     if (!c) throw new Error("Contact introuvable");
     const { person, structure } = contactObjectIds(c);
-    if (!person && !structure) throw new Error("Ce contact n'est pas relié à Orfeo");
+    const { resolveOrfeoEmailTarget } = await import("./orfeo-mail-sync");
+    const target = resolveOrfeoEmailTarget({ person, structure });
+    if (!target || !Number.isFinite(target.objectId)) throw new Error("Ce contact n'est pas relié à Orfeo");
     const conn = await orfeoConn(supabase, userId);
     const { data: prof } = await supabase.from("profiles").select("full_name, email").eq("id", userId).maybeSingle();
     const author = (prof?.full_name || prof?.email || "").trim();
     const text = author ? `[${author}] ${data.content}` : data.content;
     const created = await orfeoWrite(conn, "POST", "/api/note/", {
       content: text.replace(/[<>&]/g, (m) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[m]!),
-      content_type: person ? "contact" : "structure", object_id: Number(person || structure),
+      content_type: target.contentType, object_id: target.objectId,
     });
     await storeRecord(supabase, userId, conn.id, "note", created);
     return { ok: true };

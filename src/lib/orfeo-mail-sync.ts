@@ -2,6 +2,14 @@ export function shouldSyncEmailToOrfeo(provider: string, source: string) {
   return provider === "gmail" && source === "app";
 }
 
+export function resolveOrfeoEmailTarget(ids: { person?: string | null; structure?: string | null }) {
+  const structure = (ids.structure ?? "").trim();
+  if (structure) return { contentType: "structure" as const, objectId: Number(structure) };
+  const person = (ids.person ?? "").trim();
+  if (person) return { contentType: "contact" as const, objectId: Number(person) };
+  return null;
+}
+
 export function buildOrfeoEmailNote(input: {
   author: string;
   subject: string;

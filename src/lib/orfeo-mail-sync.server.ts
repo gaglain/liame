@@ -1,4 +1,4 @@
-import { buildOrfeoEmailNote, shouldSyncEmailToOrfeo } from "./orfeo-mail-sync";
+import { buildOrfeoEmailNote, resolveOrfeoEmailTarget, shouldSyncEmailToOrfeo } from "./orfeo-mail-sync";
 
 type Db = any;
 type OrfeoConnection = {
@@ -24,9 +24,11 @@ export async function syncMailMessageToOrfeo(db: Db, connection: OrfeoConnection
   const { data: contact } = await db.from("contacts").select("custom_fields")
     .eq("id", message.contact_id).eq("user_id", connection.user_id).maybeSingle();
   const fields = (contact?.custom_fields ?? {}) as Record<string, string>;
-  const person = fields["orfeo_person_id"] || fields["orfeo_id"] || "";
-  const structure = fields["orfeo_structure_id"] || "";
-  if (!person && !structure) return "not_linked";
+  const targetEntity = resolveOrfeoEmailTarget({
+    person: fields["orfeo_person_id"] || fields["orfeo_id"] || "",
+    structure: fields["orfeo_structure_id"] || "",
+  });
+  if (!targetEntity || !Number.isFinite(targetEntity.objectId)) return "not_linked";
 
   // Reserve the message atomically before calling Orfeo. Concurrent cron runs
   // cannot create the same note twice.
@@ -65,8 +67,8 @@ export async function syncMailMessageToOrfeo(db: Db, connection: OrfeoConnection
       method: "POST",
       body: {
         content: content.replace(/[<>&]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char]!),
-        content_type: person ? "contact" : "structure",
-        object_id: Number(person || structure),
+        content_type: targetEntity.contentType,
+        object_id: targetEntity.objectId,
       },
       maxRetries: 6,
       timeoutMs: 15000,
