@@ -107,6 +107,13 @@ export async function quickSyncOrfeoConnection(supabase: any, conn: Connection &
   const counts: Record<string, number> = {};
   const mark = conn.quick_sync_mark || new Date(Date.now() - 864e5).toISOString().slice(0, 19);
   let newMark = mark;
+  // Prioritize email delivery to Orfeo: heavier contact/structure syncs may time out.
+  try {
+    const { syncPendingOrfeoEmails } = await import("./orfeo-mail-sync.server");
+    const emailSync = await syncPendingOrfeoEmails(supabase, conn);
+    counts["gmail_messages"] = emailSync.synced;
+    errors.push(...emailSync.errors.map((message) => `gmail_messages: ${message}`));
+  } catch (e) { errors.push(`gmail_messages: ${(e as Error).message}`); }
   const save = async (resource: string, items: Record<string, any>[]) => {
     const now = new Date().toISOString();
     for (let i = 0; i < items.length; i += 500) {
