@@ -56,37 +56,18 @@ export const sendContactEmail = createServerFn({ method: "POST" })
     } catch (e) {
       error = e instanceof Error ? e.message : "send_failed";
     }
-    const { data: savedMessage, error: saveError } = await supabase.from("mail_messages").insert({
+    const { error: saveError } = await supabase.from("mail_messages").insert({
       user_id: userId, contact_id: contactId, mailbox_id: mailbox.id, direction: "out", source: "app",
       from_email: mailbox.from_email, from_name: mailbox.from_name, to_email: [data.to, ...data.extraTo].join(", ").toLowerCase(),
       cc: data.cc.join(", ").toLowerCase() || null,
       subject: data.subject, body_html: html, body_text: data.body, status: error ? "failed" : "sent",
       error, provider_message_id: messageId, sent_by: userId, track_token: trackToken,
-    }).select("id").single();
+    });
     if (saveError) throw new Error(saveError.message);
     if (error) throw new Error(error === "smtp_direct_not_supported_use_provider_api"
       ? "Cette boîte utilise le SMTP direct, que l'app ne peut pas utiliser. Choisissez une boîte Brevo, Resend, SendGrid ou Mailgun."
       : error);
-
-    let orfeoSync: "synced" | "not_linked" | "failed" | "not_applicable" = "not_applicable";
-    if (mailbox.provider === "gmail" && savedMessage) {
-      try {
-        const { data: connection } = await supabase.from("api_connections")
-          .select("id, user_id, base_url, contacts_path, auth_scheme, auth_header, secret_ciphertext")
-          .eq("user_id", userId).eq("provider", "orfeo").order("created_at").limit(1).maybeSingle();
-        if (connection) {
-          const { syncMailMessageToOrfeo } = await import("./orfeo-mail-sync.server");
-          const result = await syncMailMessageToOrfeo(supabase, connection, savedMessage.id);
-          orfeoSync = result === "skipped" ? "not_applicable" : result;
-        } else {
-          orfeoSync = "not_linked";
-        }
-      } catch (syncError) {
-        console.error("Orfeo email sync failed", syncError);
-        orfeoSync = "failed";
-      }
-    }
-    return { ok: true, orfeoSync };
+    return { ok: true };
   });
 
 export const listMailMessages = createServerFn({ method: "POST" })

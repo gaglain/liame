@@ -145,14 +145,8 @@ export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", initi
       attachments: files.map((f) => ({ name: f.name, path: f.path, ...(f.type ? { type: f.type } : {}) })),
       ...(mailboxId ? { mailboxId } : {}), ...(contactId && to.length === 1 ? { contactId } : {}),
     } }),
-    onSuccess: (result) => {
-      if (result.orfeoSync === "failed") {
-        toast.warning(fr ? "Email envoyé ; sa remontée Orfeo sera réessayée automatiquement." : "Email sent; its Orfeo sync will be retried automatically.");
-      } else if (result.orfeoSync === "synced") {
-        toast.success(fr ? "Email envoyé et ajouté à la fiche Orfeo" : "Email sent and added to the Orfeo record");
-      } else {
-        toast.success(fr ? "Email envoyé" : "Email sent");
-      }
+    onSuccess: () => {
+      toast.success(fr ? "Email envoyé" : "Email sent");
       setSubject(""); setBody(""); setFiles([]); setCc([]); setBcc([]); setEditorKey((k) => k + 1); onOpenChange(false);
       qc.invalidateQueries({ queryKey: ["mail"] });
     },
