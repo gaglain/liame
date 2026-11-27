@@ -215,13 +215,13 @@ function Crm() {
         </Card>
       </div>
 
+      <TasksCard fr={locale === "fr"} title={locale === "fr" ? "Tâches" : "Tasks"} />
       <CrmContactsBrowser
         fr={locale === "fr"}
         onTotal={setContactTotal}
         onSummary={setEngagementSummary}
         preset={preset}
       />
-      <TasksCard fr={locale === "fr"} title={locale === "fr" ? "Mes tâches et tâches attribuées" : "My & assigned tasks"} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card style={{ boxShadow: "var(--shadow-card)" }}>

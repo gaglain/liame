@@ -68,14 +68,26 @@ export const listTasks = createServerFn({ method: "POST" })
     const cids = [...new Set((rows ?? []).map((r) => r.contact_id).filter(Boolean) as string[])];
     const [{ data: ps }, { data: cs }] = await Promise.all([
       uids.length ? supabaseAdmin.from("profiles").select("id, full_name, email").in("id", uids) : Promise.resolve({ data: [] as any[] }),
-      cids.length ? supabaseAdmin.from("contacts").select("id, email, custom_fields, tags").in("id", cids) : Promise.resolve({ data: [] as any[] }),
+      cids.length ? supabaseAdmin.from("contacts").select("id, email, first_name, last_name, custom_fields, tags").in("id", cids) : Promise.resolve({ data: [] as any[] }),
     ]);
     const pn = new Map((ps ?? []).map((p: any) => [p.id, p.full_name || p.email]));
-    const cn = new Map((cs ?? []).map((c: any) => [c.id, (c.custom_fields?.structure as string) || c.tags?.[0] || c.email]));
-    return (rows ?? []).map((r) => ({
-      ...r, by: pn.get(r.user_id) ?? "?", to: r.assigned_to ? pn.get(r.assigned_to) ?? "?" : null,
-      contact: r.contact_id ? cn.get(r.contact_id) ?? null : null, canEdit: true,
-    }));
+    const cmap = new Map((cs ?? []).map((c: any) => [c.id, c]));
+    return (rows ?? []).map((r) => {
+      const c = r.contact_id ? cmap.get(r.contact_id) : null;
+      const structureName = c ? ((c.custom_fields?.structure as string) || c.tags?.[0] || null) : null;
+      const contactName = c ? ([c.first_name, c.last_name].filter(Boolean).join(" ").trim() || null) : null;
+      return {
+        ...r,
+        by: pn.get(r.user_id) ?? "?",
+        to: r.assigned_to ? pn.get(r.assigned_to) ?? "?" : null,
+        contact: structureName || contactName || c?.email || null,
+        structureName,
+        contactName,
+        contactEmail: (c?.email as string | null) ?? null,
+        canEdit: true,
+        canDelete: r.user_id === userId,
+      };
+    });
   });
 
 export const setTaskDone = createServerFn({ method: "POST" })
@@ -83,6 +95,20 @@ export const setTaskDone = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), done: z.boolean() }).parse(i))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("activities").update({ done: data.done }).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteTask = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("activities")
+      .delete()
+      .eq("id", data.id)
+      .eq("type", "task")
+      .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

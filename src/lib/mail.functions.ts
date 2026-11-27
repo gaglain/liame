@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeSubject, subjectThreadKey } from "@/lib/mail-threads";
+import { contactVars, renderPersonalizedText } from "@/lib/personalize";
 import { z } from "zod";
 
 function textToHtml(text: string) {
@@ -68,6 +69,137 @@ export const sendContactEmail = createServerFn({ method: "POST" })
       ? "Cette boîte utilise le SMTP direct, que l'app ne peut pas utiliser. Choisissez une boîte Brevo, Resend, SendGrid ou Mailgun."
       : error);
     return { ok: true };
+  });
+
+/**
+ * Send one separate personalized email per contact from a batch of selected tasks,
+ * and optionally mark the corresponding tasks done in Liame / Orfeo.
+ */
+export const sendBatchTaskEmails = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({
+      recipients: z.array(z.object({
+        email: z.string().trim().email().max(255),
+        contactId: z.string().uuid().nullable().optional(),
+        taskRefs: z.array(z.object({ source: z.enum(["liame", "orfeo"]), id: z.string().min(1).max(60) })).default([]),
+      })).min(1).max(50),
+      subject: z.string().trim().min(1).max(300),
+      body: z.string().min(1).max(100000),
+      mailboxId: z.string().uuid().optional(),
+      attachments: z.array(z.object({ name: z.string().max(255), path: z.string().max(500), type: z.string().max(200).optional() })).max(10).default([]),
+      markTasksDone: z.boolean().default(true),
+    }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    let q = supabase.from("mailboxes").select("id, label, provider, from_email, from_name, secret_ciphertext").eq("user_id", userId);
+    q = data.mailboxId ? q.eq("id", data.mailboxId) : q.order("is_default", { ascending: false }).order("created_at");
+    const { data: mailbox } = await q.limit(1).maybeSingle();
+    if (!mailbox) throw new Error("Aucune boîte d'envoi configurée. Ajoutez-en une dans « Boîtes d'envoi ».");
+
+    const emails = [...new Set(data.recipients.map((r) => r.email.toLowerCase()))];
+    const { data: contacts } = await supabase
+      .from("contacts")
+      .select("id, email, first_name, last_name, tags, custom_fields")
+      .eq("user_id", userId)
+      .in("email", emails);
+    const contactByEmail = new Map((contacts ?? []).map((c) => [c.email.toLowerCase(), c]));
+
+    const attachments: { filename: string; content: string; type?: string }[] = [];
+    for (const a of data.attachments) {
+      if (!a.path.startsWith(`${userId}/`)) throw new Error("attachment_forbidden");
+      const { data: blob, error: dlErr } = await supabase.storage.from("campaign-attachments").download(a.path);
+      if (dlErr || !blob) throw new Error(`Pièce jointe introuvable : ${a.name}`);
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      attachments.push({ filename: a.name, content: btoa(bin), ...(a.type ? { type: a.type } : {}) });
+    }
+
+    const { sendOne, injectTracking, trackingBaseUrl } = await import("@/lib/send-engine.server");
+    const baseUrl = trackingBaseUrl();
+    const isHtml = /<[a-z][\s\S]*>/i.test(data.body);
+
+    let sent = 0;
+    const failed: { email: string; error: string }[] = [];
+    const tasksToComplete: { source: "liame" | "orfeo"; id: string }[] = [];
+
+    for (const r of data.recipients) {
+      const lower = r.email.toLowerCase();
+      const c = contactByEmail.get(lower);
+      const vars = c ? contactVars(c) : { email: lower };
+      const subject = renderPersonalizedText(data.subject, vars, { escapeHtml: false }).trim() || data.subject;
+      const renderedBody = renderPersonalizedText(data.body, vars, { escapeHtml: isHtml });
+      const html = isHtml ? renderedBody : textToHtml(renderedBody);
+      const trackToken = crypto.randomUUID().replace(/-/g, "");
+      const trackedHtml = injectTracking(html, trackToken, baseUrl);
+      const contactId = r.contactId ?? c?.id ?? null;
+
+      let messageId: string | null = null;
+      let error: string | null = null;
+      try {
+        messageId = await sendOne({ mailbox, to: lower, subject, html: trackedHtml, sentCopyHtml: html, attachments });
+      } catch (e) {
+        error = e instanceof Error ? e.message : "send_failed";
+      }
+
+      await supabase.from("mail_messages").insert({
+        user_id: userId, contact_id: contactId, mailbox_id: mailbox.id, direction: "out", source: "app",
+        from_email: mailbox.from_email, from_name: mailbox.from_name, to_email: lower, cc: null,
+        subject, body_html: html, body_text: renderedBody, status: error ? "failed" : "sent",
+        error, provider_message_id: messageId, sent_by: userId, track_token: trackToken,
+      });
+
+      if (error) {
+        failed.push({ email: lower, error });
+      } else {
+        sent += 1;
+        if (data.markTasksDone) tasksToComplete.push(...r.taskRefs);
+      }
+    }
+
+    let tasksCompleted = 0;
+    if (data.markTasksDone && tasksToComplete.length > 0) {
+      const liameIds = [...new Set(tasksToComplete.filter((t) => t.source === "liame").map((t) => t.id))];
+      const orfeoIds = [...new Set(tasksToComplete.filter((t) => t.source === "orfeo" && /^\d+$/.test(t.id)).map((t) => t.id))];
+      if (liameIds.length > 0) {
+        const { error: lErr } = await supabase.from("activities").update({ done: true }).in("id", liameIds);
+        if (!lErr) tasksCompleted += liameIds.length;
+      }
+      if (orfeoIds.length > 0) {
+        const { data: conn } = await supabase
+          .from("api_connections")
+          .select("id, base_url, contacts_path, auth_scheme, auth_header, secret_ciphertext")
+          .eq("user_id", userId).eq("provider", "orfeo").maybeSingle();
+        if (conn) {
+          const { callConnection } = await import("@/lib/integrations.functions");
+          const origin = new URL(conn.base_url).origin;
+          for (const taskId of orfeoIds) {
+            try {
+              const res = await callConnection(conn, `${origin}/api/task/${taskId}/`, "token", undefined, {
+                method: "PATCH",
+                body: { done: true },
+                maxRetries: 4,
+                timeoutMs: 15000,
+              });
+              if (!res.ok) continue;
+              const updated = JSON.parse(res.text || "{}") as Record<string, any>;
+              const ext = String(updated?.["pk"] ?? updated?.["id"] ?? taskId);
+              await supabase.from("orfeo_records").upsert({
+                user_id: userId, connection_id: conn.id, resource: "task", external_id: ext,
+                label: String(updated?.["title"] ?? ext).slice(0, 180), data: updated, synced_at: new Date().toISOString(),
+              }, { onConflict: "user_id,connection_id,resource,external_id" });
+              tasksCompleted += 1;
+            } catch {
+              // Keep sending summary intact even if one upstream task update fails
+            }
+          }
+        }
+      }
+    }
+
+    return { sent, failed, tasksCompleted };
   });
 
 export const listMailMessages = createServerFn({ method: "POST" })
