@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { CrmContactsBrowser } from "@/components/CrmContactsBrowser";
+import { CrmContactsBrowser, type CrmContactSort } from "@/components/CrmContactsBrowser";
+import type { EngagementSummary, HeatFilter } from "@/lib/contact-engagement";
 import { TasksCard } from "@/components/TasksCard";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
@@ -63,6 +64,8 @@ function Crm() {
 
   const { data } = useQuery({ queryKey: ["crm"], queryFn: () => fetchCrm() });
   const [contactTotal, setContactTotal] = useState<number | null>(null);
+  const [engagementSummary, setEngagementSummary] = useState<EngagementSummary | null>(null);
+  const [preset, setPreset] = useState<{ sort: CrmContactSort; heat: HeatFilter; seq: number } | null>(null);
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["crm"] });
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "Error");
 
@@ -156,27 +159,69 @@ function Crm() {
 
   return (
     <AppShell>
-      <div className="grid gap-4 sm:grid-cols-4">
-        {[
-          { label: t("crm_stat_companies"), value: companies.length },
-          { label: t("crm_stat_contacts"), value: contactTotal ?? contacts.length },
-          { label: t("crm_stat_deals"), value: deals.length },
-          {
-            label: t("crm_stat_pipeline"),
-            value: `${pipelineValue.toLocaleString(locale)} €`,
-          },
-        ].map((s) => (
-          <Card key={s.label} style={{ boxShadow: "var(--shadow-card)" }}>
-            <CardContent className="pt-6">
-              <p className="text-sm text-muted-foreground">{s.label}</p>
-              <p className="mt-1 text-2xl font-semibold tracking-tight">{s.value}</p>
-            </CardContent>
-          </Card>
-        ))}
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {locale === "fr" ? "Contacts & CRM" : "Contacts & CRM"}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {locale === "fr"
+            ? "Recherchez vos contacts, identifiez les plus chauds ou les plus actifs, et suivez vos tâches."
+            : "Search contacts, spot the hottest or most active ones, and track your tasks."}
+        </p>
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => setPreset({ sort: "created_at", heat: "all", seq: Date.now() })}
+          className="text-left"
+        >
+          <Card className="transition-colors hover:border-primary/40" style={{ boxShadow: "var(--shadow-card)" }}>
+            <CardContent className="pt-6">
+              <p className="text-sm text-muted-foreground">{t("crm_stat_contacts")}</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight">{(contactTotal ?? contacts.length).toLocaleString(locale)}</p>
+            </CardContent>
+          </Card>
+        </button>
+        <button
+          type="button"
+          onClick={() => setPreset({ sort: "hottest", heat: "hot", seq: Date.now() })}
+          className="text-left"
+        >
+          <Card className="transition-colors hover:border-primary/40" style={{ boxShadow: "var(--shadow-card)" }}>
+            <CardContent className="pt-6">
+              <p className="text-sm text-muted-foreground">{locale === "fr" ? "Contacts chauds" : "Hot contacts"}</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight">{(engagementSummary?.hot ?? 0).toLocaleString(locale)}</p>
+            </CardContent>
+          </Card>
+        </button>
+        <button
+          type="button"
+          onClick={() => setPreset({ sort: "most_active", heat: "active", seq: Date.now() })}
+          className="text-left"
+        >
+          <Card className="transition-colors hover:border-primary/40" style={{ boxShadow: "var(--shadow-card)" }}>
+            <CardContent className="pt-6">
+              <p className="text-sm text-muted-foreground">{locale === "fr" ? "Contacts actifs" : "Active contacts"}</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight">{(engagementSummary?.active ?? 0).toLocaleString(locale)}</p>
+            </CardContent>
+          </Card>
+        </button>
+        <Card style={{ boxShadow: "var(--shadow-card)" }}>
+          <CardContent className="pt-6">
+            <p className="text-sm text-muted-foreground">{t("crm_stat_pipeline")}</p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight">{`${pipelineValue.toLocaleString(locale)} €`}</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <CrmContactsBrowser
+        fr={locale === "fr"}
+        onTotal={setContactTotal}
+        onSummary={setEngagementSummary}
+        preset={preset}
+      />
       <TasksCard fr={locale === "fr"} title={locale === "fr" ? "Mes tâches et tâches attribuées" : "My & assigned tasks"} />
-      <CrmContactsBrowser fr={locale === "fr"} onTotal={setContactTotal} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card style={{ boxShadow: "var(--shadow-card)" }}>

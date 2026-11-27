@@ -1,6 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import {
+  compareEngagement,
+  EMPTY_ENGAGEMENT,
+  matchesHeatFilter,
+  type ContactEngagement,
+} from "./contact-engagement";
+import { loadContactEngagement } from "./contact-engagement.server";
 
 export const getCrm = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -146,7 +153,10 @@ const SearchInput = z.object({
   scope: z.enum(["all", "crm"]).default("all"),
   listId: z.string().max(40).default(""),
   tag: z.string().max(80).default(""),
-  sort: z.enum(["email", "first_name", "last_name", "score", "status", "created_at", "verified_at"]).default("created_at"),
+  heat: z.enum(["all", "hot", "warm", "cold", "active"]).default("all"),
+  sort: z
+    .enum(["email", "first_name", "last_name", "score", "status", "created_at", "verified_at", "hottest", "most_active"])
+    .default("created_at"),
   dir: z.enum(["asc", "desc"]).default("desc"),
   page: z.number().int().min(0).default(0),
   pageSize: z.number().int().min(10).max(200).default(50),
@@ -158,25 +168,15 @@ type CrmContactRow = {
   custom_fields: Record<string, string | number | boolean | null>; created_at: string; verified_at: string | null;
 };
 
+type CrmContactWithEngagement = CrmContactRow & { engagement: ContactEngagement };
+
 export const searchCrmContacts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => SearchInput.parse(input ?? {}))
   .handler(async ({ data, context }) => {
-    const sel = (s: string): string => s;
-    let q = context.supabase
-      .from("contacts")
-      .select(sel("id, email, first_name, last_name, phone, status, score, tags, in_crm, list_id, custom_fields, created_at, verified_at"), { count: "exact" })
-      .eq("user_id", context.userId);
-    const term = data.q.trim().replace(/[,()%*]/g, " ").trim();
-    if (term) {
-      const words = term.split(/\s+/).slice(0, 8);
-      for (const w of words) {
-        const n = w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-        q = q.ilike("search_text", `%${n}%`);
-      }
-    }
-    if (data.status) q = q.eq("status", data.status);
-    if (data.scope === "crm") q = q.eq("in_crm", true);
+    const cols =
+      "id, email, first_name, last_name, phone, status, score, tags, in_crm, list_id, custom_fields, created_at, verified_at";
+    let memberIds: string[] = [];
     if (data.listId) {
       const { data: members } = await context.supabase
         .from("contact_list_members")
@@ -184,23 +184,150 @@ export const searchCrmContacts = createServerFn({ method: "POST" })
         .eq("user_id", context.userId)
         .eq("list_id", data.listId)
         .limit(5000);
-      const memberIds = (members ?? []).map((m) => m.contact_id);
-      if (memberIds.length > 0) {
-        q = q.or(`list_id.eq.${data.listId},id.in.(${memberIds.slice(0, 500).join(",")})`);
-      } else {
-        q = q.eq("list_id", data.listId);
-      }
+      memberIds = (members ?? []).map((m) => m.contact_id);
     }
-    if (data.tag) q = q.contains("tags", [data.tag]);
+
+    const buildQuery = (opts?: { count?: "exact"; head?: boolean }) => {
+      let q = context.supabase
+        .from("contacts")
+        .select(cols, opts)
+        .eq("user_id", context.userId);
+      const term = data.q.trim().replace(/[,()%*]/g, " ").trim();
+      if (term) {
+        const words = term.split(/\s+/).slice(0, 8);
+        for (const w of words) {
+          const n = w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+          q = q.ilike("search_text", `%${n}%`);
+        }
+      }
+      if (data.status) q = q.eq("status", data.status);
+      if (data.scope === "crm") q = q.eq("in_crm", true);
+      if (data.listId) {
+        if (memberIds.length > 0) {
+          q = q.or(`list_id.eq.${data.listId},id.in.(${memberIds.slice(0, 500).join(",")})`);
+        } else {
+          q = q.eq("list_id", data.listId);
+        }
+      }
+      if (data.tag) q = q.contains("tags", [data.tag]);
+      return q;
+    };
+
+    const [{ map: engagementMap, summary: engagementSummary }, { data: lists }] = await Promise.all([
+      loadContactEngagement(context.supabase, context.userId),
+      context.supabase.from("contact_lists").select("id, name").eq("user_id", context.userId),
+    ]);
+
+    const attach = (row: CrmContactRow): CrmContactWithEngagement => ({
+      ...row,
+      engagement: engagementMap.get(row.email.toLowerCase()) ?? EMPTY_ENGAGEMENT,
+    });
+
+    const fetchByEmails = async (emails: string[]): Promise<CrmContactWithEngagement[]> => {
+      const found: CrmContactWithEngagement[] = [];
+      for (let i = 0; i < emails.length; i += 300) {
+        const chunk = emails.slice(i, i + 300);
+        const { data: rows, error } = await buildQuery().in("email", chunk).returns<CrmContactRow[]>();
+        if (error) throw new Error(error.message);
+        for (const row of rows ?? []) found.push(attach(row));
+      }
+      return found;
+    };
+
+    const sortInMemory = (items: CrmContactWithEngagement[]) => {
+      const factor = data.dir === "asc" ? -1 : 1;
+      const colFactor = data.dir === "asc" ? 1 : -1;
+      items.sort((a, b) => {
+        if (data.sort === "hottest" || data.sort === "most_active") {
+          return compareEngagement(a.engagement, b.engagement, data.sort) * factor || a.email.localeCompare(b.email);
+        }
+        if (data.sort === "score") return (a.score - b.score) * colFactor || a.email.localeCompare(b.email);
+        const av = String(a[data.sort] ?? "");
+        const bv = String(b[data.sort] ?? "");
+        return av.localeCompare(bv) * colFactor || a.id.localeCompare(b.id);
+      });
+    };
+
     const from = data.page * data.pageSize;
-    const { data: rows, count, error } = await q
+
+    if (data.heat === "hot" || data.heat === "warm" || data.heat === "active") {
+      const matchingEmails = [...engagementMap.entries()]
+        .filter(([, eng]) => matchesHeatFilter(eng, data.heat))
+        .map(([email]) => email);
+      if (matchingEmails.length === 0) {
+        return { rows: [], total: 0, lists: lists ?? [], engagementSummary };
+      }
+      const matched = await fetchByEmails(matchingEmails);
+      sortInMemory(matched);
+      return {
+        rows: matched.slice(from, from + data.pageSize),
+        total: matched.length,
+        lists: lists ?? [],
+        engagementSummary,
+      };
+    }
+
+    if (data.heat === "cold") {
+      const nonColdEmails = [...engagementMap.entries()]
+        .filter(([, eng]) => eng.interestLevel !== "cold")
+        .map(([email]) => email);
+      const nonColdIds = nonColdEmails.length ? (await fetchByEmails(nonColdEmails)).map((r) => r.id) : [];
+      const sqlSort = data.sort === "hottest" || data.sort === "most_active" ? "created_at" : data.sort;
+      let q = buildQuery({ count: "exact" });
+      if (nonColdIds.length > 0 && nonColdIds.length <= 500) {
+        q = q.not("id", "in", `(${nonColdIds.join(",")})`);
+      }
+      const { data: rows, count, error } = await q
+        .order(sqlSort, { ascending: data.dir === "asc", nullsFirst: false })
+        .order("id")
+        .range(from, from + data.pageSize - 1)
+        .returns<CrmContactRow[]>();
+      if (error) throw new Error(error.message);
+      return { rows: (rows ?? []).map(attach), total: count ?? 0, lists: lists ?? [], engagementSummary };
+    }
+
+    if (data.sort === "hottest" || data.sort === "most_active") {
+      const engagedEmails = [...engagementMap.entries()]
+        .filter(([, eng]) => eng.activityCount > 0 || eng.interestScore > 0)
+        .map(([email]) => email);
+      const [engagedRows, countRes] = await Promise.all([
+        engagedEmails.length ? fetchByEmails(engagedEmails) : Promise.resolve([]),
+        buildQuery({ count: "exact", head: true }),
+      ]);
+      if (countRes.error) throw new Error(countRes.error.message);
+      sortInMemory(engagedRows);
+
+      const total = countRes.count ?? engagedRows.length;
+      const pageEngaged = engagedRows.slice(from, from + data.pageSize);
+      if (pageEngaged.length >= data.pageSize || from + pageEngaged.length >= total) {
+        return { rows: pageEngaged, total, lists: lists ?? [], engagementSummary };
+      }
+
+      const needed = data.pageSize - pageEngaged.length;
+      const restOffset = Math.max(0, from - engagedRows.length);
+      const engagedIds = engagedRows.map((r) => r.id);
+      let restQuery = buildQuery();
+      if (engagedIds.length > 0 && engagedIds.length <= 500) {
+        restQuery = restQuery.not("id", "in", `(${engagedIds.join(",")})`);
+      }
+      const { data: restRows, error } = await restQuery
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(restOffset, restOffset + needed - 1)
+        .returns<CrmContactRow[]>();
+      if (error) throw new Error(error.message);
+      const engagedIdSet = new Set(engagedIds);
+      const tail = (restRows ?? []).filter((r) => !engagedIdSet.has(r.id)).map(attach);
+      return { rows: [...pageEngaged, ...tail], total, lists: lists ?? [], engagementSummary };
+    }
+
+    const { data: rows, count, error } = await buildQuery({ count: "exact" })
       .order(data.sort, { ascending: data.dir === "asc", nullsFirst: false })
       .order("id")
       .range(from, from + data.pageSize - 1)
       .returns<CrmContactRow[]>();
     if (error) throw new Error(error.message);
-    const { data: lists } = await context.supabase.from("contact_lists").select("id, name").eq("user_id", context.userId);
-    return { rows: rows ?? [], total: count ?? 0, lists: lists ?? [] };
+    return { rows: (rows ?? []).map(attach), total: count ?? 0, lists: lists ?? [], engagementSummary };
   });
 
 export const getContactDetail = createServerFn({ method: "POST" })

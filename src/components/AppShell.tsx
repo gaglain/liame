@@ -90,7 +90,7 @@ type AppPath =
   | "/orfeo";
 
 type NavItem = { to: AppPath; key: string; icon: LucideIcon };
-type NavGroup = { key: string; icon: LucideIcon; items: NavItem[] };
+type NavGroup = { key: string; icon: LucideIcon; to?: AppPath; items: NavItem[] };
 
 const overview: NavItem = { to: "/overview", key: "nav_overview", icon: Gauge };
 const chat: NavItem = { to: "/chat", key: "nav_chat", icon: MessagesSquare };
@@ -117,12 +117,12 @@ const groups: NavGroup[] = [
   {
     key: "nav_group_contacts",
     icon: UsersRound,
+    to: "/crm",
     items: [
+      { to: "/crm", key: "nav_crm", icon: ContactRound },
       { to: "/dashboard", key: "nav_verifier", icon: MailCheck },
       { to: "/lists", key: "nav_lists", icon: ListChecks },
       { to: "/enrichment", key: "nav_enrichment", icon: Sparkles },
-
-      { to: "/crm", key: "nav_crm", icon: ContactRound },
       { to: "/orfeo", key: "nav_orfeo", icon: KeyRound },
       { to: "/places", key: "nav_places", icon: MapPin },
     ],
@@ -156,7 +156,12 @@ function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
   const { t } = useI18n();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(groups.map((group) => [group.key, group.items.some((item) => item.to === pathname)])),
+    Object.fromEntries(
+      groups.map((group) => [
+        group.key,
+        group.items.some((item) => item.to === pathname && item.to !== group.to),
+      ]),
+    ),
   );
 
   const navLink = (item: NavItem, nested = false) => {
@@ -190,13 +195,55 @@ function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
       {navLink(chat)}
       {groups.map((group) => {
         const GroupIcon = group.icon;
-        const containsActive = group.items.some((item) => item.to === pathname);
-        const isOpen = openGroups[group.key] || containsActive;
+        const subItems = group.to ? group.items.filter((item) => item.to !== group.to) : group.items;
+        const groupActive = Boolean(group.to && pathname === group.to);
+        const containsActiveSub = subItems.some((item) => item.to === pathname);
+        const isOpen = openGroups[group.key] || containsActiveSub;
 
         if (collapsed) {
           return (
             <div key={group.key} className="space-y-1 border-t border-sidebar-border pt-1">
               {group.items.map((item) => navLink(item))}
+            </div>
+          );
+        }
+
+        if (group.to) {
+          return (
+            <div key={group.key}>
+              <div className="flex items-center gap-1">
+                <Link
+                  to={group.to}
+                  onClick={onNavigate}
+                  aria-current={groupActive ? "page" : undefined}
+                  className={cn(
+                    "flex h-10 min-w-0 flex-1 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
+                    groupActive
+                      ? "bg-sidebar-accent text-sidebar-primary"
+                      : containsActiveSub
+                        ? "text-sidebar-foreground hover:bg-sidebar-accent/70"
+                        : "text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
+                  )}
+                >
+                  <GroupIcon className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate text-left">{t(group.key)}</span>
+                  <span className="rounded bg-sidebar-accent/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    CRM
+                  </span>
+                </Link>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-10 w-8 shrink-0 text-muted-foreground hover:text-sidebar-foreground"
+                  onClick={() => setOpenGroups((current) => ({ ...current, [group.key]: !isOpen }))}
+                  aria-expanded={isOpen}
+                  aria-label={t(group.key)}
+                >
+                  <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")} />
+                </Button>
+              </div>
+              {isOpen && <div className="space-y-1 pb-1">{subItems.map((item) => navLink(item, true))}</div>}
             </div>
           );
         }
@@ -209,7 +256,7 @@ function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
               onClick={() => setOpenGroups((current) => ({ ...current, [group.key]: !isOpen }))}
               className={cn(
                 "h-10 w-full justify-start gap-3 px-3 text-muted-foreground hover:text-sidebar-foreground",
-                containsActive && "text-sidebar-foreground",
+                containsActiveSub && "text-sidebar-foreground",
               )}
               aria-expanded={isOpen}
             >
@@ -217,7 +264,7 @@ function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
               <span className="min-w-0 flex-1 truncate text-left">{t(group.key)}</span>
               <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")} />
             </Button>
-            {isOpen && <div className="space-y-1 pb-1">{group.items.map((item) => navLink(item, true))}</div>}
+            {isOpen && <div className="space-y-1 pb-1">{subItems.map((item) => navLink(item, true))}</div>}
           </div>
         );
       })}
