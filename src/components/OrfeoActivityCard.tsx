@@ -24,15 +24,26 @@ export function OrfeoActivityCard({ contactId, fr, locale }: { contactId: string
   const updTask = useServerFn(updateOrfeoTask);
   const [et, setEt] = useState<{ taskId: string; title: string; due: string } | null>(null);
   const key = ["orfeo-activity", contactId];
-  const { data } = useQuery({ queryKey: key, queryFn: () => fetchAct({ data: { contactId } }) });
+  const { data, isLoading } = useQuery({ queryKey: key, queryFn: () => fetchAct({ data: { contactId } }) });
   const { data: status } = useQuery({ queryKey: ["orfeo-sync-status"], queryFn: () => fetchStatus() });
-  const [task, setTask] = useState({ title: "", due: "" });
+  const [task, setTask] = useState<{ title: string; due: string; target: "structure" | "contact" }>({ title: "", due: "", target: "structure" });
   const [note, setNote] = useState("");
-  const refresh = () => qc.invalidateQueries({ queryKey: key });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: key });
+    qc.invalidateQueries({ queryKey: ["orfeo-tasks"] });
+  };
   const onErr = (e: unknown) => toast.error((e as Error).message);
+  const bothLinked = Boolean(data?.structure && data?.person);
   const taskM = useMutation({
-    mutationFn: () => addTask({ data: { contactId, title: task.title, ...(task.due ? { dueDate: task.due } : {}) } }),
-    onSuccess: () => { setTask({ title: "", due: "" }); refresh(); toast.success(fr ? "Tâche créée dans Orfeo" : "Task created in Orfeo"); },
+    mutationFn: () => addTask({
+      data: {
+        contactId,
+        title: task.title,
+        ...(task.due ? { dueDate: task.due } : {}),
+        ...(bothLinked ? { target: task.target } : {}),
+      },
+    }),
+    onSuccess: () => { setTask((t) => ({ ...t, title: "", due: "" })); refresh(); toast.success(fr ? "Tâche créée dans Orfeo" : "Task created in Orfeo"); },
     onError: onErr,
   });
   const toggleM = useMutation({ mutationFn: (v: { taskId: string; done: boolean }) => toggle({ data: v }), onSuccess: refresh, onError: onErr });
@@ -72,14 +83,27 @@ export function OrfeoActivityCard({ contactId, fr, locale }: { contactId: string
         </div>
       </CardHeader>
       <CardContent>
-        {!data?.linked ? (
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground">{fr ? "Chargement…" : "Loading…"}</p>
+        ) : !data?.linked ? (
           <p className="text-sm text-muted-foreground">{fr ? "Ce contact n'est pas relié à une fiche Orfeo." : "This contact isn't linked to Orfeo."}</p>
         ) : (
           <div className="grid gap-6 md:grid-cols-2">
             <div className="space-y-2">
               <p className="text-sm font-medium">{fr ? "Tâches" : "Tasks"} ({data.tasks.length})</p>
-              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (task.title.trim()) taskM.mutate(); }}>
-                <Input placeholder={fr ? "Nouvelle tâche" : "New task"} value={task.title} onChange={(e) => setTask({ ...task, title: e.target.value })} />
+              <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (task.title.trim()) taskM.mutate(); }}>
+                <Input className="min-w-[160px] flex-1" placeholder={fr ? "Nouvelle tâche" : "New task"} value={task.title} onChange={(e) => setTask({ ...task, title: e.target.value })} />
+                {bothLinked && (
+                  <select
+                    aria-label={fr ? "Rattacher la tâche à" : "Attach task to"}
+                    className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                    value={task.target}
+                    onChange={(e) => setTask({ ...task, target: e.target.value as "structure" | "contact" })}
+                  >
+                    <option value="structure">{fr ? "Structure" : "Organization"}</option>
+                    <option value="contact">{fr ? "Contact" : "Contact"}</option>
+                  </select>
+                )}
                 <Input type="date" className="w-40" value={task.due} onChange={(e) => setTask({ ...task, due: e.target.value })} />
                 <Button type="submit" disabled={taskM.isPending || !task.title.trim()}>{fr ? "Ajouter" : "Add"}</Button>
               </form>
@@ -97,7 +121,12 @@ export function OrfeoActivityCard({ contactId, fr, locale }: { contactId: string
                   <span className="flex-1">
                     <span className={t.done ? "text-muted-foreground line-through" : ""}>{t.title}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {[t.due_date && new Date(t.due_date).toLocaleDateString(locale), t.assigned && `→ ${t.assigned}`, t.by && `${fr ? "par" : "by"} ${t.by}`].filter(Boolean).join(" · ")}
+                      {[
+                        t.targetType === "structure" ? (fr ? "Structure" : "Organization") : t.targetType === "contact" ? "Contact" : null,
+                        t.due_date && new Date(t.due_date).toLocaleDateString(locale),
+                        t.assigned && `→ ${t.assigned}`,
+                        t.by && `${fr ? "par" : "by"} ${t.by}`,
+                      ].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={fr ? "Modifier" : "Edit"} onClick={(e) => { e.preventDefault(); setEt({ taskId: t.id, title: t.title, due: t.due_date ? String(t.due_date).slice(0, 10) : "" }); }}><Pencil className="h-3.5 w-3.5" /></Button>
