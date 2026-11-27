@@ -156,7 +156,7 @@ export const submitPublicForm = createServerFn({ method: "POST" })
       const html = renderTemplate(settings.autoReply.html || "", vars, true) + (recipients.length ? recapTable : "");
       const token = crypto.randomUUID().replace(/-/g, "");
       let error: string | null = null; let mid: string | null = null;
-      try { mid = await sendOne({ mailbox, to: email, subject, html: injectTracking(html, token, trackingBaseUrl()), ...(recipients.length ? { cc: recipients } : {}) }); ccDone = true; }
+      try { mid = await sendOne({ mailbox, to: email, subject, html: injectTracking(html, token, trackingBaseUrl()), sentCopyHtml: html, ...(recipients.length ? { cc: recipients } : {}) }); ccDone = true; }
       catch (e) { error = e instanceof Error ? e.message : "send_failed"; }
       emailStatus = error ? `failed: ${error}` : "sent";
       await db.from("mail_messages").insert({

@@ -211,13 +211,15 @@ export async function runDueSequences(options: { userId?: string; max?: number }
       }
 
       const token = crypto.randomUUID().replace(/-/g, "");
-      const html = injectTracking(textToHtml(renderedBody), token, base);
+      const untrackedHtml = textToHtml(renderedBody);
+      const html = injectTracking(untrackedHtml, token, base);
       try {
         const providerId = await sendOne({
           mailbox,
           to: enr.email,
           subject: renderedSubject,
           html,
+          sentCopyHtml: untrackedHtml,
         });
         await supabaseAdmin.from("mail_messages").insert({
           user_id: enr.user_id,
@@ -229,7 +231,7 @@ export async function runDueSequences(options: { userId?: string; max?: number }
           from_name: mailbox.from_name,
           to_email: enr.email,
           subject: renderedSubject,
-          body_html: html,
+          body_html: untrackedHtml,
           body_text: renderedBody,
           status: "sent",
           track_token: token,

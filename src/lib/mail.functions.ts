@@ -52,7 +52,7 @@ export const sendContactEmail = createServerFn({ method: "POST" })
         for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
         attachments.push({ filename: a.name, content: btoa(bin), ...(a.type ? { type: a.type } : {}) });
       }
-      messageId = await sendOne({ mailbox, to: data.to, subject: data.subject, html: trackedHtml, extraTo: data.extraTo, cc: data.cc, bcc: data.bcc, attachments });
+      messageId = await sendOne({ mailbox, to: data.to, subject: data.subject, html: trackedHtml, sentCopyHtml: html, extraTo: data.extraTo, cc: data.cc, bcc: data.bcc, attachments });
     } catch (e) {
       error = e instanceof Error ? e.message : "send_failed";
     }

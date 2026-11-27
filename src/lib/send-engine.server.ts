@@ -61,6 +61,8 @@ type SendInput = {
   bcc?: string[];
   extraTo?: string[];
   attachments?: { filename: string; content: string; type?: string }[];
+  /** Untracked copy stored in Gmail Sent so the sender cannot trigger their own tracking. */
+  sentCopyHtml?: string;
 };
 
 /** Call the linked Resend connection through the connector gateway. */
@@ -80,7 +82,7 @@ async function resendGateway(path: string, init?: RequestInit) {
 }
 
 /** Send one email through the mailbox provider. Returns the provider message id. */
-export async function sendOne({ mailbox, to, subject, html, fromName, fromEmail, replyTo, cc = [], bcc = [], extraTo = [], attachments = [] }: SendInput) {
+export async function sendOne({ mailbox, to, subject, html, fromName, fromEmail, replyTo, cc = [], bcc = [], extraTo = [], attachments = [], sentCopyHtml }: SendInput) {
   const tos = [to, ...extraTo];
   const from = { email: fromEmail || mailbox.from_email, name: fromName || mailbox.from_name };
 
@@ -115,6 +117,7 @@ export async function sendOne({ mailbox, to, subject, html, fromName, fromEmail,
       subject,
       html,
       attachments,
+      ...(sentCopyHtml !== undefined ? { sentCopyHtml } : {}),
     });
   }
 
@@ -363,6 +366,7 @@ export async function dispatchDueEmails(options: { userId?: string; max?: number
         to: row.email,
         subject,
         html: injectTracking(html, token, base),
+        sentCopyHtml: html,
         fromName: campaign.from_name,
         replyTo: campaign.reply_to,
       });

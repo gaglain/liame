@@ -43,9 +43,7 @@ const b64url = (s: string) => b64(s).replace(/\+/g, "-").replace(/\//g, "_").rep
 const header = (v: string) => (/^[\x00-\x7F]*$/.test(v) ? v : `=?UTF-8?B?${b64(v)}?=`);
 
 type Attachment = { filename: string; content: string; type?: string };
-
-/** Build an RFC 2822 message (multipart/mixed when attachments are present). */
-function buildRawMessage(opts: {
+type GmailComposeInput = {
   from: string;
   fromName?: string | undefined;
   to: string[];
@@ -55,7 +53,13 @@ function buildRawMessage(opts: {
   subject: string;
   html: string;
   attachments?: Attachment[];
-}): string {
+  messageId?: string;
+  date?: string;
+};
+type GmailGateway = (path: string, init?: RequestInit) => Promise<Response>;
+
+/** Build an RFC 2822 message (multipart/mixed when attachments are present). */
+function buildRawMessage(opts: GmailComposeInput): string {
   const lines = [
     `From: ${opts.fromName ? `${header(opts.fromName)} <${opts.from}>` : opts.from}`,
     `To: ${opts.to.join(", ")}`,
@@ -63,6 +67,8 @@ function buildRawMessage(opts: {
   if (opts.cc?.length) lines.push(`Cc: ${opts.cc.join(", ")}`);
   if (opts.bcc?.length) lines.push(`Bcc: ${opts.bcc.join(", ")}`);
   if (opts.replyTo) lines.push(`Reply-To: ${opts.replyTo}`);
+  if (opts.date) lines.push(`Date: ${opts.date}`);
+  if (opts.messageId) lines.push(`Message-ID: ${opts.messageId}`);
   lines.push(`Subject: ${header(opts.subject)}`, "MIME-Version: 1.0");
 
   const htmlPart = [
@@ -92,22 +98,55 @@ function buildRawMessage(opts: {
   return [...lines, `Content-Type: multipart/mixed; boundary="${boundary}"`, "", ...parts].join("\r\n");
 }
 
+/**
+ * Replace Gmail's tracked Sent copy with an untracked one. The recipient keeps
+ * the tracked message, while opening or clicking the sender's own copy is inert.
+ */
+export async function replaceGmailSentCopy(
+  gateway: GmailGateway,
+  opts: GmailComposeInput,
+  cleanHtml: string,
+  trackedId: string,
+  threadId?: string,
+): Promise<string> {
+  const raw = b64url(buildRawMessage({ ...opts, html: cleanHtml }));
+  const insertRes = await gateway("/users/me/messages?internalDateSource=dateHeader", {
+    method: "POST",
+    body: JSON.stringify({ raw, labelIds: ["SENT"], ...(threadId ? { threadId } : {}) }),
+  });
+  const inserted = (await insertRes.json()) as { id?: string };
+  if (!inserted.id) throw new Error("gmail_sent_copy_missing_id");
+  try {
+    await gateway(`/users/me/messages/${trackedId}/trash`, { method: "POST" });
+  } catch (error) {
+    // Do not leave two copies in Sent if the tracked original cannot be removed.
+    await gateway(`/users/me/messages/${inserted.id}/trash`, { method: "POST" }).catch(() => undefined);
+    throw error;
+  }
+  return inserted.id;
+}
+
 /** Send one email through the connected Gmail account. Returns the Gmail message id. */
-export async function sendViaGmail(opts: {
-  from: string;
-  fromName?: string | undefined;
-  to: string[];
-  cc?: string[];
-  bcc?: string[];
-  replyTo?: string | null | undefined;
-  subject: string;
-  html: string;
-  attachments?: Attachment[];
-}): Promise<string | null> {
-  const raw = b64url(buildRawMessage(opts));
+export async function sendViaGmail(opts: GmailComposeInput & { sentCopyHtml?: string }): Promise<string | null> {
+  const domain = opts.from.split("@")[1] ?? "liame.app";
+  const message = {
+    ...opts,
+    messageId: opts.messageId ?? `<${crypto.randomUUID()}@${domain}>`,
+    date: opts.date ?? new Date().toUTCString(),
+  };
+  const raw = b64url(buildRawMessage(message));
   const res = await gmailGateway("/users/me/messages/send", { method: "POST", body: JSON.stringify({ raw }) });
-  const body = (await res.json()) as { id?: string };
-  return body.id ? `gmail:${body.id}` : null;
+  const body = (await res.json()) as { id?: string; threadId?: string };
+  if (!body.id) return null;
+  if (opts.sentCopyHtml === undefined) return `gmail:${body.id}`;
+  try {
+    const cleanId = await replaceGmailSentCopy(gmailGateway, message, opts.sentCopyHtml, body.id, body.threadId);
+    return `gmail:${cleanId}`;
+  } catch (error) {
+    // The email was delivered: never report it as failed if Sent cleanup fails.
+    console.warn("Gmail Sent copy cleanup failed", error instanceof Error ? error.message : error);
+    return `gmail:${body.id}`;
+  }
 }
 
 type GmailHeader = { name: string; value: string };
