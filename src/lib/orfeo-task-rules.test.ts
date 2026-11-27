@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoTaskTarget } from "./orfeo-task-rules";
+import { matchOrfeoUser, matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoTaskTarget } from "./orfeo-task-rules";
 
 test("rattache par défaut à la structure quand elle existe", () => {
   expect(resolveOrfeoTaskTarget({ person: "101", structure: "202" })).toEqual({
@@ -44,4 +44,28 @@ test("filtre les tâches Orfeo sans tenir compte des accents ni de l'ordre des m
   expect(matchesOrfeoTaskSearch(task, "village ete")).toBe(true);
   expect(matchesOrfeoTaskSearch(task, "laurent festival")).toBe(true);
   expect(matchesOrfeoTaskSearch(task, "besancon")).toBe(false);
+});
+
+test("associe Laurent Guillet (ou laurent@...) au compte Orfeo Laurent et jamais à Guillaume", () => {
+  const users = [
+    { pk: "15957", name: "Guillaume Trombetta" },
+    { pk: "25294", name: "Laurent" },
+    { pk: "15976", name: "Yannick Polge" },
+  ];
+  expect(matchOrfeoUser({ fullName: "Laurent Guillet", emails: ["gaglain.inc@gmail.com"] }, users)).toEqual({
+    pk: "25294",
+    name: "Laurent",
+  });
+  expect(matchOrfeoUser({ fullName: null, emails: ["laurent@lamecanique-collectif.fr"] }, users)).toEqual({
+    pk: "25294",
+    name: "Laurent",
+  });
+});
+
+test("ne renvoie aucun compte Orfeo en cas d'ambiguïté de prénom", () => {
+  const users = [
+    { pk: "1", name: "Laurent A" },
+    { pk: "2", name: "Laurent B" },
+  ];
+  expect(matchOrfeoUser({ fullName: "Laurent Guillet", emails: ["laurent@test.fr"] }, users)).toBe(null);
 });

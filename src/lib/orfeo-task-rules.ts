@@ -35,3 +35,44 @@ export function matchesOrfeoTaskSearch(
   const hay = fold([task.title, task.entityName ?? "", task.assigned ?? "", task.by ?? ""].join(" "));
   return words.every((w) => hay.includes(w));
 }
+
+export type OrfeoUserRef = { pk: string; name: string; email?: string | null };
+
+/**
+ * Match the signed-in Liame user (name + known emails) to their Orfeo account.
+ * Returns null if no unambiguous match is found so another colleague's tasks are never shown as "mine".
+ */
+export function matchOrfeoUser(
+  profile: { fullName?: string | null; emails: string[] },
+  users: OrfeoUserRef[],
+): OrfeoUserRef | null {
+  const emails = new Set(profile.emails.map((e) => e.trim().toLowerCase()).filter(Boolean));
+  const byEmail = users.filter((u) => u.email && emails.has(u.email.trim().toLowerCase()));
+  if (byEmail.length === 1) return byEmail[0] ?? null;
+
+  const full = fold(profile.fullName ?? "").trim();
+  if (full) {
+    const exact = users.filter((u) => fold(u.name).trim() === full);
+    if (exact.length === 1) return exact[0] ?? null;
+  }
+
+  // Match by first name (e.g. "Laurent Guillet" -> "Laurent") or email local part ("laurent@...").
+  const tokens = new Set<string>();
+  if (full) {
+    const first = full.split(/\s+/)[0];
+    if (first && first.length >= 3) tokens.add(first);
+  }
+  for (const e of emails) {
+    const local = fold(e.split("@")[0] ?? "").split(/[._+-]/)[0];
+    if (local && local.length >= 3) tokens.add(local);
+  }
+  if (tokens.size) {
+    const byToken = users.filter((u) => {
+      const uName = fold(u.name).trim();
+      const uFirst = uName.split(/\s+/)[0] ?? "";
+      return tokens.has(uName) || (uFirst.length >= 3 && tokens.has(uFirst));
+    });
+    if (byToken.length === 1) return byToken[0] ?? null;
+  }
+  return null;
+}

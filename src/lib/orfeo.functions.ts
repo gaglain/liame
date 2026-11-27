@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { ORFEO_NOTE_EDIT_ERROR, orfeoNotePath } from "./orfeo-note-rules";
-import { matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoTaskTarget } from "./orfeo-task-rules";
+import { matchOrfeoUser, matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoTaskTarget, type OrfeoUserRef } from "./orfeo-task-rules";
 
 /**
  * Features built on synced Orfeo data (orfeo_records): places of contacts,
@@ -431,11 +431,17 @@ export const listOrfeoTasks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({
     done: z.boolean().default(false),
+    assignee: z.string().max(40).default("me"),
     search: z.string().max(120).optional(),
     limit: z.number().int().min(1).max(200).default(50),
   }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const [{ data: profile }, { data: senders }, { data: userRecs }] = await Promise.all([
+      supabase.from("profiles").select("full_name, email").eq("id", userId).maybeSingle(),
+      supabase.from("mailboxes").select("from_email").eq("user_id", userId),
+      supabase.from("orfeo_records").select("external_id, data").eq("user_id", userId).eq("resource", "user").limit(200),
+    ]);
     const rawRows: { external_id: string; data: any }[] = [];
     for (let from = 0; ; from += 1000) {
       const { data: page, error } = await supabase.from("orfeo_records")
@@ -456,6 +462,7 @@ export const listOrfeoTasks = createServerFn({ method: "POST" })
           done: Boolean(r.data?.done),
           due_date: (r.data?.due_date as string | null) ?? null,
           assigned: (r.data?.assigned_to?.display_name as string | null) ?? null,
+          assignedPk: r.data?.assigned_to?.pk != null ? String(r.data.assigned_to.pk) : null,
           by: (r.data?.created_by?.display_name as string | null) ?? null,
           targetType,
           objectId,
@@ -464,9 +471,39 @@ export const listOrfeoTasks = createServerFn({ method: "POST" })
       })
       .filter((t) => (t.targetType === "structure" || t.targetType === "contact") && t.objectId);
 
-    const todoCount = linked.filter((t) => !t.done).length;
-    const doneCount = linked.length - todoCount;
-    const byState = linked.filter((t) => t.done === data.done);
+    const userMap = new Map<string, OrfeoUserRef>();
+    for (const u of (userRecs ?? []) as { external_id: string; data: any }[]) {
+      const name = String(u.data?.display_name ?? "").trim();
+      if (name) userMap.set(u.external_id, { pk: u.external_id, name, email: u.data?.email ?? null });
+    }
+    const assigneesMap = new Map<string, string>();
+    for (const t of linked) {
+      if (t.assignedPk && t.assigned) {
+        assigneesMap.set(t.assignedPk, t.assigned);
+        if (!userMap.has(t.assignedPk)) userMap.set(t.assignedPk, { pk: t.assignedPk, name: t.assigned });
+      }
+    }
+    const emails = [
+      profile?.email ?? "",
+      ...((senders ?? []) as { from_email: string | null }[]).map((s) => s.from_email ?? ""),
+    ].filter(Boolean);
+    const matchedOrfeoUser = matchOrfeoUser({ fullName: profile?.full_name ?? null, emails }, [...userMap.values()]);
+    const assignees = [...assigneesMap.entries()]
+      .map(([pk, name]) => ({ pk, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+
+    const scoped =
+      data.assignee === "all"
+        ? linked
+        : data.assignee === "me"
+          ? matchedOrfeoUser
+            ? linked.filter((t) => t.assignedPk === matchedOrfeoUser.pk)
+            : []
+          : linked.filter((t) => t.assignedPk === data.assignee);
+
+    const todoCount = scoped.filter((t) => !t.done).length;
+    const doneCount = scoped.length - todoCount;
+    const byState = scoped.filter((t) => t.done === data.done);
 
     // Resolve structure/person names from orfeo_records in batches.
     const structIds = [...new Set(byState.filter((t) => t.targetType === "structure").map((t) => t.objectId))];
@@ -527,6 +564,8 @@ export const listOrfeoTasks = createServerFn({ method: "POST" })
       todoCount,
       doneCount,
       hasMore: filtered.length > slice.length,
+      matchedOrfeoUser: matchedOrfeoUser ? { pk: matchedOrfeoUser.pk, name: matchedOrfeoUser.name } : null,
+      assignees,
     };
   });
 

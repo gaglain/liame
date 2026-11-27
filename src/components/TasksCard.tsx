@@ -20,6 +20,7 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
   const [edit, setEdit] = useState<{ id: string; subject: string; notes: string; dueAt: string; assignedTo: string } | null>(null);
   const [editOrfeo, setEditOrfeo] = useState<{ taskId: string; title: string; due: string } | null>(null);
   const [source, setSource] = useState<TaskSource>("all");
+  const [orfeoAssignee, setOrfeoAssignee] = useState<string>("me");
   const [search, setSearch] = useState("");
   const [orfeoLimit, setOrfeoLimit] = useState(50);
   const save = useMutation({ mutationFn: () => fUpd({ data: { ...edit!, dueAt: edit!.dueAt || null } }), onSuccess: () => { setEdit(null); refresh(); toast.success(fr ? "Tâche modifiée" : "Task updated"); }, onError: (e) => toast.error((e as Error).message) });
@@ -33,8 +34,8 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
   const { data: orfeoStatus } = useQuery({ queryKey: ["orfeo-sync-status"], queryFn: () => fOrfeoStatus(), enabled: includeOrfeo });
   const orfeoConnected = Boolean(includeOrfeo && orfeoStatus?.connected);
   const { data: orfeoData } = useQuery({
-    queryKey: ["orfeo-tasks", showDone, search, orfeoLimit],
-    queryFn: () => fOrfeoList({ data: { done: showDone, search: search.trim() || undefined, limit: orfeoLimit } }),
+    queryKey: ["orfeo-tasks", showDone, orfeoAssignee, search, orfeoLimit],
+    queryFn: () => fOrfeoList({ data: { done: showDone, assignee: orfeoAssignee, search: search.trim() || undefined, limit: orfeoLimit } }),
     enabled: orfeoConnected,
   });
   const refresh = () => {
@@ -103,11 +104,32 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
           <Button disabled={!f.subject.trim() || !meId || add.isPending} onClick={() => add.mutate()}>{fr ? "Ajouter" : "Add"}</Button>
         </div>
         {orfeoConnected && (
-          <Input
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setOrfeoLimit(50); }}
-            placeholder={fr ? "Filtrer les tâches (titre, structure, contact, responsable)…" : "Filter tasks (title, organization, contact, assignee)…"}
-          />
+          <div className="flex flex-wrap gap-2">
+            <Input
+              className="min-w-[200px] flex-1"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setOrfeoLimit(50); }}
+              placeholder={fr ? "Filtrer les tâches (titre, structure, contact, responsable)…" : "Filter tasks (title, organization, contact, assignee)…"}
+            />
+            {source !== "liame" && (
+              <select
+                aria-label={fr ? "Responsable Orfeo" : "Orfeo assignee"}
+                className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                value={orfeoAssignee}
+                onChange={(e) => { setOrfeoAssignee(e.target.value); setOrfeoLimit(50); }}
+              >
+                <option value="me">
+                  {orfeoData?.matchedOrfeoUser
+                    ? (fr ? `Mes tâches Orfeo (${orfeoData.matchedOrfeoUser.name})` : `My Orfeo tasks (${orfeoData.matchedOrfeoUser.name})`)
+                    : (fr ? "Mes tâches Orfeo" : "My Orfeo tasks")}
+                </option>
+                <option value="all">{fr ? "Toute l'équipe Orfeo" : "Whole Orfeo team"}</option>
+                {(orfeoData?.assignees ?? []).map((a) => (
+                  <option key={a.pk} value={a.pk}>{a.name}</option>
+                ))}
+              </select>
+            )}
+          </div>
         )}
         {(showLiame ? liameShown.length : 0) + orfeoShown.length === 0 && <p className="text-sm text-muted-foreground">{fr ? "Aucune tâche." : "No tasks."}</p>}
         {showLiame && liameShown.map((t) => {
