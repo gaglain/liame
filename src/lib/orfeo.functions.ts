@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { ORFEO_NOTE_EDIT_ERROR, orfeoNotePath } from "./orfeo-note-rules";
-import { matchOrfeoUser, matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoTaskTarget, type OrfeoUserRef } from "./orfeo-task-rules";
+import { matchOrfeoUser, matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoPatchContentType, resolveOrfeoTaskTarget, type OrfeoTaskTarget, type OrfeoUserRef } from "./orfeo-task-rules";
 
 /**
  * Features built on synced Orfeo data (orfeo_records): places of contacts,
@@ -303,7 +303,9 @@ export const getContactOrfeoActivity = createServerFn({ method: "POST" })
     const tasks = rows.filter((r) => r.resource === "task").map((r) => ({
       id: r.external_id, title: String(r.data.title ?? ""), done: Boolean(r.data.done), due_date: r.data.due_date ?? null,
       assigned: r.data.assigned_to?.display_name ?? null, by: r.data.created_by?.display_name ?? null,
-      targetType: normalizeOrfeoTaskTargetType(r.data.content_type),
+      targetType: String(r.data.content_type ?? "").toLowerCase() === "entity" && structure && String(r.data.object_id ?? "") === structure
+        ? ("structure" as const)
+        : normalizeOrfeoTaskTargetType(r.data.content_type),
     })).sort((a, b) => Number(a.done) - Number(b.done) || String(b.due_date ?? "").localeCompare(String(a.due_date ?? "")));
     const notes = rows.filter((r) => r.resource === "note").map((r) => ({
       id: r.external_id, content: String(r.data.content ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ")
@@ -354,7 +356,9 @@ export const setOrfeoTaskDone = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const conn = await orfeoConn(supabase, userId);
-    const updated = await orfeoWrite(conn, "PATCH", `/api/task/${data.taskId}/`, { done: data.done });
+    const link = await recordLink(supabase, userId, "task", data.taskId).catch(() => null);
+    const payload = link ? { ...link, done: data.done } : { done: data.done };
+    const updated = await orfeoWrite(conn, "PATCH", `/api/task/${data.taskId}/`, payload);
     await storeRecord(supabase, userId, conn.id, "task", updated);
     return { ok: true };
   });
@@ -401,7 +405,21 @@ async function recordLink(supabase: any, userId: string, resource: string, id: s
   const { data } = await supabase.from("orfeo_records").select("data").eq("user_id", userId).eq("resource", resource).eq("external_id", id).maybeSingle();
   const d = (data?.data ?? {}) as Record<string, any>;
   if (d["object_id"] == null) throw new Error("Élément Orfeo introuvable, relancez la synchronisation");
-  return { object_id: d["object_id"], content_type: d["content_type"] ?? "entity" };
+  const rawType = String(d["content_type"] ?? "").trim().toLowerCase();
+  let resolvedKind: OrfeoTaskTarget | null = null;
+  if (!rawType || rawType === "entity" || rawType === "person") {
+    const { data: targets } = await supabase
+      .from("orfeo_records")
+      .select("resource")
+      .eq("user_id", userId)
+      .in("resource", ["structure", "person"])
+      .eq("external_id", String(d["object_id"]))
+      .limit(2);
+    const resList = (targets ?? []).map((t: { resource: string }) => t.resource);
+    if (resList.includes("structure")) resolvedKind = "structure";
+    else if (resList.includes("person")) resolvedKind = "contact";
+  }
+  return { object_id: d["object_id"], content_type: resolveOrfeoPatchContentType(d["content_type"], resolvedKind) };
 }
 
 export const updateOrfeoTask = createServerFn({ method: "POST" })
@@ -454,7 +472,8 @@ export const listOrfeoTasks = createServerFn({ method: "POST" })
     }
     const linked = rawRows
       .map((r) => {
-        const targetType = normalizeOrfeoTaskTargetType(r.data?.content_type);
+        const rawContentType = String(r.data?.content_type ?? "").toLowerCase();
+        const targetType = normalizeOrfeoTaskTargetType(rawContentType);
         const objectId = r.data?.object_id != null ? String(r.data.object_id) : "";
         return {
           id: r.external_id,
@@ -465,6 +484,7 @@ export const listOrfeoTasks = createServerFn({ method: "POST" })
           assignedPk: r.data?.assigned_to?.pk != null ? String(r.data.assigned_to.pk) : null,
           by: (r.data?.created_by?.display_name as string | null) ?? null,
           targetType,
+          isAmbiguousEntity: rawContentType === "entity",
           objectId,
           fallbackName: (r.data?.structure_person?.structure as string | null) ?? null,
         };
@@ -506,7 +526,7 @@ export const listOrfeoTasks = createServerFn({ method: "POST" })
     const byState = scoped.filter((t) => t.done === data.done);
 
     // Resolve structure/person names from orfeo_records in batches.
-    const structIds = [...new Set(byState.filter((t) => t.targetType === "structure").map((t) => t.objectId))];
+    const structIds = [...new Set(byState.filter((t) => t.targetType === "structure" || t.isAmbiguousEntity).map((t) => t.objectId))];
     const personIds = [...new Set(byState.filter((t) => t.targetType === "contact").map((t) => t.objectId))];
     const labels = new Map<string, string>();
     const loadLabels = async (resource: "structure" | "person", ids: string[]) => {
@@ -521,10 +541,14 @@ export const listOrfeoTasks = createServerFn({ method: "POST" })
     };
     await Promise.all([loadLabels("structure", structIds), loadLabels("person", personIds)]);
 
-    const enriched = byState.map((t) => ({
-      ...t,
-      entityName: labels.get(`${t.targetType === "structure" ? "structure" : "person"}:${t.objectId}`) ?? t.fallbackName ?? null,
-    }));
+    const enriched = byState.map((t) => {
+      const resolvedTarget = t.isAmbiguousEntity && labels.has(`structure:${t.objectId}`) ? ("structure" as const) : t.targetType;
+      return {
+        ...t,
+        targetType: resolvedTarget,
+        entityName: labels.get(`${resolvedTarget === "structure" ? "structure" : "person"}:${t.objectId}`) ?? t.fallbackName ?? null,
+      };
+    });
     const q = (data.search ?? "").trim();
     const filtered = q ? enriched.filter((t) => matchesOrfeoTaskSearch(t, q)) : enriched;
     filtered.sort((a, b) => {

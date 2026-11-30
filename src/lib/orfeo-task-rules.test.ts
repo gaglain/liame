@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { matchOrfeoUser, matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoTaskTarget } from "./orfeo-task-rules";
+import { matchOrfeoUser, matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoPatchContentType, resolveOrfeoTaskTarget } from "./orfeo-task-rules";
 
 test("rattache par défaut à la structure quand elle existe", () => {
   expect(resolveOrfeoTaskTarget({ person: "101", structure: "202" })).toEqual({
@@ -37,6 +37,14 @@ test("reconnaît les types structure et contact d'Orfeo", () => {
   expect(normalizeOrfeoTaskTargetType("contact")).toBe("contact");
   expect(normalizeOrfeoTaskTargetType("entity")).toBe("contact");
   expect(normalizeOrfeoTaskTargetType("project")).toBe("other");
+});
+
+test("restaure content_type structure/contact lors d'un PATCH sur une tâche Orfeo", () => {
+  expect(resolveOrfeoPatchContentType("entity", "structure")).toBe("structure");
+  expect(resolveOrfeoPatchContentType("entity", "contact")).toBe("contact");
+  expect(resolveOrfeoPatchContentType(null, "structure")).toBe("structure");
+  expect(resolveOrfeoPatchContentType("structure", "contact")).toBe("structure");
+  expect(resolveOrfeoPatchContentType("project", null)).toBe("project");
 });
 
 test("filtre les tâches Orfeo sans tenir compte des accents ni de l'ordre des mots", () => {

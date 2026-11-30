@@ -178,12 +178,43 @@ export const sendBatchTaskEmails = createServerFn({ method: "POST" })
           .eq("user_id", userId).eq("provider", "orfeo").maybeSingle();
         if (conn) {
           const { callConnection } = await import("@/lib/integrations.functions");
+          const { resolveOrfeoPatchContentType } = await import("@/lib/orfeo-task-rules");
           const origin = new URL(conn.base_url).origin;
+          const { data: mirroredTasks } = await supabase
+            .from("orfeo_records")
+            .select("external_id, data")
+            .eq("user_id", userId).eq("resource", "task").in("external_id", orfeoIds);
+          const taskMap = new Map<string, Record<string, any>>();
+          const objIds = new Set<string>();
+          for (const row of (mirroredTasks ?? []) as { external_id: string; data: Record<string, any> }[]) {
+            taskMap.set(row.external_id, row.data ?? {});
+            if (row.data?.["object_id"] != null) objIds.add(String(row.data["object_id"]));
+          }
+          const targetKind = new Map<string, "structure" | "contact">();
+          if (objIds.size > 0) {
+            const { data: targetRows } = await supabase
+              .from("orfeo_records")
+              .select("resource, external_id")
+              .eq("user_id", userId).in("resource", ["structure", "person"]).in("external_id", [...objIds]);
+            for (const row of (targetRows ?? []) as { resource: string; external_id: string }[]) {
+              if (row.resource === "structure") targetKind.set(row.external_id, "structure");
+              else if (!targetKind.has(row.external_id)) targetKind.set(row.external_id, "contact");
+            }
+          }
           for (const taskId of orfeoIds) {
             try {
+              const cur = taskMap.get(taskId);
+              const patchBody: Record<string, unknown> = { done: true };
+              if (cur?.["object_id"] != null) {
+                patchBody["object_id"] = cur["object_id"];
+                patchBody["content_type"] = resolveOrfeoPatchContentType(
+                  cur["content_type"],
+                  targetKind.get(String(cur["object_id"])) ?? null,
+                );
+              }
               const res = await callConnection(conn, `${origin}/api/task/${taskId}/`, "token", undefined, {
                 method: "PATCH",
-                body: { done: true },
+                body: patchBody,
                 maxRetries: 4,
                 timeoutMs: 15000,
               });
@@ -193,7 +224,7 @@ export const sendBatchTaskEmails = createServerFn({ method: "POST" })
               await supabase.from("orfeo_records").upsert({
                 user_id: userId, connection_id: conn.id, resource: "task", external_id: ext,
                 label: String(updated?.["title"] ?? ext).slice(0, 180), data: updated, synced_at: new Date().toISOString(),
-              }, { onConflict: "user_id,connection_id,resource,external_id" });
+              }, { onConflict: "user_id,resource,external_id" });
               tasksCompleted += 1;
               completedTaskRefs.push({ source: "orfeo", id: taskId });
             } catch {

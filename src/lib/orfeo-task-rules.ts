@@ -22,6 +22,24 @@ export function normalizeOrfeoTaskTargetType(contentType: unknown): OrfeoTaskTar
   return "other";
 }
 
+/**
+ * Resolve the content_type to send when PATCHing an Orfeo task/note.
+ * Orfeo resets content_type to "entity" if omitted on PATCH, hiding the task from structure views.
+ */
+export function resolveOrfeoPatchContentType(
+  rawContentType: unknown,
+  resolvedKind: OrfeoTaskTarget | null,
+): string {
+  const raw = String(rawContentType ?? "").trim();
+  const lower = raw.toLowerCase();
+  if (lower === "structure") return "structure";
+  if (lower === "contact") return "contact";
+  if (!raw || lower === "entity" || lower === "person") {
+    return resolvedKind ?? (raw || "entity");
+  }
+  return raw;
+}
+
 function fold(s: string) {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
