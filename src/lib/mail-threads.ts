@@ -20,6 +20,17 @@ export function replySubject(subject: string | null | undefined): string {
   return base ? `Re: ${base}` : "Re:";
 }
 
+/** Builds a PostgREST OR filter that restricts mail_messages to a single contact/email. */
+export function buildContactMailFilter(contactId?: string, email?: string): string | null {
+  const parts: string[] = [];
+  if (contactId) parts.push(`contact_id.eq.${contactId}`);
+  const cleanEmail = email?.trim().toLowerCase().replace(/[,()*]/g, "");
+  if (cleanEmail) {
+    parts.push(`from_email.eq.${cleanEmail}`, `to_email.eq.${cleanEmail}`, `cc.ilike.*${cleanEmail}*`);
+  }
+  return parts.length ? parts.join(",") : null;
+}
+
 export type ThreadableItem = {
   key: string;
   dir: "in" | "out";

@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, ChevronDown, ChevronRight, Circle, Mail, Pencil, Plus, RefreshCw, Search, CheckSquare, Trash2, X } from "lucide-react";
 import { listTasks, listTeamMembers, createTask, setTaskDone, updateTask, deleteTask } from "@/lib/tasks.functions";
-import { getOrfeoSyncStatus, listOrfeoTasks, runOrfeoSync, setOrfeoTaskDone, updateOrfeoTask, deleteOrfeoTask } from "@/lib/orfeo.functions";
+import { getContactOrfeoActivity, getOrfeoSyncStatus, listOrfeoTasks, runOrfeoSync, setOrfeoTaskDone, updateOrfeoTask, deleteOrfeoTask } from "@/lib/orfeo.functions";
 import { classifyTaskDueDate, completedTasksForBatchEdit, formatTaskDueLabel, initialsOf, type TaskBucket, type UnifiedTask } from "@/lib/task-groups";
 import { TaskBatchEmailDialog } from "@/components/TaskBatchEmailDialog";
 import { TaskBatchEditDialog } from "@/components/TaskBatchEditDialog";
@@ -22,7 +22,7 @@ const INITIAL_PER_BUCKET = 6;
 export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean; contactId?: string; mine?: boolean; title?: string }) {
   const qc = useQueryClient();
   const fList = useServerFn(listTasks), fTeam = useServerFn(listTeamMembers), fCreate = useServerFn(createTask), fDone = useServerFn(setTaskDone), fUpd = useServerFn(updateTask), fDel = useServerFn(deleteTask);
-  const fOrfeoStatus = useServerFn(getOrfeoSyncStatus), fOrfeoList = useServerFn(listOrfeoTasks), fOrfeoDone = useServerFn(setOrfeoTaskDone), fOrfeoUpd = useServerFn(updateOrfeoTask), fOrfeoDel = useServerFn(deleteOrfeoTask), fOrfeoSync = useServerFn(runOrfeoSync);
+  const fOrfeoStatus = useServerFn(getOrfeoSyncStatus), fOrfeoList = useServerFn(listOrfeoTasks), fContactOrfeo = useServerFn(getContactOrfeoActivity), fOrfeoDone = useServerFn(setOrfeoTaskDone), fOrfeoUpd = useServerFn(updateOrfeoTask), fOrfeoDel = useServerFn(deleteOrfeoTask), fOrfeoSync = useServerFn(runOrfeoSync);
   const [edit, setEdit] = useState<{ id: string; subject: string; notes: string; dueAt: string; assignedTo: string } | null>(null);
   const [editOrfeo, setEditOrfeo] = useState<{ taskId: string; title: string; due: string } | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
@@ -53,11 +53,16 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
     queryFn: () => fOrfeoList({ data: { done: showDone, assignee: orfeoAssignee, search: search.trim() || undefined, limit: orfeoLimit } }),
     enabled: orfeoConnected,
   });
+  const { data: contactOrfeo } = useQuery({
+    queryKey: ["orfeo-activity", contactId],
+    queryFn: () => fContactOrfeo({ data: { contactId: contactId! } }),
+    enabled: Boolean(contactId),
+  });
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["tasks"] });
+    qc.invalidateQueries({ queryKey: ["orfeo-activity"] });
     if (orfeoConnected) {
       qc.invalidateQueries({ queryKey: ["orfeo-tasks"] });
-      qc.invalidateQueries({ queryKey: ["orfeo-activity"] });
     }
   };
   const add = useMutation({
@@ -127,9 +132,15 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
   const q = search.trim().toLowerCase();
   const liameShown = (showDone ? finished : todo).filter((t) => !q || `${t.subject} ${t.contact ?? ""} ${t.to ?? ""}`.toLowerCase().includes(q));
   const orfeoShown = orfeoConnected && source !== "liame" ? (orfeoData?.tasks ?? []) : [];
+  const contactOrfeoTasks = contactId && contactOrfeo?.linked ? (contactOrfeo.tasks ?? []) : [];
+  const contactOrfeoTodo = contactOrfeoTasks.filter((t) => !t.done);
+  const contactOrfeoDone = contactOrfeoTasks.filter((t) => t.done);
+  const contactOrfeoShown = (showDone ? contactOrfeoDone : contactOrfeoTodo).filter(
+    (t) => !q || `${t.title} ${t.assigned ?? ""} ${t.by ?? ""}`.toLowerCase().includes(q),
+  );
   const showLiame = source !== "orfeo";
-  const todoTotal = (showLiame ? todo.length : 0) + (orfeoConnected && source !== "liame" ? (orfeoData?.todoCount ?? 0) : 0);
-  const doneTotal = (showLiame ? finished.length : 0) + (orfeoConnected && source !== "liame" ? (orfeoData?.doneCount ?? 0) : 0);
+  const todoTotal = (showLiame ? todo.length : 0) + (orfeoConnected && source !== "liame" ? (orfeoData?.todoCount ?? 0) : 0) + contactOrfeoTodo.length;
+  const doneTotal = (showLiame ? finished.length : 0) + (orfeoConnected && source !== "liame" ? (orfeoData?.doneCount ?? 0) : 0) + contactOrfeoDone.length;
 
   const unified = useMemo<UnifiedTask[]>(() => {
     const out: UnifiedTask[] = [];
@@ -154,8 +165,18 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
         contactId: t.contactId ?? null, contactEmail: t.contactEmail ?? null,
       });
     }
+    for (const t of contactOrfeoShown) {
+      out.push({
+        key: `orfeo:${t.id}`, source: "orfeo", id: t.id, title: t.title, done: t.done,
+        dueDate: t.due_date ? String(t.due_date).slice(0, 10) : null, assignedName: t.assigned,
+        createdBy: t.by, canDelete: true,
+        ...(t.targetType === "structure" || t.targetType === "contact" ? { targetType: t.targetType } : {}),
+        structureName: null, contactName: null,
+        contactId: contactId ?? null, contactEmail: null,
+      });
+    }
     return out;
-  }, [showLiame, liameShown, orfeoShown, meId]);
+  }, [showLiame, liameShown, orfeoShown, contactOrfeoShown, contactId, meId]);
 
   const grouped = useMemo(() => {
     const map: Record<TaskBucket, UnifiedTask[]> = { overdue: [], today: [], week: [], later: [], none: [] };

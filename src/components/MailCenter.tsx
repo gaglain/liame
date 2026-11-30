@@ -386,6 +386,8 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
         onOpenChange={(o) => !o && setOpenThreadKey(null)}
         initialMessages={activeThread?.items ?? []}
         subject={activeThread?.baseSubject ?? ""}
+        {...(contactId ? { contactId } : {})}
+        {...(email ? { email } : {})}
         onReply={(target) => {
           setOpenThreadKey(null);
           setReplyDraft(target);

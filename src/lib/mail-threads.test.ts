@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  buildContactMailFilter,
   groupMessagesIntoThreads,
   normalizeSubject,
   replySubject,
@@ -66,4 +67,14 @@ test("splits plain-text French reply quotes", () => {
 test("strips HTML tags from snippet even when stored inside body_text", () => {
   const s = snippetFromBody('<p class="body">Bonjour Franck,&nbsp;voici les infos</p>', null);
   expect(s).toBe("Bonjour Franck, voici les infos");
+});
+
+test("builds a contact-scoped filter for threads on a contact page", () => {
+  expect(buildContactMailFilter("983b8b74-0c61-4cca-9d05-df556ecc57f9", "Christophe.Gueuret@reims.fr")).toBe(
+    "contact_id.eq.983b8b74-0c61-4cca-9d05-df556ecc57f9,from_email.eq.christophe.gueuret@reims.fr,to_email.eq.christophe.gueuret@reims.fr,cc.ilike.*christophe.gueuret@reims.fr*",
+  );
+  expect(buildContactMailFilter(undefined, "test@example.com")).toBe(
+    "from_email.eq.test@example.com,to_email.eq.test@example.com,cc.ilike.*test@example.com*",
+  );
+  expect(buildContactMailFilter(undefined, undefined)).toBe(null);
 });

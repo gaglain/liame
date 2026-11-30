@@ -139,6 +139,8 @@ export function MailThreadDialog({
   onOpenChange,
   initialMessages,
   subject,
+  contactId,
+  email,
   onReply,
   renderStatus,
   renderTrackReport,
@@ -148,6 +150,8 @@ export function MailThreadDialog({
   onOpenChange: (o: boolean) => void;
   initialMessages: ThreadMessage[];
   subject: string;
+  contactId?: string;
+  email?: string;
   onReply: (target: { to: string; subject: string }) => void;
   renderStatus: (m: ThreadMessage) => React.ReactNode;
   renderTrackReport: (t: ThreadTrack) => React.ReactNode;
@@ -157,8 +161,15 @@ export function MailThreadDialog({
   const canFetchFull = open && seed?.kind === "mail";
 
   const { data } = useQuery({
-    queryKey: ["mail-thread", subject, seed?.key],
-    queryFn: () => fetchThread({ data: { subject, ...(seed && !seed.key.startsWith("c-") ? { messageId: seed.key } : {}) } }),
+    queryKey: ["mail-thread", subject, seed?.key, contactId ?? "", email ?? ""],
+    queryFn: () => fetchThread({
+      data: {
+        subject,
+        ...(seed && !seed.key.startsWith("c-") ? { messageId: seed.key } : {}),
+        ...(contactId ? { contactId } : {}),
+        ...(email ? { email } : {}),
+      },
+    }),
     enabled: canFetchFull,
   });
 

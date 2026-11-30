@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { normalizeSubject, subjectThreadKey } from "@/lib/mail-threads";
+import { buildContactMailFilter, normalizeSubject, subjectThreadKey } from "@/lib/mail-threads";
 import { contactVars, renderPersonalizedText } from "@/lib/personalize";
 import { z } from "zod";
 
@@ -294,6 +294,8 @@ export const listMailThread = createServerFn({ method: "POST" })
     z.object({
       subject: z.string().max(400),
       messageId: z.string().uuid().optional(),
+      contactId: z.string().uuid().optional(),
+      email: z.string().max(255).optional(),
     }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -304,19 +306,24 @@ export const listMailThread = createServerFn({ method: "POST" })
 
     const base = normalizeSubject(data.subject);
     const targetKey = subjectThreadKey(data.subject);
+    const contactFilter = buildContactMailFilter(data.contactId, data.email);
     if (!targetKey) {
       if (!data.messageId) return { rows: [] as MailRow[] };
-      const { data: rows, error } = await supabase.from("mail_messages").select(cols).eq("user_id", userId).eq("id", data.messageId).returns<MailRow[]>();
+      let singleQ = supabase.from("mail_messages").select(cols).eq("user_id", userId).eq("id", data.messageId);
+      if (contactFilter) singleQ = singleQ.or(contactFilter);
+      const { data: rows, error } = await singleQ.returns<MailRow[]>();
       if (error) throw new Error(error.message);
       return { rows: rows ?? [] };
     }
 
     const escaped = base.replace(/[\\%_]/g, (m) => `\\${m}`);
-    const { data: rows, error } = await supabase
+    let threadQ = supabase
       .from("mail_messages")
       .select(cols)
       .eq("user_id", userId)
-      .ilike("subject", `%${escaped}%`)
+      .ilike("subject", `%${escaped}%`);
+    if (contactFilter) threadQ = threadQ.or(contactFilter);
+    const { data: rows, error } = await threadQ
       .order("created_at", { ascending: true })
       .limit(100)
       .returns<MailRow[]>();
