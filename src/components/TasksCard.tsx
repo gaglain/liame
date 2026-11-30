@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, ChevronDown, ChevronRight, Circle, Mail, Pencil, Plus, RefreshCw, Search, CheckSquare, Trash2, X } from "lucide-react";
 import { listTasks, listTeamMembers, createTask, setTaskDone, updateTask, deleteTask } from "@/lib/tasks.functions";
 import { getOrfeoSyncStatus, listOrfeoTasks, runOrfeoSync, setOrfeoTaskDone, updateOrfeoTask, deleteOrfeoTask } from "@/lib/orfeo.functions";
-import { classifyTaskDueDate, formatTaskDueLabel, initialsOf, type TaskBucket, type UnifiedTask } from "@/lib/task-groups";
+import { classifyTaskDueDate, completedTasksForBatchEdit, formatTaskDueLabel, initialsOf, type TaskBucket, type UnifiedTask } from "@/lib/task-groups";
 import { TaskBatchEmailDialog } from "@/components/TaskBatchEmailDialog";
 import { TaskBatchEditDialog } from "@/components/TaskBatchEditDialog";
 
@@ -505,7 +505,15 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
         open={batchEmailOpen}
         onOpenChange={setBatchEmailOpen}
         tasks={selectedTasks}
-        onSent={() => { setSelectedKeys(new Set()); setSelectMode(false); }}
+        onSent={(completedRefs) => {
+          setSelectedKeys(new Set());
+          setSelectMode(false);
+          const completedTasks = completedTasksForBatchEdit(selectedTasks, completedRefs);
+          if (completedTasks.length > 0) {
+            setBatchEditTasks(completedTasks);
+            setBatchEditOpen(true);
+          }
+        }}
       />
       <TaskBatchEditDialog
         fr={fr}

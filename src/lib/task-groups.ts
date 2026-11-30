@@ -129,6 +129,16 @@ export function resolveBatchRecipients(tasks: UnifiedTask[]): {
   return { recipients: [...byEmail.values()], missingEmailTasks };
 }
 
+export type TaskReference = Pick<UnifiedTask, "source" | "id">;
+
+/** Return only tasks actually completed by a batch send, ready for the follow-up edit dialog. */
+export function completedTasksForBatchEdit(tasks: UnifiedTask[], completedRefs: TaskReference[]): UnifiedTask[] {
+  const completedKeys = new Set(completedRefs.map((ref) => `${ref.source}:${ref.id}`));
+  return tasks
+    .filter((task) => completedKeys.has(`${task.source}:${task.id}`))
+    .map((task) => ({ ...task, done: true }));
+}
+
 export type BatchTaskEditInput = {
   title: string;
   dateMode: "keep" | "set" | "clear";

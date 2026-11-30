@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { applyBatchTaskEdit, classifyTaskDueDate, formatTaskDueLabel, resolveBatchRecipients, type UnifiedTask } from "./task-groups";
+import { applyBatchTaskEdit, classifyTaskDueDate, completedTasksForBatchEdit, formatTaskDueLabel, resolveBatchRecipients, type UnifiedTask } from "./task-groups";
 
 // Friday Nov 27, 2026
 const now = new Date(2026, 10, 27, 15, 0, 0);
@@ -59,6 +59,21 @@ const editableTask: UnifiedTask = {
   contactId: "contact-1",
   contactEmail: "alice@example.com",
 };
+
+test("seven tasks completed by a batch email are all proposed for follow-up editing", () => {
+  const tasks = Array.from({ length: 7 }, (_, index): UnifiedTask => ({
+    ...editableTask,
+    key: `orfeo:${index + 1}`,
+    id: String(index + 1),
+    title: `Relance ${index + 1}`,
+    done: false,
+  }));
+  const completedRefs = tasks.map(({ source, id }) => ({ source, id }));
+  const result = completedTasksForBatchEdit(tasks, completedRefs);
+  expect(result.length).toBe(7);
+  expect(result.map((task) => task.id)).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+  expect(result.every((task) => task.done)).toBe(true);
+});
 
 test("batch edit keeps each title, due date and completed status when no change is requested", () => {
   const result = applyBatchTaskEdit(editableTask, { title: "  ", dateMode: "keep", dueDate: "" });

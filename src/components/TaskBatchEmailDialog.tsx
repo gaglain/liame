@@ -14,7 +14,7 @@ import { buildSignature } from "@/lib/signature";
 import { getMailboxes } from "@/lib/mailboxes.functions";
 import { listQuickTemplates } from "@/lib/quick-templates.functions";
 import { sendBatchTaskEmails } from "@/lib/mail.functions";
-import { resolveBatchRecipients, type UnifiedTask } from "@/lib/task-groups";
+import { resolveBatchRecipients, type TaskReference, type UnifiedTask } from "@/lib/task-groups";
 
 export function TaskBatchEmailDialog({
   fr,
@@ -27,7 +27,7 @@ export function TaskBatchEmailDialog({
   open: boolean;
   onOpenChange: (o: boolean) => void;
   tasks: UnifiedTask[];
-  onSent: () => void;
+  onSent: (completedTaskRefs: TaskReference[]) => void;
 }) {
   const qc = useQueryClient();
   const fetchMailboxes = useServerFn(getMailboxes);
@@ -110,7 +110,7 @@ export function TaskBatchEmailDialog({
       setFiles([]);
       setTplId("");
       setEditorKey((k) => k + 1);
-      onSent();
+      onSent(res.completedTaskRefs);
       onOpenChange(false);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Erreur d'envoi"),

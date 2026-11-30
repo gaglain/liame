@@ -160,12 +160,16 @@ export const sendBatchTaskEmails = createServerFn({ method: "POST" })
     }
 
     let tasksCompleted = 0;
+    const completedTaskRefs: { source: "liame" | "orfeo"; id: string }[] = [];
     if (data.markTasksDone && tasksToComplete.length > 0) {
       const liameIds = [...new Set(tasksToComplete.filter((t) => t.source === "liame").map((t) => t.id))];
       const orfeoIds = [...new Set(tasksToComplete.filter((t) => t.source === "orfeo" && /^\d+$/.test(t.id)).map((t) => t.id))];
       if (liameIds.length > 0) {
         const { error: lErr } = await supabase.from("activities").update({ done: true }).in("id", liameIds);
-        if (!lErr) tasksCompleted += liameIds.length;
+        if (!lErr) {
+          tasksCompleted += liameIds.length;
+          completedTaskRefs.push(...liameIds.map((id) => ({ source: "liame" as const, id })));
+        }
       }
       if (orfeoIds.length > 0) {
         const { data: conn } = await supabase
@@ -191,6 +195,7 @@ export const sendBatchTaskEmails = createServerFn({ method: "POST" })
                 label: String(updated?.["title"] ?? ext).slice(0, 180), data: updated, synced_at: new Date().toISOString(),
               }, { onConflict: "user_id,connection_id,resource,external_id" });
               tasksCompleted += 1;
+              completedTaskRefs.push({ source: "orfeo", id: taskId });
             } catch {
               // Keep sending summary intact even if one upstream task update fails
             }
@@ -199,7 +204,7 @@ export const sendBatchTaskEmails = createServerFn({ method: "POST" })
       }
     }
 
-    return { sent, failed, tasksCompleted };
+    return { sent, failed, tasksCompleted, completedTaskRefs };
   });
 
 export const listMailMessages = createServerFn({ method: "POST" })
