@@ -129,6 +129,21 @@ export function resolveBatchRecipients(tasks: UnifiedTask[]): {
   return { recipients: [...byEmail.values()], missingEmailTasks };
 }
 
+export type BatchTaskEditInput = {
+  title: string;
+  dateMode: "keep" | "set" | "clear";
+  dueDate: string;
+};
+
+/** Apply only requested batch changes; completion and all other task fields stay untouched. */
+export function applyBatchTaskEdit(task: UnifiedTask, input: BatchTaskEditInput): UnifiedTask {
+  return {
+    ...task,
+    title: input.title.trim() || task.title,
+    dueDate: input.dateMode === "keep" ? task.dueDate : input.dateMode === "clear" ? null : input.dueDate,
+  };
+}
+
 export function initialsOf(name: string | null | undefined): string {
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "?";

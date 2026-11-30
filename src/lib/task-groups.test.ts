@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { classifyTaskDueDate, formatTaskDueLabel, resolveBatchRecipients, type UnifiedTask } from "./task-groups";
+import { applyBatchTaskEdit, classifyTaskDueDate, formatTaskDueLabel, resolveBatchRecipients, type UnifiedTask } from "./task-groups";
 
 // Friday Nov 27, 2026
 const now = new Date(2026, 10, 27, 15, 0, 0);
@@ -42,4 +42,43 @@ test("deduplicates batch email recipients while separating tasks without email",
   expect(res.recipients[1]?.email).toBe("thomas@example.com");
   expect(res.recipients[1]?.taskKeys).toEqual(["orfeo:3"]);
   expect(res.missingEmailTasks.map((t) => t.id)).toEqual(["4"]);
+});
+
+const editableTask: UnifiedTask = {
+  key: "orfeo:42",
+  source: "orfeo",
+  id: "42",
+  title: "Relance 3",
+  done: true,
+  dueDate: "2026-11-30",
+  assignedName: "Laurent",
+  createdBy: "Laurent",
+  canDelete: true,
+  structureName: "Festival au village",
+  contactName: "Alice",
+  contactId: "contact-1",
+  contactEmail: "alice@example.com",
+};
+
+test("batch edit keeps each title, due date and completed status when no change is requested", () => {
+  const result = applyBatchTaskEdit(editableTask, { title: "  ", dateMode: "keep", dueDate: "" });
+  expect(result.title).toBe("Relance 3");
+  expect(result.dueDate).toBe("2026-11-30");
+  expect(result.done).toBe(true);
+});
+
+test("batch edit applies a common title without reopening a completed task", () => {
+  const result = applyBatchTaskEdit(editableTask, { title: "Relance 4", dateMode: "keep", dueDate: "" });
+  expect(result.title).toBe("Relance 4");
+  expect(result.done).toBe(true);
+});
+
+test("batch edit sets the requested next due date", () => {
+  const result = applyBatchTaskEdit(editableTask, { title: "", dateMode: "set", dueDate: "2026-12-15" });
+  expect(result.dueDate).toBe("2026-12-15");
+});
+
+test("batch edit can remove the due date", () => {
+  const result = applyBatchTaskEdit(editableTask, { title: "", dateMode: "clear", dueDate: "" });
+  expect(result.dueDate === null).toBe(true);
 });

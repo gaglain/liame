@@ -13,6 +13,7 @@ import { listTasks, listTeamMembers, createTask, setTaskDone, updateTask, delete
 import { getOrfeoSyncStatus, listOrfeoTasks, runOrfeoSync, setOrfeoTaskDone, updateOrfeoTask, deleteOrfeoTask } from "@/lib/orfeo.functions";
 import { classifyTaskDueDate, formatTaskDueLabel, initialsOf, type TaskBucket, type UnifiedTask } from "@/lib/task-groups";
 import { TaskBatchEmailDialog } from "@/components/TaskBatchEmailDialog";
+import { TaskBatchEditDialog } from "@/components/TaskBatchEditDialog";
 
 type TaskSource = "all" | "liame" | "orfeo";
 const BUCKETS: TaskBucket[] = ["overdue", "today", "week", "later", "none"];
@@ -32,6 +33,8 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
   const [selectMode, setSelectMode] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [batchEmailOpen, setBatchEmailOpen] = useState(false);
+  const [batchEditOpen, setBatchEditOpen] = useState(false);
+  const [batchEditTasks, setBatchEditTasks] = useState<UnifiedTask[]>([]);
   const [collapsed, setCollapsed] = useState<Record<TaskBucket, boolean>>({ overdue: false, today: false, week: false, later: false, none: false });
   const [bucketLimits, setBucketLimits] = useState<Record<TaskBucket, number>>({ overdue: INITIAL_PER_BUCKET, today: INITIAL_PER_BUCKET, week: INITIAL_PER_BUCKET, later: INITIAL_PER_BUCKET, none: INITIAL_PER_BUCKET });
   const [orfeoLimit, setOrfeoLimit] = useState(150);
@@ -83,12 +86,17 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
         if (item.source === "liame") await fDone({ data: { id: item.id, done: !showDone } });
         else await fOrfeoDone({ data: { taskId: item.id, done: !showDone } });
       }
-      return items.length;
+      return items;
     },
-    onSuccess: (count) => {
+    onSuccess: (items) => {
       setSelectedKeys(new Set());
+      setSelectMode(false);
       refresh();
-      toast.success(fr ? `${count} tâche(s) mise(s) à jour` : `${count} task(s) updated`);
+      toast.success(fr ? `${items.length} tâche(s) mise(s) à jour` : `${items.length} task(s) updated`);
+      if (!showDone && items.length > 0) {
+        setBatchEditTasks(items.map((item) => ({ ...item, done: true })));
+        setBatchEditOpen(true);
+      }
     },
     onError: (e) => toast.error((e as Error).message),
   });
@@ -394,6 +402,15 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
               <Mail className="mr-1.5 h-4 w-4" />
               {fr ? "Envoyer un email par lot" : "Batch email"}
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={selectedTasks.length === 0}
+              onClick={() => { setBatchEditTasks(selectedTasks); setBatchEditOpen(true); }}
+            >
+              <Pencil className="mr-1.5 h-4 w-4" />
+              {fr ? "Modifier en lot" : "Batch edit"}
+            </Button>
             <Button size="sm" variant="outline" disabled={selectedTasks.length === 0 || batchDone.isPending} onClick={() => batchDone.mutate(selectedTasks)}>
               <CheckCircle2 className="mr-1.5 h-4 w-4" />
               {showDone ? (fr ? "Rouvrir" : "Reopen") : (fr ? "Marquer effectuées" : "Mark done")}
@@ -489,6 +506,14 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
         onOpenChange={setBatchEmailOpen}
         tasks={selectedTasks}
         onSent={() => { setSelectedKeys(new Set()); setSelectMode(false); }}
+      />
+      <TaskBatchEditDialog
+        fr={fr}
+        open={batchEditOpen}
+        onOpenChange={setBatchEditOpen}
+        tasks={batchEditTasks}
+        fallbackAssigneeId={meId}
+        onSaved={() => { setSelectedKeys(new Set()); setSelectMode(false); refresh(); }}
       />
     </section>
   );
