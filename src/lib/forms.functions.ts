@@ -34,8 +34,8 @@ export const saveForm = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const row = {
-      title: data.title, description: data.description, fields: data.fields as unknown as Json,
-      settings: data.settings as unknown as Json, is_published: data.isPublished, updated_at: new Date().toISOString(),
+      title: data.title, description: data.description, fields: data.fields as unknown as NonNullable<Json>,
+      settings: data.settings as unknown as NonNullable<Json>, is_published: data.isPublished, updated_at: new Date().toISOString(),
     };
     if (data.id) {
       const { error } = await supabase.from("forms").update(row).eq("id", data.id).eq("user_id", userId);
