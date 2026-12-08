@@ -281,6 +281,13 @@
       "when": 1795598933423,
       "tag": "0039_crm_orfeo_creation_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796720678976,
+      "tag": "0040_pause_idle_managed_schedules",
+      "breakpoints": true
     }
   ]
 }

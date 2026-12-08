@@ -76,7 +76,7 @@ export async function syncOrfeoConnection(supabase: any, conn: Connection & { id
     }
   }
   let imported = 0;
-  try { imported = (await importOrfeoContacts(supabase, conn.user_id, conn.id, conn, "Orfeo (nouveaux)")).imported; }
+  try { imported = (await importOrfeoContacts(supabase, conn.user_id, conn.id, conn, "Orfeo (nouveaux)", { enrich: false })).imported; }
   catch (e) { errors.push(`contacts: ${(e as Error).message}`); }
   try { await enrichFromOrfeo(supabase, conn.user_id, conn.id, null); } catch (e) { errors.push(`crm: ${(e as Error).message}`); }
   await supabase.from("api_connections").update({
@@ -140,7 +140,7 @@ export async function quickSyncOrfeoConnection(supabase: any, conn: Connection &
   const changed = QUICK_FILTERED.some((r) => (counts[r] ?? 0) > 0);
   let imported = 0;
   if (changed) {
-    try { imported = (await importOrfeoContacts(supabase, conn.user_id, conn.id, conn, "Orfeo (nouveaux)")).imported; } catch (e) { errors.push(`contacts: ${(e as Error).message}`); }
+    try { imported = (await importOrfeoContacts(supabase, conn.user_id, conn.id, conn, "Orfeo (nouveaux)", { enrich: false })).imported; } catch (e) { errors.push(`contacts: ${(e as Error).message}`); }
     try { await enrichFromOrfeo(supabase, conn.user_id, conn.id, null); } catch (e) { errors.push(`crm: ${(e as Error).message}`); }
   }
   await supabase.from("api_connections").update({ quick_sync_mark: newMark, quick_sync_at: new Date().toISOString() }).eq("id", conn.id);

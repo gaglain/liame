@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
-/** Scheduled job (every 5 min): pulls only recent Orfeo changes. */
+/** Scheduled job (every 30 min during weekday working hours): pulls recent Orfeo changes. */
 export const Route = createFileRoute("/api/public/cron/sync-orfeo-quick")({
   server: {
     handlers: {

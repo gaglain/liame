@@ -7,6 +7,7 @@
  * - Creates real CRM tasks + notifications for manual call / LinkedIn / SMS / task steps
  */
 import { hardBouncedAddresses } from "@/lib/bounced-addresses";
+import { hasRunnableSequenceWork } from "@/lib/idle-work-rules";
 import { contactVars, renderPersonalizedText } from "@/lib/personalize";
 import { injectTracking, sendOne, trackingBaseUrl } from "@/lib/send-engine.server";
 import {
@@ -86,7 +87,7 @@ export async function runDueSequences(options: { userId?: string; max?: number }
     hardBouncedAddresses(supabaseAdmin, userIds),
   ]);
 
-  if (!enrollments || enrollments.length === 0) {
+  if (!enrollments || !hasRunnableSequenceWork(activeSeqs.length, enrollments.length)) {
     return { emailsSent: 0, tasksCreated: 0, stopped: 0, failed: 0 };
   }
 

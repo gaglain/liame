@@ -8,6 +8,7 @@ import { PUBLIC_SITE_URL } from "@/lib/public-url";
  */
 import { decryptSecret } from "@/lib/mailboxCrypto.server";
 import { hardBouncedAddresses } from "@/lib/bounced-addresses";
+import { hasPendingEmailWork } from "@/lib/idle-work-rules";
 import { contactVars, renderPersonalizedText } from "@/lib/personalize";
 
 type Mailbox = {
@@ -259,7 +260,7 @@ export async function dispatchDueEmails(options: { userId?: string; max?: number
 
   const { data: due, error } = await query;
   if (error) throw new Error(error.message);
-  if (!due || due.length === 0) return { sent: 0, failed: 0, skipped: 0 };
+  if (!hasPendingEmailWork(due?.length ?? 0)) return { sent: 0, failed: 0, skipped: 0 };
 
   // Addresses that already hard-bounced are dropped before the provider is called.
   const bounced = await hardBouncedAddresses(supabaseAdmin, [...new Set(due.map((r) => r.user_id))]);

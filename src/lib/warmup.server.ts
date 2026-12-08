@@ -3,6 +3,7 @@
  * Sends short, natural French check-in emails with progressive daily ramp-up
  * and optional automatic replies from another connected mailbox.
  */
+import { hasEnabledWarmupWork } from "@/lib/idle-work-rules";
 import { resolveSpintax } from "@/lib/personalize";
 import { sendOne } from "@/lib/send-engine.server";
 import { dailyAllowanceForDay } from "@/lib/sequence-rules";
@@ -49,7 +50,7 @@ export async function runWarmupCycle(options: { userId?: string; maxPerMailbox?:
 
   const { data: plans, error } = await planQuery;
   if (error) throw new Error(error.message);
-  if (!plans || plans.length === 0) return { sent: 0, replied: 0, failed: 0, skipped: 0 };
+  if (!hasEnabledWarmupWork(plans?.length ?? 0)) return { sent: 0, replied: 0, failed: 0, skipped: 0 };
 
   const userIds = [...new Set(plans.map((p) => p.user_id))];
   const { data: mailboxes } = await supabaseAdmin

@@ -12,3 +12,10 @@
 - [x] Échauffement entre boîtes connectées (`src/lib/warmup.server.ts`, `src/lib/warmup.functions.ts`, `src/components/WarmupCard.tsx`) + cron `/api/public/cron/run-warmup` + intégration dans Délivrabilité
 - [x] Interface Séquences enrichie (`src/routes/_authenticated/sequences.tsx` + composants modulaires) : réglages intelligents, inscription de contacts/listes, aperçu spintax, assignation tâches, exécution manuelle
 - [x] Vérification complète : build, tests unitaires, vérifications Playwright sur Séquences et Délivrabilité, mise à jour AGENTS.md et commit Git
+
+## Réduction des réveils de la base
+- [x] Relever les planifications et mesurer les files d'attente et le volume Orfeo.
+- [x] Désactiver automatiquement séquences et échauffement lorsqu'ils sont vides, puis les réactiver dès qu'un travail arrive ; vérifier que l'envoi n'a aucune planification active.
+- [x] Espacer Orfeo rapide aux heures ouvrées, passer la synchro complète à une fois par nuit et conserver la synchro manuelle.
+- [x] Supprimer les relectures d'enrichissement Orfeo en doublon.
+- [x] Vérifier les nouvelles cadences, les déclencheurs et les tests, puis committer.

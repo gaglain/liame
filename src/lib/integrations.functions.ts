@@ -394,6 +394,7 @@ export async function importOrfeoContacts(
   connectionId: string,
   connection: Connection,
   listName?: string,
+  options: { enrich?: boolean } = {},
 ) {
   const [people, mails] = await Promise.all([
     orfeoAll(connection, "/api/contact/?page_size=1000"),
@@ -469,7 +470,9 @@ export async function importOrfeoContacts(
     .eq("user_id", userId);
 
   let enriched = 0;
-  try { enriched = (await enrichFromOrfeo(supabase, userId, connectionId, connection)).updated; } catch { /* optional */ }
+  if (options.enrich !== false) {
+    try { enriched = (await enrichFromOrfeo(supabase, userId, connectionId, connection)).updated; } catch { /* optional */ }
+  }
   return { imported: fresh.length, skipped: all.length - fresh.length, listId, enriched };
 }
 
