@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { resolveMailTarget } from "@/lib/mail.functions";
 import { Bell } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,6 +12,21 @@ type Notif = { id: string; title: string; body: string | null; link: string | nu
 
 export function NotificationBell({ fr }: { fr: boolean }) {
   const [items, setItems] = useState<Notif[]>([]);
+  const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const resolveTarget = useServerFn(resolveMailTarget);
+  const mailEmail = (n: Notif) => (n.link && n.link.startsWith("/contact/") ? null : /[\w.+-]+@[\w-]+(\.[\w-]+)+/.exec(n.title)?.[0] ?? null);
+  const openMailNotif = async (n: Notif, email: string) => {
+    setOpen(false);
+    try {
+      const r = await resolveTarget({ data: { email } });
+      if (r.contactId) {
+        navigate({ to: "/contact/$id", params: { id: r.contactId }, search: r.messageId ? { mail: r.messageId } : {} });
+        return;
+      }
+    } catch { /* fall back */ }
+    navigate({ to: (n.link ?? "/inbox") as "/inbox" });
+  };
 
   useEffect(() => {
     let active = true;
@@ -43,7 +60,7 @@ export function NotificationBell({ fr }: { fr: boolean }) {
   };
 
   return (
-    <Popover onOpenChange={(o) => o && markAll()}>
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) void markAll(); }}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" className="relative" aria-label="Notifications">
           <Bell className="h-4 w-4" />
@@ -62,15 +79,18 @@ export function NotificationBell({ fr }: { fr: boolean }) {
               {fr ? "Vous serez prévenu dès qu'un contact ouvre un email." : "You'll be notified when a contact opens an email."}
             </p>
           )}
-          {items.map((n) => (
-            <Link key={n.id} to={(n.link ?? "/contacts-tracking") as "/contacts-tracking"} className="block border-b border-border px-3 py-2 hover:bg-muted">
+          {items.map((n) => {
+            const em = mailEmail(n);
+            return (
+            <Link key={n.id} to={(n.link ?? "/contacts-tracking") as "/contacts-tracking"} onClick={(e) => { if (em) { e.preventDefault(); void openMailNotif(n, em); } else setOpen(false); }} className="block border-b border-border px-3 py-2 hover:bg-muted">
               <p className="text-sm">{n.title}</p>
               <p className="truncate text-xs text-muted-foreground">
                 {n.body ? `${n.body} · ` : ""}
                 {new Date(n.created_at).toLocaleString(fr ? "fr" : "en")}
               </p>
             </Link>
-          ))}
+            );
+          })}
         </div>
       </PopoverContent>
     </Popover>

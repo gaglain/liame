@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { listMailMessages, sendContactEmail } from "@/lib/mail.functions";
+import { listMailMessages, resolveMailTarget, sendContactEmail } from "@/lib/mail.functions";
+import { useNavigate } from "@tanstack/react-router";
 import { searchCrmContacts } from "@/lib/crm.functions";
 import { listQuickTemplates, saveQuickTemplate } from "@/lib/quick-templates.functions";
 import { ClassicEditor } from "@/components/email/ClassicEditor";
@@ -273,7 +274,10 @@ function StatusBadges({ fr, item }: { fr: boolean; item: { status: string; track
   );
 }
 
-export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: boolean; contactId?: string; email?: string; title?: string; suggestions?: Suggestion[] }) {
+export function MailCenter({ fr, contactId, email, title, suggestions, openMessageId }: { fr: boolean; contactId?: string; email?: string; title?: string; suggestions?: Suggestion[]; openMessageId?: string }) {
+  const navigate = useNavigate();
+  const resolveTarget = useServerFn(resolveMailTarget);
+  const [autoOpened, setAutoOpened] = useState<string | null>(null);
   const list = useServerFn(listMailMessages);
   const [raw, setRaw] = useState("");
   const [q, setQ] = useState("");
@@ -305,6 +309,24 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
   ].sort((a, b) => b.date.localeCompare(a.date));
   const threads = groupMessagesIntoThreads(items);
   const activeThread = threads.find((t) => t.threadKey === openThreadKey);
+  useEffect(() => {
+    if (!openMessageId || autoOpened === openMessageId) return;
+    const t = threads.find((th) => th.items.some((m) => m.key === openMessageId));
+    if (t) { setAutoOpened(openMessageId); setOpenThreadKey(t.threadKey); }
+  }, [openMessageId, autoOpened, threads]);
+  const openThread = async (t: (typeof threads)[number]) => {
+    if (contactId) { setOpenThreadKey(t.threadKey); return; }
+    const mail = t.items.find((m) => m.kind === "mail" && m.dir === "in") ?? t.items.find((m) => m.kind === "mail");
+    try {
+      const r = mail ? await resolveTarget({ data: { messageId: mail.key } }) : await resolveTarget({ data: { email: t.latest.who } });
+      if (r.contactId) {
+        const target = r.messageId ?? mail?.key;
+        navigate({ to: "/contact/$id", params: { id: r.contactId }, search: target ? { mail: target } : {} });
+        return;
+      }
+    } catch { /* fall back to the dialog */ }
+    setOpenThreadKey(t.threadKey);
+  };
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.pageSize ?? 50)));
 
   return (
@@ -343,7 +365,7 @@ export function MailCenter({ fr, contactId, email, title, suggestions }: { fr: b
               const participantText = t.participants.slice(0, 2).join(", ") + (t.participants.length > 2 ? ` +${t.participants.length - 2}` : "");
               return (
                 <li key={t.threadKey}>
-                  <button className="flex w-full items-start gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50" onClick={() => setOpenThreadKey(t.threadKey)}>
+                  <button className="flex w-full items-start gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50" onClick={() => void openThread(t)}>
                     {i.kind === "campaign" ? <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                       : i.dir === "in" ? <ArrowDownLeft className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                       : <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}

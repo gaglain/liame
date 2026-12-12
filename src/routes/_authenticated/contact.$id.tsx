@@ -31,6 +31,8 @@ export const Route = createFileRoute("/_authenticated/contact/$id")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>): { mail?: string } =>
+    typeof search["mail"] === "string" && search["mail"] ? { mail: search["mail"] } : {},
   component: ContactPage,
 });
 
@@ -45,6 +47,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 
 function ContactPage() {
   const { id } = Route.useParams();
+  const { mail: openMail } = Route.useSearch();
   const { locale } = useI18n();
   const fr = locale === "fr";
   const qc = useQueryClient();
@@ -192,7 +195,7 @@ function ContactPage() {
         </Card>
       </div>
 
-      <MailCenter fr={fr} contactId={c.id} email={c.email} title={fr ? "Emails avec ce contact" : "Emails with this contact"}
+      <MailCenter fr={fr} {...(openMail ? { openMessageId: openMail } : {})} contactId={c.id} email={c.email} title={fr ? "Emails avec ce contact" : "Emails with this contact"}
         suggestions={data.colleagues.filter((p) => p.id !== c.id).map((p) => ({ email: p.email, name: [p.first_name, p.last_name].filter(Boolean).join(" ") || p.email }))} />
 
       <TasksCard fr={fr} contactId={c.id} />

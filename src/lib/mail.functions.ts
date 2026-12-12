@@ -332,3 +332,35 @@ export const listMailThread = createServerFn({ method: "POST" })
     const matched = (rows ?? []).filter((r) => subjectThreadKey(r.subject) === targetKey);
     return { rows: matched };
   });
+
+/** Finds the contact card (and message) to open when an email or a notification is clicked. */
+export const resolveMailTarget = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ messageId: z.string().uuid().optional(), email: z.string().trim().max(255).optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    let messageId: string | null = null;
+    let contactId: string | null = null;
+    let email = data.email?.toLowerCase() ?? "";
+    if (data.messageId) {
+      const { data: m } = await supabase.from("mail_messages").select("id, contact_id, direction, from_email, to_email")
+        .eq("user_id", userId).eq("id", data.messageId).maybeSingle();
+      if (m) {
+        messageId = m.id;
+        contactId = m.contact_id;
+        email = (m.direction === "in" ? m.from_email : m.to_email)?.toLowerCase() ?? "";
+      }
+    } else if (email) {
+      const { data: m } = await supabase.from("mail_messages").select("id, contact_id")
+        .eq("user_id", userId).eq("direction", "in").eq("from_email", email)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (m) { messageId = m.id; contactId = m.contact_id; }
+    }
+    if (!contactId && email) {
+      const { data: c } = await supabase.from("contacts").select("id").eq("user_id", userId).eq("email", email).limit(1).maybeSingle();
+      contactId = c?.id ?? null;
+    }
+    return { contactId, messageId };
+  });
