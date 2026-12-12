@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-type Notif = { id: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string };
+type Notif = { id: string; kind?: string | null; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string };
 
 export function NotificationBell({ fr }: { fr: boolean }) {
   const [items, setItems] = useState<Notif[]>([]);
@@ -19,7 +19,7 @@ export function NotificationBell({ fr }: { fr: boolean }) {
   const openMailNotif = async (n: Notif, email: string) => {
     setOpen(false);
     try {
-      const r = await resolveTarget({ data: { email } });
+      const r = await resolveTarget({ data: { email, ...(n.kind ? { kind: n.kind } : {}) } });
       if (r.contactId) {
         navigate({ to: "/contact/$id", params: { id: r.contactId }, search: r.messageId ? { mail: r.messageId } : {} });
         return;
@@ -32,7 +32,7 @@ export function NotificationBell({ fr }: { fr: boolean }) {
     let active = true;
     supabase
       .from("notifications")
-      .select("id, title, body, link, read_at, created_at")
+      .select("id, kind, title, body, link, read_at, created_at")
       .order("created_at", { ascending: false })
       .limit(30)
       .then(({ data }) => active && setItems(data ?? []));

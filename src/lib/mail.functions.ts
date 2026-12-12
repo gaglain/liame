@@ -337,7 +337,7 @@ export const listMailThread = createServerFn({ method: "POST" })
 export const resolveMailTarget = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ messageId: z.string().uuid().optional(), email: z.string().trim().max(255).optional() }).parse(input ?? {}),
+    z.object({ messageId: z.string().uuid().optional(), email: z.string().trim().max(255).optional(), kind: z.string().max(40).optional() }).parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -353,9 +353,10 @@ export const resolveMailTarget = createServerFn({ method: "POST" })
         email = (m.direction === "in" ? m.from_email : m.to_email)?.toLowerCase() ?? "";
       }
     } else if (email) {
-      const { data: m } = await supabase.from("mail_messages").select("id, contact_id")
-        .eq("user_id", userId).eq("direction", "in").eq("from_email", email)
-        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const outbound = data.kind === "open" || data.kind === "click";
+      let mq = supabase.from("mail_messages").select("id, contact_id").eq("user_id", userId);
+      mq = outbound ? mq.eq("direction", "out").eq("to_email", email).not(data.kind === "click" ? "clicked_at" : "opened_at", "is", null) : mq.eq("direction", "in").eq("from_email", email);
+      const { data: m } = await mq.order(outbound ? (data.kind === "click" ? "clicked_at" : "opened_at") : "created_at", { ascending: false }).limit(1).maybeSingle();
       if (m) { messageId = m.id; contactId = m.contact_id; }
     }
     if (!contactId && email) {
