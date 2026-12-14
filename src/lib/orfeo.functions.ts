@@ -350,6 +350,50 @@ export const addOrfeoTask = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Create one distinct Orfeo task per selected contact and keep each mirrored row in sync. */
+export const addOrfeoTasksBatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    contactIds: z.array(z.string().uuid()).min(1),
+    title: z.string().trim().min(1).max(220),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    target: z.enum(["structure", "contact"]).default("structure"),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const contactIds = [...new Set(data.contactIds)];
+    const contacts: { id: string; email: string; custom_fields: unknown }[] = [];
+    for (let from = 0; from < contactIds.length; from += 200) {
+      const { data: rows, error } = await supabase.from("contacts").select("id, email, custom_fields")
+        .eq("user_id", userId).in("id", contactIds.slice(from, from + 200));
+      if (error) throw new Error(error.message);
+      contacts.push(...(rows ?? []));
+    }
+    const byId = new Map(contacts.map((contact) => [contact.id, contact]));
+    const conn = await orfeoConn(supabase, userId);
+    const { data: prof } = await supabase.from("profiles").select("full_name, email").eq("id", userId).maybeSingle();
+    const author = (prof?.full_name || prof?.email || "").trim();
+    let created = 0;
+    const failed: { contactId: string; email: string; error: string }[] = [];
+    for (const contactId of contactIds) {
+      const contact = byId.get(contactId);
+      try {
+        if (!contact) throw new Error("Contact introuvable");
+        const link = resolveOrfeoTaskTarget(contactObjectIds(contact), data.target);
+        const task = await orfeoWrite(conn, "POST", "/api/task/", {
+          title: (author ? `[${author}] ${data.title}` : data.title).slice(0, 250),
+          due_date: data.dueDate, done: false,
+          content_type: link.content_type, object_id: link.object_id,
+        });
+        await storeRecord(supabase, userId, conn.id, "task", task);
+        created += 1;
+      } catch (error) {
+        failed.push({ contactId, email: contact?.email ?? contactId, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    return { created, failed };
+  });
+
 export const setOrfeoTaskDone = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ taskId: z.string().regex(/^\d+$/), done: z.boolean() }).parse(i))

@@ -29,6 +29,7 @@ import { Route as AuthenticatedEnrichmentRouteImport } from './routes/_authentic
 import { Route as AuthenticatedFormsRouteImport } from './routes/_authenticated/forms'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedKeysRouteImport } from './routes/_authenticated/keys'
+import { Route as AuthenticatedLinkClicksRouteImport } from './routes/_authenticated/link-clicks'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedMailboxesRouteImport } from './routes/_authenticated/mailboxes'
 import { Route as AuthenticatedOrfeoRouteImport } from './routes/_authenticated/orfeo'
@@ -155,6 +156,11 @@ const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
 const AuthenticatedKeysRoute = AuthenticatedKeysRouteImport.update({
   id: '/keys',
   path: '/keys',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLinkClicksRoute = AuthenticatedLinkClicksRouteImport.update({
+  id: '/link-clicks',
+  path: '/link-clicks',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedListsRoute = AuthenticatedListsRouteImport.update({
@@ -302,6 +308,7 @@ export interface FileRoutesByFullPath {
   '/forms': typeof AuthenticatedFormsRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/keys': typeof AuthenticatedKeysRoute
+  '/link-clicks': typeof AuthenticatedLinkClicksRoute
   '/lists': typeof AuthenticatedListsRoute
   '/mailboxes': typeof AuthenticatedMailboxesRoute
   '/orfeo': typeof AuthenticatedOrfeoRoute
@@ -347,6 +354,7 @@ export interface FileRoutesByTo {
   '/forms': typeof AuthenticatedFormsRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/keys': typeof AuthenticatedKeysRoute
+  '/link-clicks': typeof AuthenticatedLinkClicksRoute
   '/lists': typeof AuthenticatedListsRoute
   '/mailboxes': typeof AuthenticatedMailboxesRoute
   '/orfeo': typeof AuthenticatedOrfeoRoute
@@ -394,6 +402,7 @@ export interface FileRoutesById {
   '/_authenticated/forms': typeof AuthenticatedFormsRoute
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/keys': typeof AuthenticatedKeysRoute
+  '/_authenticated/link-clicks': typeof AuthenticatedLinkClicksRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/mailboxes': typeof AuthenticatedMailboxesRoute
   '/_authenticated/orfeo': typeof AuthenticatedOrfeoRoute
@@ -441,6 +450,7 @@ export interface FileRouteTypes {
     | '/forms'
     | '/inbox'
     | '/keys'
+    | '/link-clicks'
     | '/lists'
     | '/mailboxes'
     | '/orfeo'
@@ -486,6 +496,7 @@ export interface FileRouteTypes {
     | '/forms'
     | '/inbox'
     | '/keys'
+    | '/link-clicks'
     | '/lists'
     | '/mailboxes'
     | '/orfeo'
@@ -532,6 +543,7 @@ export interface FileRouteTypes {
     | '/_authenticated/forms'
     | '/_authenticated/inbox'
     | '/_authenticated/keys'
+    | '/_authenticated/link-clicks'
     | '/_authenticated/lists'
     | '/_authenticated/mailboxes'
     | '/_authenticated/orfeo'
@@ -716,6 +728,13 @@ declare module '@tanstack/react-router' {
       path: '/keys'
       fullPath: '/keys'
       preLoaderRoute: typeof AuthenticatedKeysRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/link-clicks': {
+      id: '/_authenticated/link-clicks'
+      path: '/link-clicks'
+      fullPath: '/link-clicks'
+      preLoaderRoute: typeof AuthenticatedLinkClicksRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/lists': {
@@ -906,6 +925,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedFormsRoute: typeof AuthenticatedFormsRoute
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
   AuthenticatedKeysRoute: typeof AuthenticatedKeysRoute
+  AuthenticatedLinkClicksRoute: typeof AuthenticatedLinkClicksRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedMailboxesRoute: typeof AuthenticatedMailboxesRoute
   AuthenticatedOrfeoRoute: typeof AuthenticatedOrfeoRoute
@@ -938,6 +958,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFormsRoute: AuthenticatedFormsRoute,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,
   AuthenticatedKeysRoute: AuthenticatedKeysRoute,
+  AuthenticatedLinkClicksRoute: AuthenticatedLinkClicksRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedMailboxesRoute: AuthenticatedMailboxesRoute,
   AuthenticatedOrfeoRoute: AuthenticatedOrfeoRoute,

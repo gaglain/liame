@@ -255,6 +255,7 @@ const dict: Dict = {
   nav_inbox: { fr: "Messagerie", en: "Mailbox" },
   nav_calendar: { fr: "Calendrier d'envoi", en: "Sending calendar" },
   nav_contacts_tracking: { fr: "Suivi par contact", en: "Contact tracking" },
+  nav_link_clicks: { fr: "Clics par lien", en: "Clicks by link" },
   nav_segments_tracking: { fr: "Suivi par segment", en: "Segment tracking" },
   ctrack_title: { fr: "Suivi par contact", en: "Contact tracking" },
   ctrack_sub: {

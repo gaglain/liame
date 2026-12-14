@@ -83,7 +83,7 @@ export const sendBatchTaskEmails = createServerFn({ method: "POST" })
         email: z.string().trim().email().max(255),
         contactId: z.string().uuid().nullable().optional(),
         taskRefs: z.array(z.object({ source: z.enum(["liame", "orfeo"]), id: z.string().min(1).max(60) })).default([]),
-      })).min(1).max(50),
+      })).min(1),
       subject: z.string().trim().min(1).max(300),
       body: z.string().min(1).max(100000),
       mailboxId: z.string().uuid().optional(),

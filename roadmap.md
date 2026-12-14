@@ -19,3 +19,10 @@
 - [x] Espacer Orfeo rapide aux heures ouvrées, passer la synchro complète à une fois par nuit et conserver la synchro manuelle.
 - [x] Supprimer les relectures d'enrichissement Orfeo en doublon.
 - [x] Vérifier les nouvelles cadences, les déclencheurs et les tests, puis committer.
+
+## Suivi des clics par lien
+- [ ] Regrouper les clics des emails individuels et des campagnes par URL et par contact.
+- [ ] Ajouter les liens directs vers les fiches contact et structure.
+- [ ] Permettre des relances groupées en emails séparés avec modèles, pièces jointes et signature.
+- [ ] Permettre la création groupée de tâches rattachées et synchronisées avec Orfeo.
+- [ ] Vérifier les règles métier, la compilation et le parcours dans l'aperçu.
