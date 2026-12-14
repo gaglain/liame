@@ -21,8 +21,8 @@
 - [x] Vérifier les nouvelles cadences, les déclencheurs et les tests, puis committer.
 
 ## Suivi des clics par lien
-- [ ] Regrouper les clics des emails individuels et des campagnes par URL et par contact.
-- [ ] Ajouter les liens directs vers les fiches contact et structure.
-- [ ] Permettre des relances groupées en emails séparés avec modèles, pièces jointes et signature.
-- [ ] Permettre la création groupée de tâches rattachées et synchronisées avec Orfeo.
-- [ ] Vérifier les règles métier, la compilation et le parcours dans l'aperçu.
+- [x] Regrouper les clics des emails individuels et des campagnes par URL et par contact.
+- [x] Ajouter les liens directs vers les fiches contact et structure.
+- [x] Permettre des relances groupées en emails séparés avec modèles, pièces jointes et signature.
+- [x] Permettre la création groupée de tâches rattachées et synchronisées avec Orfeo.
+- [x] Vérifier les règles métier, la compilation et le parcours dans l'aperçu (sans envoyer d'email ni créer de tâche réelle pendant le test).

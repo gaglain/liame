@@ -218,14 +218,19 @@ function ContactsTracking() {
                     </TableCell>
                     <TableCell className="max-w-55 truncate text-muted-foreground">
                       {contact.last_click_url ? (
-                        <a
-                          href={contact.last_click_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-primary hover:underline"
-                        >
-                          {contact.last_click_url}
-                        </a>
+                        <div className="space-y-1">
+                          <a
+                            href={contact.last_click_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block truncate text-primary hover:underline"
+                          >
+                            {contact.last_click_url}
+                          </a>
+                          <Link to="/link-clicks" search={{ url: contact.last_click_url }} className="text-xs font-medium text-primary hover:underline">
+                            {locale === "fr" ? "Voir les contacts ayant cliqué" : "View contacts who clicked"}
+                          </Link>
+                        </div>
                       ) : (
                         "—"
                       )}
