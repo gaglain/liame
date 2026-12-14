@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, MoreHorizontal, Reply } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, MoreHorizontal, Reply, ReplyAll } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -152,7 +152,7 @@ export function MailThreadDialog({
   subject: string;
   contactId?: string;
   email?: string;
-  onReply: (target: { to: string; subject: string }) => void;
+  onReply: (target: { to: string; subject: string; cc?: string[] }) => void;
   renderStatus: (m: ThreadMessage) => React.ReactNode;
   renderTrackReport: (t: ThreadTrack) => React.ReactNode;
 }) {
@@ -238,6 +238,14 @@ export function MailThreadDialog({
   const replyToMsg = (m: ThreadMessage) => {
     const toAddr = (m.dir === "in" ? m.from : m.to || m.who).split(",")[0]?.trim() ?? "";
     onReply({ to: toAddr, subject: replySubject(m.subject || subject) });
+  };
+  const splitAddrs = (v?: string | null) =>
+    (v ?? "").split(/[,;]/).map((x) => (x.match(/<([^>]+)>/)?.[1] ?? x).trim().toLowerCase()).filter((x) => x.includes("@"));
+  const replyAllToMsg = (m: ThreadMessage) => {
+    const toAddr = (m.dir === "in" ? splitAddrs(m.from)[0] : splitAddrs(m.to || m.who)[0]) ?? "";
+    const others = [...splitAddrs(m.from), ...splitAddrs(m.to), ...splitAddrs(m.cc)];
+    const cc = Array.from(new Set(others)).filter((x) => x !== toAddr);
+    onReply({ to: toAddr, subject: replySubject(m.subject || subject), cc });
   };
 
   const latest = messages[messages.length - 1];
@@ -343,6 +351,10 @@ export function MailThreadDialog({
                       <Reply className="h-3.5 w-3.5" />
                       {fr ? "Répondre" : "Reply"}
                     </Button>
+                    <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => replyAllToMsg(m)}>
+                      <ReplyAll className="h-3.5 w-3.5" />
+                      {fr ? "Répondre à tous" : "Reply all"}
+                    </Button>
                   </div>
                 )}
               </article>
@@ -358,10 +370,16 @@ export function MailThreadDialog({
                 {(latest.dir === "in" ? latest.from : latest.to || latest.who).split(",")[0]?.trim()}
               </strong>
             </span>
+            <div className="flex shrink-0 gap-2">
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => replyAllToMsg(latest)}>
+              <ReplyAll className="h-4 w-4" />
+              {fr ? "Répondre à tous" : "Reply all"}
+            </Button>
             <Button size="sm" className="gap-1.5" onClick={() => replyToMsg(latest)}>
               <Reply className="h-4 w-4" />
               {fr ? "Répondre" : "Reply"}
             </Button>
+            </div>
           </div>
         )}
       </DialogContent>

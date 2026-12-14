@@ -78,8 +78,8 @@ function RecipientField({ fr, label, value, onChange }: { fr: boolean; label: st
 
 export type Suggestion = { email: string; name: string };
 
-export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", initialSubject = "", contactId, mailboxes, suggestions = [] }: {
-  fr: boolean; open: boolean; onOpenChange: (o: boolean) => void; to?: string; initialSubject?: string; contactId?: string; mailboxes: Mb[]; suggestions?: Suggestion[];
+export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", initialSubject = "", initialCc, contactId, mailboxes, suggestions = [] }: {
+  fr: boolean; open: boolean; onOpenChange: (o: boolean) => void; to?: string; initialSubject?: string; initialCc?: string[]; contactId?: string; mailboxes: Mb[]; suggestions?: Suggestion[];
 }) {
   const qc = useQueryClient();
   const send = useServerFn(sendContactEmail);
@@ -96,7 +96,8 @@ export function ComposeEmail({ fr, open, onOpenChange, to: initialTo = "", initi
     if (!open) return;
     setTo(initialTo ? [initialTo.toLowerCase()] : []);
     if (initialSubject) setSubject(initialSubject);
-  }, [open, initialTo, initialSubject]);
+    if (initialCc && initialCc.length) { setCc(initialCc); setShowCc(true); }
+  }, [open, initialTo, initialSubject, initialCc]);
   const sigQ = useMySignature();
   const sig = sigQ.data ? buildSignature(sigQ.data.html, sigQ.data.photo) : "";
   useEffect(() => {
@@ -285,7 +286,7 @@ export function MailCenter({ fr, contactId, email, title, suggestions, openMessa
   const [mailboxId, setMailboxId] = useState("");
   const [page, setPage] = useState(0);
   const [compose, setCompose] = useState(false);
-  const [replyDraft, setReplyDraft] = useState<{ to: string; subject: string } | null>(null);
+  const [replyDraft, setReplyDraft] = useState<{ to: string; subject: string; cc?: string[] } | null>(null);
   const [openThreadKey, setOpenThreadKey] = useState<string | null>(null);
   useEffect(() => { const t = setTimeout(() => { setQ(raw); setPage(0); }, 300); return () => clearTimeout(t); }, [raw]);
 
@@ -412,7 +413,8 @@ export function MailCenter({ fr, contactId, email, title, suggestions, openMessa
         {...(email ? { email } : {})}
         onReply={(target) => {
           setOpenThreadKey(null);
-          setReplyDraft(target);
+          const own = new Set((data?.mailboxes ?? []).map((b) => b.from_email.toLowerCase()));
+          setReplyDraft({ ...target, ...(target.cc ? { cc: target.cc.filter((x) => !own.has(x)) } : {}) });
           setCompose(true);
         }}
         renderStatus={(m) => <StatusBadges fr={fr} item={m} />}
@@ -427,6 +429,7 @@ export function MailCenter({ fr, contactId, email, title, suggestions, openMessa
         }}
         to={replyDraft?.to ?? email ?? ""}
         initialSubject={replyDraft?.subject ?? ""}
+        {...(replyDraft?.cc ? { initialCc: replyDraft.cc } : {})}
         {...(contactId ? { contactId } : {})}
         mailboxes={data?.mailboxes ?? []}
         suggestions={suggestions ?? []}
