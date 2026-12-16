@@ -2,7 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { Json } from "@/integrations/supabase/types";
-import { fieldSchema, settingsSchema, renderTemplate, parseRecipients, formatDateAnswer, type FormField, type FormSettings } from "@/lib/forms-shared";
+import { fieldSchema, settingsSchema, renderTemplate, parseRecipients, formatDateAnswer, formatDatePollAnswer, parseDatePoll, encodeDatePoll, parseTimedComments, encodeTimedComment, type FormField, type FormSettings, type Vote } from "@/lib/forms-shared";
+import { summarizeResponses, type NamedComment, type SlotTally } from "@/lib/forms-summary";
+
+export type SharedResults = Record<string, { slots?: SlotTally[]; best?: string[]; rows?: { name: string; votes: Record<string, Vote> }[]; comments?: NamedComment[] }>;
 
 const slugify = () => Math.random().toString(36).slice(2, 10);
 
@@ -59,8 +62,15 @@ export const listSubmissions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ formId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
-    const { data: rows } = await context.supabase.from("form_submissions").select("*").eq("form_id", data.formId).order("created_at", { ascending: false }).limit(5000);
-    return rows ?? [];
+    const all = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data: rows, error } = await context.supabase.from("form_submissions").select("*").eq("form_id", data.formId)
+        .order("created_at", { ascending: false }).order("id").range(from, from + 999);
+      if (error) throw new Error(error.message);
+      all.push(...(rows ?? []));
+      if (!rows || rows.length < 1000) break;
+    }
+    return all;
   });
 
 /** Public: load a published form by slug (no private settings exposed). */
@@ -68,12 +78,42 @@ export const getPublicForm = createServerFn({ method: "GET" })
   .inputValidator((i: unknown) => z.object({ slug: z.string().min(1).max(64) }).parse(i))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: form } = await supabaseAdmin.from("forms").select("id, title, description, fields, settings, is_published").eq("slug", data.slug).maybeSingle();
+    const { data: form } = await supabaseAdmin.from("forms").select("id, user_id, title, description, fields, settings, is_published").eq("slug", data.slug).maybeSingle();
     if (!form || !form.is_published) return null;
     const s = (form.settings ?? {}) as FormSettings;
+    const fields = form.fields as unknown as FormField[];
+    const ownerId = form.user_id;
+
+    // Playable links for uploaded media: only files in the form owner's own folder, valid for 6 hours.
+    const media: Record<string, string> = {};
+    for (const f of fields) {
+      if (f.type !== "media") continue;
+      if (f.mediaPath && ownerId && f.mediaPath.startsWith(`${ownerId}/`)) {
+        const { data: signed } = await supabaseAdmin.storage.from("form-media").createSignedUrl(f.mediaPath, 60 * 60 * 6);
+        if (signed?.signedUrl) media[f.id] = signed.signedUrl;
+      } else if (/^https:\/\//.test(f.mediaUrl ?? "")) media[f.id] = f.mediaUrl;
+    }
+
+    // Other participants' votes and comments, only as far as the owner chose to share them.
+    const mode = s.shareResults ?? "none";
+    const shared: SharedResults = {};
+    if (mode !== "none" && fields.some((f) => f.type === "datepoll" || f.type === "media")) {
+      const all: Record<string, string>[] = [];
+      for (let from = 0; from < 5000; from += 1000) {
+        const { data: rows } = await supabaseAdmin.from("form_submissions").select("id, answers").eq("form_id", form.id).order("created_at").order("id").range(from, from + 999);
+        all.push(...(rows ?? []).map((r) => (r.answers ?? {}) as Record<string, string>));
+        if (!rows || rows.length < 1000) break;
+      }
+      for (const sum of summarizeResponses(fields, all)) {
+        if (sum.kind === "datepoll") shared[sum.field.key] = { slots: sum.slots, best: sum.best, ...(mode === "names" ? { rows: sum.rows } : {}) };
+        if (sum.kind === "media") shared[sum.field.key] = { comments: sum.comments.map((c) => (mode === "names" ? c : { ...c, name: "" })) };
+      }
+    }
     return {
-      title: form.title, description: form.description, fields: form.fields as unknown as FormField[],
-      settings: { buttonLabel: s.buttonLabel ?? "", thankYou: s.thankYou ?? "", redirectUrl: s.redirectUrl ?? "", accent: s.accent ?? "" },
+      title: form.title, description: form.description,
+      fields: fields.map((f) => ({ ...f, mediaPath: "", mediaUrl: "" })),
+      media, shared,
+      settings: { buttonLabel: s.buttonLabel ?? "", thankYou: s.thankYou ?? "", redirectUrl: s.redirectUrl ?? "", accent: s.accent ?? "", dateFormat: s.dateFormat ?? "dd/mm/yyyy", shareResults: mode },
     };
   });
 
@@ -96,7 +136,14 @@ export const submitPublicForm = createServerFn({ method: "POST" })
     for (const f of fields) {
       if (f.type === "heading") continue;
       const raw = data.answers[f.key];
-      const v = Array.isArray(raw) ? raw.join(", ") : (raw ?? "").trim();
+      let v: string;
+      if (f.type === "datepoll") {
+        // Keep only votes on dates the owner proposed.
+        const votes = parseDatePoll(Array.isArray(raw) ? raw.join(", ") : (raw ?? ""));
+        v = encodeDatePoll(Object.fromEntries(f.options.filter((o) => votes[o]).map((o) => [o, votes[o]]))).join(", ");
+      } else if (f.type === "media") {
+        v = parseTimedComments(Array.isArray(raw) ? raw.join("\n") : (raw ?? "")).slice(0, 100).map(encodeTimedComment).join("\n");
+      } else v = Array.isArray(raw) ? raw.join(", ") : (raw ?? "").trim();
       if (f.required && !v) throw new Error(`Champ obligatoire : ${f.label}`);
       if (v && f.type === "email" && !z.string().email().safeParse(v).success) throw new Error(`Email invalide : ${f.label}`);
       answers[f.key] = v;
@@ -139,7 +186,10 @@ export const submitPublicForm = createServerFn({ method: "POST" })
 
     const dateFormat = settings.dateFormat ?? "dd/mm/yyyy";
     const display: Record<string, string> = { ...answers };
-    for (const f of fields) if (f.type === "date" && display[f.key]) display[f.key] = formatDateAnswer(display[f.key]!, dateFormat);
+    for (const f of fields) {
+      if (f.type === "date" && display[f.key]) display[f.key] = formatDateAnswer(display[f.key]!, dateFormat);
+      if (f.type === "datepoll" && display[f.key]) display[f.key] = formatDatePollAnswer(display[f.key]!, dateFormat);
+    }
     const vars: Record<string, string> = { ...display, email: email ?? "", form_title: form.title };
     let emailStatus: string | null = null;
     const { data: mailbox } = settings.mailboxId
@@ -148,7 +198,7 @@ export const submitPublicForm = createServerFn({ method: "POST" })
     const { sendOne, injectTracking, trackingBaseUrl } = await import("@/lib/send-engine.server");
 
     const recipients = parseRecipients(settings.notifyEmail ?? "").filter((r) => r !== email);
-    const rows = fields.filter((f) => f.type !== "heading").map((f) => `<tr><td style="padding:6px 10px;color:#475569;border-bottom:1px solid #E2E8F0;vertical-align:top"><strong>${esc(f.label)}</strong></td><td style="padding:6px 10px;border-bottom:1px solid #E2E8F0">${esc(display[f.key] ?? "") || "<em style='color:#94A3B8'>—</em>"}</td></tr>`).join("");
+    const rows = fields.filter((f) => f.type !== "heading").map((f) => `<tr><td style="padding:6px 10px;color:#475569;border-bottom:1px solid #E2E8F0;vertical-align:top"><strong>${esc(f.label)}</strong></td><td style="padding:6px 10px;border-bottom:1px solid #E2E8F0">${esc(display[f.key] ?? "").replace(/\n/g, "<br>") || "<em style='color:#94A3B8'>—</em>"}</td></tr>`).join("");
     const recapTable = `<div style="font-family:Arial,sans-serif;color:#0F172A;margin-top:24px"><h3 style="margin:0 0 8px">Récapitulatif : ${esc(form.title)}</h3><table style="border-collapse:collapse;width:100%">${rows}</table></div>`;
     let ccDone = false;
     if (settings.autoReply?.enabled && email && mailbox) {
