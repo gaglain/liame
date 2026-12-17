@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { deleteForm, listForms, listSubmissions, saveForm } from "@/lib/forms.functions";
+import { deleteForm, duplicateForm, listForms, listSubmissions, saveForm } from "@/lib/forms.functions";
 import { FIELD_TYPES, fieldSchema, formatDateAnswer, formatDatePollAnswer, isSlot, keyFromLabel, parseRecipients, renderTemplate, type DateFormat, type FieldType, type FormField, type ShareMode } from "@/lib/forms-shared";
 import { DateSlotsEditor, MediaFieldEditor } from "@/components/forms/FieldExtras";
 import { FormSummary } from "@/components/forms/FormSummary";
@@ -58,6 +58,12 @@ function FormsPage() {
   const list = useServerFn(listForms);
   const save = useServerFn(saveForm);
   const del = useServerFn(deleteForm);
+  const dup = useServerFn(duplicateForm);
+  const dupM = useMutation({
+    mutationFn: (id: string) => dup({ data: { id } }),
+    onSuccess: () => { toast.success("Formulaire dupliqué (hors ligne, sans les réponses)"); return qc.invalidateQueries({ queryKey: ["forms"] }); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Erreur"),
+  });
   const { data } = useQuery({ queryKey: ["forms"], queryFn: () => list() });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [htmlMode, setHtmlMode] = useState(false);
@@ -91,7 +97,10 @@ function FormsPage() {
               <CardHeader><CardTitle className="text-base">{f.title}</CardTitle></CardHeader>
               <CardContent className="flex items-center justify-between text-sm text-muted-foreground">
                 <span>{data?.counts[f.id] ?? 0} réponse(s) · {f.is_published ? "En ligne" : "Hors ligne"}</span>
-                <Button size="icon" variant="ghost" className="text-destructive" onClick={async (e) => { e.stopPropagation(); if (!confirm("Supprimer ce formulaire et ses réponses ?")) return; await del({ data: { id: f.id } }); qc.invalidateQueries({ queryKey: ["forms"] }); }}><Trash2 className="h-4 w-4" /></Button>
+                <span className="flex shrink-0 items-center">
+                <Button size="icon" variant="ghost" aria-label={`Dupliquer ${f.title}`} title="Dupliquer" disabled={dupM.isPending} onClick={(e) => { e.stopPropagation(); dupM.mutate(f.id); }}><Copy className="h-4 w-4" /></Button>
+                <Button size="icon" variant="ghost" aria-label={`Supprimer ${f.title}`} title="Supprimer" className="text-destructive" onClick={async (e) => { e.stopPropagation(); if (!confirm("Supprimer ce formulaire et ses réponses ?")) return; await del({ data: { id: f.id } }); qc.invalidateQueries({ queryKey: ["forms"] }); }}><Trash2 className="h-4 w-4" /></Button>
+                </span>
               </CardContent>
             </Card>
           ))}

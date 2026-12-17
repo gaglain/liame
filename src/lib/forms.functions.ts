@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { Json } from "@/integrations/supabase/types";
-import { fieldSchema, settingsSchema, renderTemplate, parseRecipients, formatDateAnswer, formatDatePollAnswer, parseDatePoll, encodeDatePoll, parseTimedComments, encodeTimedComment, type FormField, type FormSettings, type Vote } from "@/lib/forms-shared";
+import { fieldSchema, settingsSchema, renderTemplate, parseRecipients, formatDateAnswer, formatDatePollAnswer, parseDatePoll, encodeDatePoll, parseTimedComments, encodeTimedComment, duplicateTitle, type FormField, type FormSettings, type Vote } from "@/lib/forms-shared";
 import { summarizeResponses, type NamedComment, type SlotTally } from "@/lib/forms-summary";
 
 export type SharedResults = Record<string, { slots?: SlotTally[]; best?: string[]; rows?: { name: string; votes: Record<string, Vote> }[]; comments?: NamedComment[] }>;
@@ -46,6 +46,35 @@ export const saveForm = createServerFn({ method: "POST" })
       return { id: data.id };
     }
     const { data: created, error } = await supabase.from("forms").insert({ ...row, user_id: userId, slug: slugify() }).select("id").single();
+    if (error) throw new Error(error.message);
+    return { id: created.id };
+  });
+
+/** Copy a form (questions and settings, without its answers) as an offline draft with its own link. */
+export const duplicateForm = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: src } = await supabase.from("forms").select("title, description, fields, settings").eq("id", data.id).eq("user_id", userId).maybeSingle();
+    if (!src) throw new Error("Formulaire introuvable");
+    const fields = Array.isArray(src.fields) ? [...src.fields] : [];
+    // Each copy gets its own media file, so removing it from one form never breaks the other.
+    for (let i = 0; i < fields.length; i++) {
+      const f = fields[i];
+      if (!f || typeof f !== "object" || Array.isArray(f)) continue;
+      const path = typeof f["mediaPath"] === "string" ? f["mediaPath"] : "";
+      if (!path || !path.startsWith(`${userId}/`)) continue;
+      const name = path.slice(userId.length + 1).replace(/^\d+-/, "");
+      const copyPath = `${userId}/${Date.now()}-${i}-${name}`;
+      const { error: copyError } = await supabase.storage.from("form-media").copy(path, copyPath);
+      if (copyError) throw new Error("Impossible de copier le fichier vidéo/audio de ce formulaire");
+      fields[i] = { ...f, mediaPath: copyPath };
+    }
+    const { data: created, error } = await supabase.from("forms").insert({
+      user_id: userId, slug: slugify(), title: duplicateTitle(src.title), description: src.description,
+      fields: fields as NonNullable<Json>, settings: src.settings as NonNullable<Json>, is_published: false,
+    }).select("id").single();
     if (error) throw new Error(error.message);
     return { id: created.id };
   });

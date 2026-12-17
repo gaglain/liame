@@ -141,3 +141,9 @@ export function respondentName(fields: FormField[], answers: Record<string, stri
   const firstText = fields.find((f) => f.type === "text");
   return ((firstText && answers[firstText.key]) || "").trim().slice(0, 80) || "Anonyme";
 }
+
+/** Title of a duplicated form, kept within the 200-character title limit. */
+export function duplicateTitle(title: string): string {
+  const suffix = " (copie)";
+  return `${title.trim().slice(0, 200 - suffix.length)}${suffix}`;
+}

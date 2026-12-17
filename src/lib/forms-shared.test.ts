@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { renderTemplate, keyFromLabel } from "./forms-shared";
+import { renderTemplate, keyFromLabel, duplicateTitle } from "./forms-shared";
 
 test("replaces custom field placeholders with answers", () => {
   expect(renderTemplate("Bonjour {{prenom}}, merci pour {{spectacle}}", { prenom: "Léa", spectacle: "Hamlet" }, false)).toBe("Bonjour Léa, merci pour Hamlet");
@@ -30,4 +30,9 @@ test("formatDateAnswer renders ISO dates in the chosen format", () => {
   expect(formatDateAnswer("2026-12-31", "yyyy-mm-dd")).toBe("2026-12-31");
   expect(formatDateAnswer("pas une date", "dd/mm/yyyy")).toBe("pas une date");
   expect(formatDateAnswer("", "dd/mm/yyyy")).toBe("");
+});
+
+test("un formulaire dupliqué reprend le titre suivi de « (copie) », sans dépasser 200 caractères", () => {
+  expect(duplicateTitle("Inscription festival")).toBe("Inscription festival (copie)");
+  expect(duplicateTitle("x".repeat(200)).length).toBe(200);
 });
