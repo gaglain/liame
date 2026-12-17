@@ -94,3 +94,43 @@ export function matchOrfeoUser(
   }
   return null;
 }
+
+export type TaskFicheContact = { id: string; orfeoStructureId: string; orfeoPersonId: string; orfeoId: string };
+
+/**
+ * Find the Liame contact whose fiche a task opens. A task on a structure with no
+ * directly linked contact falls back to a person of that structure, and a task on a
+ * person without a contact falls back to a contact of one of that person's structures.
+ */
+export function buildTaskFicheResolver<C extends TaskFicheContact>(
+  contacts: C[],
+  links: { person: string; structure: string }[],
+): (targetType: OrfeoTaskTarget, objectId: string) => C | null {
+  const byStructure = new Map<string, C>(), byPerson = new Map<string, C>(), byEntity = new Map<string, C>();
+  for (const c of contacts) {
+    if (c.orfeoStructureId && !byStructure.has(c.orfeoStructureId)) byStructure.set(c.orfeoStructureId, c);
+    if (c.orfeoPersonId && !byPerson.has(c.orfeoPersonId)) byPerson.set(c.orfeoPersonId, c);
+    if (c.orfeoId && !byEntity.has(c.orfeoId)) byEntity.set(c.orfeoId, c);
+  }
+  return (targetType, objectId) => {
+    if (!objectId) return null;
+    if (targetType === "structure") {
+      const direct = byStructure.get(objectId) ?? byEntity.get(objectId);
+      if (direct) return direct;
+      for (const l of links) {
+        if (l.structure !== objectId) continue;
+        const viaPerson = byPerson.get(l.person) ?? byEntity.get(l.person);
+        if (viaPerson) return viaPerson;
+      }
+      return null;
+    }
+    const direct = byPerson.get(objectId) ?? byEntity.get(objectId);
+    if (direct) return direct;
+    for (const l of links) {
+      if (l.person !== objectId) continue;
+      const viaStructure = byStructure.get(l.structure);
+      if (viaStructure) return viaStructure;
+    }
+    return null;
+  };
+}

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { matchOrfeoUser, matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoPatchContentType, resolveOrfeoTaskTarget } from "./orfeo-task-rules";
+import { buildTaskFicheResolver, matchOrfeoUser, matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoPatchContentType, resolveOrfeoTaskTarget } from "./orfeo-task-rules";
 
 test("rattache par défaut à la structure quand elle existe", () => {
   expect(resolveOrfeoTaskTarget({ person: "101", structure: "202" })).toEqual({
@@ -76,4 +76,29 @@ test("ne renvoie aucun compte Orfeo en cas d'ambiguïté de prénom", () => {
     { pk: "2", name: "Laurent B" },
   ];
   expect(matchOrfeoUser({ fullName: "Laurent Guillet", emails: ["laurent@test.fr"] }, users)).toBe(null);
+});
+
+const ficheContacts = [
+  { id: "direct", orfeoStructureId: "100", orfeoPersonId: "200", orfeoId: "" },
+  { id: "legacy", orfeoStructureId: "", orfeoPersonId: "", orfeoId: "300" },
+  { id: "person-only", orfeoStructureId: "", orfeoPersonId: "410", orfeoId: "" },
+];
+const resolveFiche = buildTaskFicheResolver(ficheContacts, [{ person: "410", structure: "400" }, { person: "500", structure: "100" }]);
+
+test("ouvre la fiche directement liée à la structure ou au contact", () => {
+  expect(resolveFiche("structure", "100")?.id).toBe("direct");
+  expect(resolveFiche("contact", "200")?.id).toBe("direct");
+});
+
+test("retrouve la fiche par l'ancien identifiant Orfeo", () => {
+  expect(resolveFiche("structure", "300")?.id).toBe("legacy");
+});
+
+test("atteint une structure par l'un de ses contacts, et un contact par sa structure", () => {
+  expect(resolveFiche("structure", "400")?.id).toBe("person-only");
+  expect(resolveFiche("contact", "500")?.id).toBe("direct");
+});
+
+test("ne renvoie aucune fiche quand rien n'est lié dans Liame", () => {
+  expect(resolveFiche("structure", "999")).toBe(null);
 });

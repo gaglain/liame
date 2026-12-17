@@ -14,6 +14,8 @@ export type UnifiedTask = {
   canReassign?: boolean;
   canDelete: boolean;
   targetType?: "structure" | "contact";
+  /** Orfeo object the task is attached to, used to open its Orfeo fiche when no Liame contact exists. */
+  orfeoObjectId?: string;
   structureName: string | null;
   contactName: string | null;
   contactId: string | null;

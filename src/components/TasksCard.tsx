@@ -14,6 +14,7 @@ import { getContactOrfeoActivity, getOrfeoSyncStatus, listOrfeoTasks, runOrfeoSy
 import { classifyTaskDueDate, completedTasksForBatchEdit, formatTaskDueLabel, initialsOf, type TaskBucket, type UnifiedTask } from "@/lib/task-groups";
 import { TaskBatchEmailDialog } from "@/components/TaskBatchEmailDialog";
 import { TaskBatchEditDialog } from "@/components/TaskBatchEditDialog";
+import { OrfeoEntityDialog } from "@/components/OrfeoEntityDialog";
 
 type TaskSource = "all" | "liame" | "orfeo";
 const BUCKETS: TaskBucket[] = ["overdue", "today", "week", "later", "none"];
@@ -30,6 +31,7 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
   const [orfeoAssignee, setOrfeoAssignee] = useState<string>("me");
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(Boolean(contactId));
+  const [orfeoCard, setOrfeoCard] = useState<{ objectId: string; kind: "structure" | "contact" } | null>(null);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [batchEmailOpen, setBatchEmailOpen] = useState(false);
@@ -159,7 +161,7 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
       out.push({
         key: `orfeo:${t.id}`, source: "orfeo", id: t.id, title: t.title, done: t.done,
         dueDate: t.due_date ? String(t.due_date).slice(0, 10) : null, assignedName: t.assigned,
-        createdBy: t.by, canDelete: true, targetType: t.targetType,
+        createdBy: t.by, canDelete: true, targetType: t.targetType, orfeoObjectId: t.objectId,
         structureName: t.structureName ?? (t.targetType === "structure" ? t.entityName : null),
         contactName: t.contactName ?? (t.targetType === "contact" ? t.entityName : null),
         contactId: t.contactId ?? null, contactEmail: t.contactEmail ?? null,
@@ -237,6 +239,20 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
 
     const checked = selectedKeys.has(item.key);
     const assoc = [item.structureName, item.contactName].filter(Boolean).join(" › ");
+    const assocLink = !assoc ? "—" : item.contactId ? (
+      <Link to="/contact/$id" params={{ id: item.contactId }} className="hover:text-primary hover:underline">
+        {assoc}
+      </Link>
+    ) : item.orfeoObjectId && item.targetType ? (
+      <button
+        type="button"
+        onClick={() => setOrfeoCard({ objectId: item.orfeoObjectId!, kind: item.targetType! })}
+        className="max-w-full truncate text-left hover:text-primary hover:underline"
+        title={fr ? "Ouvrir la fiche Orfeo" : "Open Orfeo record"}
+      >
+        {assoc}
+      </button>
+    ) : assoc;
     return (
       <div
         key={item.key}
@@ -260,18 +276,12 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
             <p className={`truncate ${item.done ? "text-muted-foreground line-through" : "font-medium text-foreground"}`} title={item.title}>
               {item.title}
             </p>
-            {assoc && <p className="truncate text-xs text-muted-foreground md:hidden">{assoc}</p>}
+            {assoc && <p className="truncate text-xs text-muted-foreground md:hidden">{assocLink}</p>}
           </div>
         </div>
 
         <div className="hidden min-w-0 truncate text-muted-foreground md:block" title={assoc}>
-          {item.contactId && assoc ? (
-            <Link to="/contact/$id" params={{ id: item.contactId }} className="hover:text-primary hover:underline">
-              {assoc}
-            </Link>
-          ) : (
-            assoc || "—"
-          )}
+          {assocLink}
         </div>
 
         <div className="hidden items-center md:flex" title={item.assignedName ?? ""}>
@@ -536,6 +546,7 @@ export function TasksCard({ fr, contactId, mine = false, title }: { fr: boolean;
           }
         }}
       />
+      <OrfeoEntityDialog fr={fr} target={orfeoCard} onClose={() => setOrfeoCard(null)} />
       <TaskBatchEditDialog
         fr={fr}
         open={batchEditOpen}

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { ORFEO_NOTE_EDIT_ERROR, orfeoNotePath } from "./orfeo-note-rules";
-import { matchOrfeoUser, matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoPatchContentType, resolveOrfeoTaskTarget, type OrfeoTaskTarget, type OrfeoUserRef } from "./orfeo-task-rules";
+import { buildTaskFicheResolver, matchOrfeoUser, matchesOrfeoTaskSearch, normalizeOrfeoTaskTargetType, resolveOrfeoPatchContentType, resolveOrfeoTaskTarget, type OrfeoTaskTarget, type OrfeoUserRef } from "./orfeo-task-rules";
 
 /**
  * Features built on synced Orfeo data (orfeo_records): places of contacts,
@@ -604,36 +604,43 @@ export const listOrfeoTasks = createServerFn({ method: "POST" })
     const slice = filtered.slice(0, data.limit);
     const sliceStructIds = [...new Set(slice.filter((t) => t.targetType === "structure").map((t) => t.objectId))];
     const slicePersonIds = [...new Set(slice.filter((t) => t.targetType === "contact").map((t) => t.objectId))];
-    type LinkedContact = { id: string; email: string | null; name: string | null; structure: string | null };
-    const contactByObj = new Map<string, LinkedContact>();
-    const [structContacts, personContacts] = await Promise.all([
-      sliceStructIds.length
-        ? supabase.from("contacts").select("id, email, first_name, last_name, custom_fields").eq("user_id", userId).in("custom_fields->>orfeo_structure_id", sliceStructIds).limit(1000)
-        : Promise.resolve({ data: [] as any[] }),
-      slicePersonIds.length
-        ? supabase.from("contacts").select("id, email, first_name, last_name, custom_fields").eq("user_id", userId).in("custom_fields->>orfeo_person_id", slicePersonIds).limit(1000)
-        : Promise.resolve({ data: [] as any[] }),
-    ]);
-    const toLinked = (c: { id: string; email: string | null; first_name: string | null; last_name: string | null; custom_fields: any }): LinkedContact => ({
-      id: c.id,
-      email: c.email ?? null,
-      name: [c.first_name, c.last_name].filter(Boolean).join(" ").trim() || null,
-      structure: typeof c.custom_fields?.structure === "string" && c.custom_fields.structure ? c.custom_fields.structure : null,
-    });
-    for (const c of (structContacts.data ?? []) as any[]) {
-      const sid = String(c.custom_fields?.orfeo_structure_id ?? "");
-      const prev = contactByObj.get(`structure:${sid}`);
-      if (sid && (!prev || (!prev.email && c.email))) contactByObj.set(`structure:${sid}`, toLinked(c));
+    // Structure ↔ person links let a task reach a fiche even when its own object has no Liame contact.
+    const inChunks = async <T,>(ids: string[], run: (chunk: string[]) => PromiseLike<{ data: unknown }>) => {
+      const out: T[] = [];
+      for (let i = 0; i < ids.length; i += 300) out.push(...(((await run(ids.slice(i, i + 300))).data ?? []) as T[]));
+      return out;
+    };
+    type LinkRow = { data: { person?: unknown; structure?: unknown } };
+    const linkRows = [
+      ...(await inChunks<LinkRow>(sliceStructIds, (ids) => supabase.from("orfeo_records").select("data").eq("user_id", userId).eq("resource", "structureperson").in("data->>structure", ids).limit(1000))),
+      ...(await inChunks<LinkRow>(slicePersonIds, (ids) => supabase.from("orfeo_records").select("data").eq("user_id", userId).eq("resource", "structureperson").in("data->>person", ids).limit(1000))),
+    ];
+    const links = linkRows
+      .map((r) => ({ person: String(r.data?.person ?? ""), structure: String(r.data?.structure ?? "") }))
+      .filter((l) => l.person && l.structure);
+    const candidateIds = [...new Set([...sliceStructIds, ...slicePersonIds, ...links.flatMap((l) => [l.person, l.structure])])];
+    type ContactRow = { id: string; email: string | null; first_name: string | null; last_name: string | null; custom_fields: any };
+    const contactRows = new Map<string, ContactRow>();
+    for (const field of ["orfeo_structure_id", "orfeo_person_id", "orfeo_id"]) {
+      const found = await inChunks<ContactRow>(candidateIds, (ids) => supabase.from("contacts").select("id, email, first_name, last_name, custom_fields").eq("user_id", userId).in(`custom_fields->>${field}`, ids).order("id").limit(1000));
+      for (const c of found) contactRows.set(c.id, c);
     }
-    for (const c of (personContacts.data ?? []) as any[]) {
-      const pid = String(c.custom_fields?.orfeo_person_id ?? "");
-      const prev = contactByObj.get(`contact:${pid}`);
-      if (pid && (!prev || (!prev.email && c.email))) contactByObj.set(`contact:${pid}`, toLinked(c));
-    }
+    const resolveFiche = buildTaskFicheResolver(
+      [...contactRows.values()].map((c) => ({
+        id: c.id,
+        email: c.email ?? null,
+        name: [c.first_name, c.last_name].filter(Boolean).join(" ").trim() || null,
+        structure: typeof c.custom_fields?.structure === "string" && c.custom_fields.structure ? (c.custom_fields.structure as string) : null,
+        orfeoStructureId: String(c.custom_fields?.orfeo_structure_id ?? ""),
+        orfeoPersonId: String(c.custom_fields?.orfeo_person_id ?? ""),
+        orfeoId: String(c.custom_fields?.orfeo_id ?? ""),
+      })),
+      links,
+    );
 
     return {
       tasks: slice.map((t) => {
-        const linkedContact = contactByObj.get(`${t.targetType}:${t.objectId}`) ?? null;
+        const linkedContact = t.targetType === "structure" || t.targetType === "contact" ? resolveFiche(t.targetType, t.objectId) : null;
         return {
           id: t.id,
           title: t.title,
@@ -642,6 +649,7 @@ export const listOrfeoTasks = createServerFn({ method: "POST" })
           assigned: t.assigned,
           by: t.by,
           targetType: t.targetType as "structure" | "contact",
+          objectId: t.objectId,
           entityName: t.entityName,
           structureName: t.targetType === "structure" ? (t.entityName ?? linkedContact?.structure ?? null) : (linkedContact?.structure ?? t.fallbackName ?? null),
           contactName: t.targetType === "contact" ? (t.entityName ?? linkedContact?.name ?? null) : (linkedContact?.name ?? null),
@@ -655,6 +663,65 @@ export const listOrfeoTasks = createServerFn({ method: "POST" })
       hasMore: filtered.length > slice.length,
       matchedOrfeoUser: matchedOrfeoUser ? { pk: matchedOrfeoUser.pk, name: matchedOrfeoUser.name } : null,
       assignees,
+    };
+  });
+
+/** Read-only fiche of an Orfeo structure or person that has no Liame contact yet. */
+export const getOrfeoEntityCard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ objectId: z.string().regex(/^\d+$/), kind: z.enum(["structure", "contact"]) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const resource = data.kind === "structure" ? "structure" : "person";
+    const own = () => supabase.from("orfeo_records").select("external_id, data").eq("user_id", userId);
+    const [{ data: rec }, { data: infos }, { data: linkRecs }, { data: activity }] = await Promise.all([
+      own().eq("resource", resource).eq("external_id", data.objectId).maybeSingle(),
+      own().eq("resource", "entitycontactinfo").eq("data->>entity", data.objectId).limit(100),
+      own().eq("resource", "structureperson").eq(data.kind === "structure" ? "data->>structure" : "data->>person", data.objectId).limit(200),
+      own().in("resource", ["task", "note"]).eq("data->>object_id", data.objectId).limit(300).select("resource, external_id, data"),
+    ]);
+    if (!rec) throw new Error("Fiche Orfeo introuvable, relancez la synchronisation");
+    const d = (rec.data ?? {}) as Record<string, any>;
+    const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+    const name = data.kind === "structure" ? text(d["name"]) : [text(d["first_name"]), text(d["last_name"])].filter(Boolean).join(" ");
+    const address = [text(d["address1"]), text(d["address2"]), [text(d["zipcode"]), text(d["city"])].filter(Boolean).join(" ")].filter(Boolean);
+    const links = ((linkRecs ?? []) as { data: Record<string, any> }[]).map((l) => l.data ?? {});
+    const otherIds = [...new Set(links.map((l) => String(l[data.kind === "structure" ? "person" : "structure"] ?? "")).filter(Boolean))];
+    const otherResource = data.kind === "structure" ? "person" : "structure";
+    const [{ data: others }, { data: contacts }] = await Promise.all([
+      otherIds.length ? own().eq("resource", otherResource).in("external_id", otherIds.slice(0, 200)) : Promise.resolve({ data: [] as any[] }),
+      otherIds.length
+        ? supabase.from("contacts").select("id, custom_fields").eq("user_id", userId)
+            .in(data.kind === "structure" ? "custom_fields->>orfeo_person_id" : "custom_fields->>orfeo_structure_id", otherIds.slice(0, 200)).limit(500)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+    const otherName = new Map<string, string>();
+    for (const o of (others ?? []) as { external_id: string; data: Record<string, any> }[]) {
+      otherName.set(o.external_id, data.kind === "structure"
+        ? [text(o.data?.["first_name"]), text(o.data?.["last_name"])].filter(Boolean).join(" ")
+        : text(o.data?.["name"]));
+    }
+    const contactOf = new Map<string, string>();
+    for (const c of (contacts ?? []) as { id: string; custom_fields: any }[]) {
+      const k = String(c.custom_fields?.[data.kind === "structure" ? "orfeo_person_id" : "orfeo_structure_id"] ?? "");
+      if (k && !contactOf.has(k)) contactOf.set(k, c.id);
+    }
+    const infoOf = (rows: any[]) => rows.map((x) => ({ type: text(x?.["type"]), value: text(x?.["value"]) })).filter((x) => x.value);
+    const strip = (h: string) => h.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').trim();
+    const acts = (activity ?? []) as unknown as { resource: string; external_id: string; data: Record<string, any> }[];
+    return {
+      name: name || (data.kind === "structure" ? "Structure" : "Contact"),
+      kind: data.kind,
+      address,
+      infos: infoOf(((infos ?? []) as { data: any }[]).map((x) => x.data)),
+      related: links.map((l) => {
+        const id = String(l[data.kind === "structure" ? "person" : "structure"] ?? "");
+        return { id, name: otherName.get(id) || "—", title: text(l["title"]), contactId: contactOf.get(id) ?? null, infos: infoOf(Array.isArray(l["contact_infos"]) ? l["contact_infos"] : []) };
+      }).filter((r) => r.id),
+      tasks: acts.filter((a) => a.resource === "task").map((a) => ({ id: a.external_id, title: text(a.data?.["title"]), done: Boolean(a.data?.["done"]), due: (a.data?.["due_date"] as string | null) ?? null }))
+        .sort((x, y) => Number(x.done) - Number(y.done) || String(y.due ?? "").localeCompare(String(x.due ?? ""))),
+      notes: acts.filter((a) => a.resource === "note").map((a) => ({ id: a.external_id, content: strip(String(a.data?.["content"] ?? "")), date: (a.data?.["creation_date"] as string | null) ?? null, by: (a.data?.["created_by"]?.["display_name"] as string | null) ?? null }))
+        .sort((x, y) => String(y.date ?? "").localeCompare(String(x.date ?? ""))),
     };
   });
 
