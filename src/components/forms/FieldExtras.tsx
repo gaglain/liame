@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { FormField } from "@/lib/forms-shared";
+import { youtubeVideoId } from "@/lib/youtube-media";
+import { YouTubeMedia } from "./YouTubeMedia";
 
 /** Playable address of a media question for the signed-in owner. */
 export function useOwnerMediaSrc(field: Pick<FormField, "mediaPath" | "mediaUrl">) {
@@ -44,6 +46,7 @@ export function MediaFieldEditor({ field, onChange }: { field: FormField; onChan
   const [busy, setBusy] = useState(false);
   const src = useOwnerMediaSrc(field);
   const kind = field.mediaKind ?? "video";
+  const youtubeId = youtubeVideoId(src);
   const upload = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > 500 * 1024 * 1024) { toast.error("Fichier trop lourd : 500 Mo maximum."); return; }
@@ -66,7 +69,7 @@ export function MediaFieldEditor({ field, onChange }: { field: FormField; onChan
       <div className="flex flex-wrap items-end gap-2">
         <input ref={input} type="file" accept="video/*,audio/*" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
         <Button type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()}><Upload className="mr-1 h-4 w-4" />{busy ? "Envoi en cours…" : field.mediaPath ? "Remplacer le fichier" : "Déposer une vidéo ou un audio"}</Button>
-        <div className="min-w-56 flex-1"><Label className="text-xs">ou lien direct vers un fichier (https://…mp4, mp3)</Label>
+        <div className="min-w-56 flex-1"><Label className="text-xs">ou lien YouTube / fichier direct (https://…mp4, mp3)</Label>
           <Input placeholder="https://" value={field.mediaUrl ?? ""} disabled={!!field.mediaPath} onChange={(e) => onChange({ mediaUrl: e.target.value })} /></div>
         <div><Label className="text-xs">Type</Label>
           <select className="h-10 rounded-md border bg-background px-2 text-sm" value={kind} onChange={(e) => onChange({ mediaKind: e.target.value === "audio" ? "audio" : "video" })}>
@@ -74,7 +77,7 @@ export function MediaFieldEditor({ field, onChange }: { field: FormField; onChan
           </select></div>
         {field.mediaPath && <Button type="button" variant="ghost" className="text-destructive" onClick={() => { void supabase.storage.from("form-media").remove([field.mediaPath]); onChange({ mediaPath: "" }); }}><Trash2 className="mr-1 h-4 w-4" />Retirer</Button>}
       </div>
-      {src && (kind === "audio" ? <audio src={src} controls preload="metadata" className="w-full" /> : <video src={src} controls preload="metadata" playsInline className="aspect-video w-full max-w-md rounded-md bg-foreground/90" />)}
+      {src && (youtubeId ? <YouTubeMedia videoId={youtubeId} /> : kind === "audio" ? <audio src={src} controls preload="none" className="w-full" /> : <video src={src} controls preload="none" playsInline className="aspect-video w-full max-w-md rounded-md bg-foreground/90" />)}
       <p className="text-xs text-muted-foreground">Les participants regardent ou écoutent, puis laissent des commentaires attachés à la seconde exacte. 500 Mo maximum par fichier.</p>
     </div>
   );

@@ -3,6 +3,8 @@ import { MessageSquarePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatTimecode, type TimedComment } from "@/lib/forms-shared";
+import { youtubeVideoId } from "@/lib/youtube-media";
+import { YouTubeMedia, type YouTubeHandle } from "./YouTubeMedia";
 
 export type ShownComment = TimedComment & { name?: string; mineIndex?: number };
 
@@ -12,24 +14,28 @@ export function TimedMedia({ src, kind, comments, onAdd, onRemove }: {
   onAdd?: (c: TimedComment) => void; onRemove?: (mineIndex: number) => void;
 }) {
   const ref = useRef<HTMLMediaElement | null>(null);
+  const youtubeRef = useRef<YouTubeHandle | null>(null);
+  const youtubeId = youtubeVideoId(src);
+  const [youtubeReady, setYoutubeReady] = useState(false);
   const [now, setNow] = useState(0);
   const [duration, setDuration] = useState(0);
   const [text, setText] = useState("");
   const [at, setAt] = useState<number | null>(null);
   const sorted = [...comments].sort((a, b) => a.seconds - b.seconds);
-  const seek = (s: number) => { const el = ref.current; if (!el) return; el.currentTime = s; void el.play().catch(() => undefined); };
+  const seek = (s: number) => { if (youtubeId) { youtubeRef.current?.seek(s); return; } const el = ref.current; if (!el) return; el.currentTime = s; void el.play().catch(() => undefined); };
   const add = () => {
     const t = text.trim(); if (!t || !onAdd) return;
     onAdd({ seconds: Math.floor(at ?? now), text: t.slice(0, 450) }); setText(""); setAt(null);
   };
   const common = {
-    src, controls: true, preload: "metadata" as const,
+    src, controls: true, preload: "none" as const,
     onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => setNow(e.currentTarget.currentTime),
     onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0),
   };
   return (
     <div className="space-y-3">
       {!src ? <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">Aucun média disponible.</p>
+        : youtubeId ? <YouTubeMedia videoId={youtubeId} controlsRef={youtubeRef} onReady={setYoutubeReady} onTime={(seconds, length) => { setNow(seconds); setDuration(length); }} />
         : kind === "audio"
           ? <audio {...common} ref={(el) => { ref.current = el; }} className="w-full" />
           : <video {...common} ref={(el) => { ref.current = el; }} playsInline className="aspect-video w-full rounded-md bg-foreground/90" />}
@@ -45,10 +51,11 @@ export function TimedMedia({ src, kind, comments, onAdd, onRemove }: {
       {onAdd && src && (
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <Input value={text} placeholder={`Votre commentaire à ${formatTimecode(at ?? now)}`} aria-label="Commentaire au minutage"
-            onFocus={() => { setAt(ref.current?.currentTime ?? now); ref.current?.pause(); }}
+            disabled={!!youtubeId && !youtubeReady}
+            onFocus={() => { setAt(youtubeId ? youtubeRef.current?.currentTime() ?? now : ref.current?.currentTime ?? now); if (youtubeId) youtubeRef.current?.pause(); else ref.current?.pause(); }}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
-          <Button type="button" variant="outline" onClick={add} disabled={!text.trim()}><MessageSquarePlus className="mr-1 h-4 w-4" />Commenter à {formatTimecode(at ?? now)}</Button>
+          <Button type="button" variant="outline" onClick={add} disabled={!text.trim() || (!!youtubeId && !youtubeReady)}><MessageSquarePlus className="mr-1 h-4 w-4" />Commenter à {formatTimecode(at ?? now)}</Button>
         </div>
       )}
       {sorted.length > 0 ? (
