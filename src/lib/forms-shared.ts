@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const FIELD_TYPES = ["text", "textarea", "email", "phone", "number", "date", "select", "radio", "checkbox", "datepoll", "media", "heading"] as const;
+export const FIELD_TYPES = ["text", "textarea", "email", "phone", "number", "date", "select", "radio", "checkbox", "datepoll", "media", "file", "heading"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 export const fieldSchema = z.object({

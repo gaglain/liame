@@ -8,6 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { DatePollTable } from "@/components/forms/DatePollTable";
 import { TimedMedia } from "@/components/forms/TimedMedia";
+import { FormFileUpload } from "@/components/forms/FormFileUpload";
+import { parseFormFiles } from "@/lib/form-files";
 import { encodeDatePoll, encodeTimedComment, type TimedComment, type Vote } from "@/lib/forms-shared";
 
 export const Route = createFileRoute("/f/$slug")({
@@ -36,12 +38,13 @@ function PublicForm() {
   const router = useRouter();
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState("");
+  const [uploading, setUploading] = useState<Record<string, boolean>>({});
 
   // Smartlink: prefill fields from URL params (?email=..&prenom=..&src=..)
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const pre: Record<string, string> = {};
-    p.forEach((v, k) => { if (k !== "src") pre[k] = v; });
+    p.forEach((v, k) => { if (k !== "src" && !form?.fields.some((f) => f.key === k && f.type === "file")) pre[k] = v; });
     setAnswers((a) => ({ ...pre, ...a }));
     setSource(p.get("src") ?? document.referrer.slice(0, 200));
   }, []);
@@ -53,6 +56,7 @@ function PublicForm() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (Object.values(uploading).some(Boolean)) return;
     setState("sending"); setError("");
     try {
       const full: Record<string, string | string[]> = { ...answers };
@@ -106,7 +110,10 @@ function PublicForm() {
               return (
                 <div key={f.id} className="space-y-2">
                   <Label>{f.label}{f.required && <span className="text-destructive"> *</span>}</Label>
-                  {f.type === "datepoll" ? (
+                  {f.type === "file" ? (
+                    <FormFileUpload slug={slug} fieldKey={f.key} label={f.label} files={parseFormFiles(str)} onChange={(files) => set(f.key, files.length ? JSON.stringify(files) : "")}
+                      onBusy={(busy) => setUploading((old) => ({ ...old, [f.key]: busy }))} />
+                  ) : f.type === "datepoll" ? (
                     <DatePollTable slots={f.options} dateFormat={dateFormat} tallies={form.shared[f.key]?.slots} best={form.shared[f.key]?.best} rows={form.shared[f.key]?.rows}
                       mine={votes[f.key] ?? {}} onVote={(slot, vote) => setVotes((v) => ({ ...v, [f.key]: { ...(v[f.key] ?? {}), [slot]: vote } }))} />
                   ) : f.type === "media" ? (
@@ -138,7 +145,7 @@ function PublicForm() {
               );
             })}
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full" disabled={state === "sending"}>{state === "sending" ? "Envoi…" : form.settings.buttonLabel || "Envoyer"}</Button>
+            <Button type="submit" className="w-full" disabled={state === "sending" || Object.values(uploading).some(Boolean)}>{state === "sending" ? "Envoi…" : form.settings.buttonLabel || "Envoyer"}</Button>
           </form>
         )}
       </div>

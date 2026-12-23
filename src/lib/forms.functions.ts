@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Json } from "@/integrations/supabase/types";
 import { fieldSchema, settingsSchema, renderTemplate, parseRecipients, formatDateAnswer, formatDatePollAnswer, parseDatePoll, encodeDatePoll, parseTimedComments, encodeTimedComment, duplicateTitle, type FormField, type FormSettings, type Vote } from "@/lib/forms-shared";
 import { summarizeResponses, type NamedComment, type SlotTally } from "@/lib/forms-summary";
+import { parseFormFiles, validFormFilePath, formFileNames, FORM_FILE_MAX } from "./form-files";
 
 export type SharedResults = Record<string, { slots?: SlotTally[]; best?: string[]; rows?: { name: string; votes: Record<string, Vote> }[]; comments?: NamedComment[] }>;
 
@@ -172,6 +173,15 @@ export const submitPublicForm = createServerFn({ method: "POST" })
         v = encodeDatePoll(Object.fromEntries(f.options.filter((o) => votes[o]).map((o) => [o, votes[o]]))).join(", ");
       } else if (f.type === "media") {
         v = parseTimedComments(Array.isArray(raw) ? raw.join("\n") : (raw ?? "")).slice(0, 100).map(encodeTimedComment).join("\n");
+      } else if (f.type === "file") {
+        const files = parseFormFiles(typeof raw === "string" ? raw : "");
+        for (const file of files) {
+          if (!validFormFilePath(file.path, form.user_id, form.id, f.key)) throw new Error(`Fichier invalide : ${f.label}`);
+          const { data: info, error } = await db.storage.from("form-uploads").info(file.path);
+          if (error || !info || typeof info.size !== "number" || info.size <= 0 || info.size > FORM_FILE_MAX) throw new Error(`Fichier manquant ou trop lourd : ${file.name}`);
+          file.size = info.size;
+        }
+        v = files.length ? JSON.stringify(files) : "";
       } else v = Array.isArray(raw) ? raw.join(", ") : (raw ?? "").trim();
       if (f.required && !v) throw new Error(`Champ obligatoire : ${f.label}`);
       if (v && f.type === "email" && !z.string().email().safeParse(v).success) throw new Error(`Email invalide : ${f.label}`);
@@ -218,6 +228,7 @@ export const submitPublicForm = createServerFn({ method: "POST" })
     for (const f of fields) {
       if (f.type === "date" && display[f.key]) display[f.key] = formatDateAnswer(display[f.key]!, dateFormat);
       if (f.type === "datepoll" && display[f.key]) display[f.key] = formatDatePollAnswer(display[f.key]!, dateFormat);
+      if (f.type === "file" && display[f.key]) display[f.key] = formFileNames(display[f.key]!);
     }
     const vars: Record<string, string> = { ...display, email: email ?? "", form_title: form.title };
     let emailStatus: string | null = null;

@@ -1,4 +1,5 @@
 import { parseDatePoll, parseTimedComments, respondentName, type FormField, type Vote } from "./forms-shared";
+import { formFileNames } from "./form-files";
 
 export type SlotTally = { slot: string; yes: number; maybe: number; no: number };
 export type NamedComment = { seconds: number; text: string; name: string };
@@ -34,6 +35,11 @@ export function summarizeResponses(fields: FormField[], all: Answers[]): FieldSu
   const out: FieldSummary[] = [];
   for (const field of fields) {
     if (field.type === "heading") continue;
+    if (field.type === "file") {
+      const samples = all.map((a) => formFileNames(a[field.key] ?? "")).filter(Boolean);
+      out.push({ kind: "text", field, answered: samples.length, samples: samples.slice(0, 20) });
+      continue;
+    }
     const filled = all.filter((a) => (a[field.key] ?? "").trim() !== "");
     const answered = filled.length;
     if (field.type === "select" || field.type === "radio" || field.type === "checkbox") {

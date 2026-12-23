@@ -18,6 +18,8 @@ import { deleteForm, duplicateForm, listForms, listSubmissions, saveForm } from 
 import { FIELD_TYPES, fieldSchema, formatDateAnswer, formatDatePollAnswer, isSlot, keyFromLabel, parseRecipients, renderTemplate, type DateFormat, type FieldType, type FormField, type ShareMode } from "@/lib/forms-shared";
 import { DateSlotsEditor, MediaFieldEditor } from "@/components/forms/FieldExtras";
 import { FormSummary } from "@/components/forms/FormSummary";
+import { FormFileDownloads } from "@/components/forms/FormFileDownloads";
+import { formFileNames } from "@/lib/form-files";
 
 export const Route = createFileRoute("/_authenticated/forms")({
   head: () => ({
@@ -35,7 +37,7 @@ export const Route = createFileRoute("/_authenticated/forms")({
 
 const TYPE_LABEL: Record<FieldType, string> = {
   text: "Texte court", textarea: "Texte long", email: "Email", phone: "Téléphone", number: "Nombre", date: "Date",
-  select: "Liste déroulante", radio: "Choix unique", checkbox: "Cases à cocher", datepoll: "Sondage de dates", media: "Vidéo / audio à commenter", heading: "Titre de section",
+  select: "Liste déroulante", radio: "Choix unique", checkbox: "Cases à cocher", datepoll: "Sondage de dates", media: "Vidéo / audio à commenter", file: "Dépôt de fichiers", heading: "Titre de section",
 };
 const CRM_OPTIONS = [["", "Ne pas enregistrer"], ["email", "Email"], ["first_name", "Prénom"], ["last_name", "Nom"], ["phone", "Téléphone"], ["custom", "Champ personnalisé"]] as const;
 
@@ -176,6 +178,7 @@ function FormsPage() {
                 )}
                 {f.type === "datepoll" && <DateSlotsEditor slots={f.options} onChange={(options) => updF(i, { options })} />}
                 {f.type === "media" && <MediaFieldEditor field={f} onChange={(patch) => updF(i, patch)} />}
+                {f.type === "file" && <p className="text-sm text-muted-foreground">Les participants pourront déposer plusieurs fichiers (50 Mo par fichier). Vous les téléchargerez dans l’onglet Réponses. Ils restent privés.</p>}
               </CardContent></Card>
             ))}
           </div>
@@ -262,6 +265,7 @@ function Responses({ formId, fields, dateFormat }: { formId: string; fields: For
   const cell = (c: FormField, a: Record<string, string>) => {
     const v = a[c.key] ?? "";
     if (c.type === "datepoll") return formatDatePollAnswer(v, dateFormat);
+    if (c.type === "file") return formFileNames(v);
     return c.type === "date" && v ? formatDateAnswer(v, dateFormat) : v;
   };
   const exportCsv = () => {
@@ -277,7 +281,7 @@ function Responses({ formId, fields, dateFormat }: { formId: string; fields: For
       <CardContent className="overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="border-b text-left text-muted-foreground"><th className="p-2">Date</th>{cols.map((c) => <th key={c.id} className="p-2">{c.label}</th>)}<th className="p-2">Provenance</th><th className="p-2">Email auto</th></tr></thead>
         <tbody>{rows.map((r) => { const a = r.answers as Record<string, string>; return (
-          <tr key={r.id} className="border-b"><td className="p-2 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>{cols.map((c) => <td key={c.id} className="p-2 whitespace-pre-line">{cell(c, a)}</td>)}<td className="p-2">{r.source}</td><td className="p-2">{r.email_status === "sent" ? "Envoyé" : r.email_status ?? "—"}</td></tr>
+          <tr key={r.id} className="border-b"><td className="p-2 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>{cols.map((c) => <td key={c.id} className="p-2 whitespace-pre-line">{c.type === "file" ? <FormFileDownloads submissionId={r.id} fieldKey={c.key} value={a[c.key] ?? ""} /> : cell(c, a)}</td>)}<td className="p-2">{r.source}</td><td className="p-2">{r.email_status === "sent" ? "Envoyé" : r.email_status ?? "—"}</td></tr>
         ); })}</tbody>
       </table></CardContent></Card>
   );
