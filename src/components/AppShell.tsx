@@ -31,6 +31,7 @@ import {
   X,
   type LucideIcon,
   MapPin,
+  FolderOpen,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
