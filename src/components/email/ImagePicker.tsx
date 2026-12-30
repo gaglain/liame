@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { getLibrary, registerMedia } from "@/lib/library.functions";
+import { ALL_MEDIA, UNFILED_MEDIA, filterMediaByFolder } from "@/lib/media-library";
 
 /**
  * Upload an image from the computer or pick one already stored in the library,
@@ -22,13 +23,16 @@ export function ImagePicker({
   const fr = locale === "fr";
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [folderFilter, setFolderFilter] = useState(ALL_MEDIA);
   const inputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
 
   const fetchLibrary = useServerFn(getLibrary);
   const register = useServerFn(registerMedia);
   const { data } = useQuery({ queryKey: ["library"], queryFn: () => fetchLibrary(), enabled: open });
-  const images = (data?.media ?? []).filter((m) => m.kind === "image" && m.public_url);
+  const folders = data?.folders ?? [];
+  const allImages = (data?.media ?? []).filter((m) => m.kind === "image" && m.public_url);
+  const images = filterMediaByFolder(allImages, folderFilter);
 
   const upload = async (files: FileList | null) => {
     const file = files?.[0];
@@ -50,6 +54,7 @@ export function ImagePicker({
           sizeBytes: file.size,
           mimeType: file.type,
           kind: "image",
+          ...(folderFilter !== ALL_MEDIA && folderFilter !== UNFILED_MEDIA ? { folderId: folderFilter } : {}),
         },
       });
       queryClient.invalidateQueries({ queryKey: ["library"] });
@@ -78,6 +83,18 @@ export function ImagePicker({
           <Button type="button" size="sm" disabled={busy} onClick={() => inputRef.current?.click()}>
             {busy ? (fr ? "Envoi…" : "Uploading…") : fr ? "Charger une image" : "Upload an image"}
           </Button>
+          <select
+            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+            value={folderFilter}
+            aria-label={fr ? "Filtrer les images par dossier" : "Filter images by folder"}
+            onChange={(event) => setFolderFilter(event.target.value)}
+          >
+            <option value={ALL_MEDIA}>{fr ? "Tous les dossiers" : "All folders"}</option>
+            <option value={UNFILED_MEDIA}>{fr ? "Sans dossier" : "No folder"}</option>
+            {folders.map((folder) => (
+              <option key={folder.id} value={folder.id}>{folder.name}</option>
+            ))}
+          </select>
           {images.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               {fr ? "Aucune image stockée pour l'instant." : "No stored image yet."}
@@ -94,7 +111,7 @@ export function ImagePicker({
                   }}
                   className="overflow-hidden rounded border border-border hover:border-primary"
                 >
-                  <img src={image.public_url!} alt={image.name} className="h-16 w-full object-cover" />
+                  <img src={image.public_url!} alt={image.name} loading="lazy" width={160} height={80} className="h-16 w-full object-cover" />
                 </button>
               ))}
             </div>

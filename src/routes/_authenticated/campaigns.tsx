@@ -266,6 +266,7 @@ function Campaigns() {
   const projects = library?.projects ?? [];
   const templates = library?.templates ?? [];
   const media = library?.media ?? [];
+  const mediaFolders = library?.folders ?? [];
   const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name ?? null;
   const listName = (id: string | null) => lists.find((l) => l.id === id)?.name ?? null;
 
@@ -704,15 +705,15 @@ function Campaigns() {
 
       <Card style={{ boxShadow: "var(--shadow-card)" }}>
         <CardHeader>
-          <CardTitle>{fr ? "Images et PDF" : "Images and PDFs"}</CardTitle>
+          <CardTitle>{fr ? "Bibliothèque de médias" : "Media library"}</CardTitle>
           <p className="text-sm text-muted-foreground">
             {fr
-              ? "Bibliothèque réutilisable : copiez le lien d'une image pour l'insérer dans un bloc image."
-              : "Reusable library: copy an image link to drop it into an image block."}
+              ? "Classez vos images et PDF dans des dossiers, puis copiez le lien d'une image pour l'insérer dans un bloc."
+              : "Organize images and PDFs into folders, then copy an image link to use it in a block."}
           </p>
         </CardHeader>
         <CardContent>
-          <MediaLibrary items={media} locale={locale} {...(form.projectId ? { projectId: form.projectId } : {})} />
+          <MediaLibrary items={media} folders={mediaFolders} locale={locale} {...(form.projectId ? { projectId: form.projectId } : {})} />
         </CardContent>
       </Card>
 

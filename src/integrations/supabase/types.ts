@@ -1310,6 +1310,7 @@ export type Database = {
         Row: {
           bucket: string
           created_at: string
+          folder_id: string | null
           id: string
           kind: string
           mime_type: string | null
@@ -1324,6 +1325,7 @@ export type Database = {
         Insert: {
           bucket?: string
           created_at?: string
+          folder_id?: string | null
           id?: string
           kind?: string
           mime_type?: string | null
@@ -1337,6 +1339,7 @@ export type Database = {
         Update: {
           bucket?: string
           created_at?: string
+          folder_id?: string | null
           id?: string
           kind?: string
           mime_type?: string | null
@@ -1349,6 +1352,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "media_assets_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "media_folders"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "media_assets_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
@@ -1356,6 +1366,28 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      media_folders: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       notifications: {
         Row: {
