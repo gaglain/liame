@@ -32,6 +32,7 @@ import { Route as AuthenticatedKeysRouteImport } from './routes/_authenticated/k
 import { Route as AuthenticatedLinkClicksRouteImport } from './routes/_authenticated/link-clicks'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedMailboxesRouteImport } from './routes/_authenticated/mailboxes'
+import { Route as AuthenticatedMediaRouteImport } from './routes/_authenticated/media'
 import { Route as AuthenticatedOrfeoRouteImport } from './routes/_authenticated/orfeo'
 import { Route as AuthenticatedOverviewRouteImport } from './routes/_authenticated/overview'
 import { Route as AuthenticatedPlacesRouteImport } from './routes/_authenticated/places'
@@ -41,6 +42,7 @@ import { Route as AuthenticatedSendsRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTemplatesRouteImport } from './routes/_authenticated/templates'
+import { Route as DTokenRouteImport } from './routes/d.$token'
 import { Route as FSlugRouteImport } from './routes/f.$slug'
 import { Route as AuthenticatedCampaignIdRouteImport } from './routes/_authenticated/campaign.$id'
 import { Route as AuthenticatedContactIdRouteImport } from './routes/_authenticated/contact.$id'
@@ -173,6 +175,11 @@ const AuthenticatedMailboxesRoute = AuthenticatedMailboxesRouteImport.update({
   path: '/mailboxes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMediaRoute = AuthenticatedMediaRouteImport.update({
+  id: '/media',
+  path: '/media',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedOrfeoRoute = AuthenticatedOrfeoRouteImport.update({
   id: '/orfeo',
   path: '/orfeo',
@@ -218,6 +225,11 @@ const AuthenticatedTemplatesRoute = AuthenticatedTemplatesRouteImport.update({
   id: '/templates',
   path: '/templates',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const DTokenRoute = DTokenRouteImport.update({
+  id: '/d/$token',
+  path: '/d/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const FSlugRoute = FSlugRouteImport.update({
   id: '/f/$slug',
@@ -311,6 +323,7 @@ export interface FileRoutesByFullPath {
   '/link-clicks': typeof AuthenticatedLinkClicksRoute
   '/lists': typeof AuthenticatedListsRoute
   '/mailboxes': typeof AuthenticatedMailboxesRoute
+  '/media': typeof AuthenticatedMediaRoute
   '/orfeo': typeof AuthenticatedOrfeoRoute
   '/overview': typeof AuthenticatedOverviewRoute
   '/places': typeof AuthenticatedPlacesRoute
@@ -320,6 +333,7 @@ export interface FileRoutesByFullPath {
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/templates': typeof AuthenticatedTemplatesRoute
+  '/d/$token': typeof DTokenRoute
   '/f/$slug': typeof FSlugRoute
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
@@ -357,6 +371,7 @@ export interface FileRoutesByTo {
   '/link-clicks': typeof AuthenticatedLinkClicksRoute
   '/lists': typeof AuthenticatedListsRoute
   '/mailboxes': typeof AuthenticatedMailboxesRoute
+  '/media': typeof AuthenticatedMediaRoute
   '/orfeo': typeof AuthenticatedOrfeoRoute
   '/overview': typeof AuthenticatedOverviewRoute
   '/places': typeof AuthenticatedPlacesRoute
@@ -366,6 +381,7 @@ export interface FileRoutesByTo {
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/templates': typeof AuthenticatedTemplatesRoute
+  '/d/$token': typeof DTokenRoute
   '/f/$slug': typeof FSlugRoute
   '/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/contact/$id': typeof AuthenticatedContactIdRoute
@@ -405,6 +421,7 @@ export interface FileRoutesById {
   '/_authenticated/link-clicks': typeof AuthenticatedLinkClicksRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/mailboxes': typeof AuthenticatedMailboxesRoute
+  '/_authenticated/media': typeof AuthenticatedMediaRoute
   '/_authenticated/orfeo': typeof AuthenticatedOrfeoRoute
   '/_authenticated/overview': typeof AuthenticatedOverviewRoute
   '/_authenticated/places': typeof AuthenticatedPlacesRoute
@@ -414,6 +431,7 @@ export interface FileRoutesById {
   '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/templates': typeof AuthenticatedTemplatesRoute
+  '/d/$token': typeof DTokenRoute
   '/f/$slug': typeof FSlugRoute
   '/_authenticated/campaign/$id': typeof AuthenticatedCampaignIdRoute
   '/_authenticated/contact/$id': typeof AuthenticatedContactIdRoute
@@ -453,6 +471,7 @@ export interface FileRouteTypes {
     | '/link-clicks'
     | '/lists'
     | '/mailboxes'
+    | '/media'
     | '/orfeo'
     | '/overview'
     | '/places'
@@ -462,6 +481,7 @@ export interface FileRouteTypes {
     | '/sequences'
     | '/settings'
     | '/templates'
+    | '/d/$token'
     | '/f/$slug'
     | '/campaign/$id'
     | '/contact/$id'
@@ -499,6 +519,7 @@ export interface FileRouteTypes {
     | '/link-clicks'
     | '/lists'
     | '/mailboxes'
+    | '/media'
     | '/orfeo'
     | '/overview'
     | '/places'
@@ -508,6 +529,7 @@ export interface FileRouteTypes {
     | '/sequences'
     | '/settings'
     | '/templates'
+    | '/d/$token'
     | '/f/$slug'
     | '/campaign/$id'
     | '/contact/$id'
@@ -546,6 +568,7 @@ export interface FileRouteTypes {
     | '/_authenticated/link-clicks'
     | '/_authenticated/lists'
     | '/_authenticated/mailboxes'
+    | '/_authenticated/media'
     | '/_authenticated/orfeo'
     | '/_authenticated/overview'
     | '/_authenticated/places'
@@ -555,6 +578,7 @@ export interface FileRouteTypes {
     | '/_authenticated/sequences'
     | '/_authenticated/settings'
     | '/_authenticated/templates'
+    | '/d/$token'
     | '/f/$slug'
     | '/_authenticated/campaign/$id'
     | '/_authenticated/contact/$id'
@@ -575,6 +599,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   PendingRoute: typeof PendingRoute
+  DTokenRoute: typeof DTokenRoute
   FSlugRoute: typeof FSlugRoute
   ApiPublicCronDispatchEmailsRoute: typeof ApiPublicCronDispatchEmailsRoute
   ApiPublicCronRunSequencesRoute: typeof ApiPublicCronRunSequencesRoute
@@ -751,6 +776,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMailboxesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/media': {
+      id: '/_authenticated/media'
+      path: '/media'
+      fullPath: '/media'
+      preLoaderRoute: typeof AuthenticatedMediaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/orfeo': {
       id: '/_authenticated/orfeo'
       path: '/orfeo'
@@ -813,6 +845,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/templates'
       preLoaderRoute: typeof AuthenticatedTemplatesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/d/$token': {
+      id: '/d/$token'
+      path: '/d/$token'
+      fullPath: '/d/$token'
+      preLoaderRoute: typeof DTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/f/$slug': {
       id: '/f/$slug'
@@ -928,6 +967,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLinkClicksRoute: typeof AuthenticatedLinkClicksRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedMailboxesRoute: typeof AuthenticatedMailboxesRoute
+  AuthenticatedMediaRoute: typeof AuthenticatedMediaRoute
   AuthenticatedOrfeoRoute: typeof AuthenticatedOrfeoRoute
   AuthenticatedOverviewRoute: typeof AuthenticatedOverviewRoute
   AuthenticatedPlacesRoute: typeof AuthenticatedPlacesRoute
@@ -961,6 +1001,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLinkClicksRoute: AuthenticatedLinkClicksRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedMailboxesRoute: AuthenticatedMailboxesRoute,
+  AuthenticatedMediaRoute: AuthenticatedMediaRoute,
   AuthenticatedOrfeoRoute: AuthenticatedOrfeoRoute,
   AuthenticatedOverviewRoute: AuthenticatedOverviewRoute,
   AuthenticatedPlacesRoute: AuthenticatedPlacesRoute,
@@ -982,6 +1023,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   PendingRoute: PendingRoute,
+  DTokenRoute: DTokenRoute,
   FSlugRoute: FSlugRoute,
   ApiPublicCronDispatchEmailsRoute: ApiPublicCronDispatchEmailsRoute,
   ApiPublicCronRunSequencesRoute: ApiPublicCronRunSequencesRoute,

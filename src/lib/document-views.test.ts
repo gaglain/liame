@@ -21,8 +21,8 @@ test("l'identifiant du destinataire n'est jamais envoyé à un autre site ni à 
 
 test("seules les adresses de lecteur PDF sont reconnues", () => {
   expect(shareTokenFromPath(`/d/${share}`)).toBe(share);
-  expect(shareTokenFromPath("/d/court")).toBeNull();
-  expect(shareTokenFromPath(`/x/${share}`)).toBeNull();
+  expect(shareTokenFromPath("/d/court")).toBe(null);
+  expect(shareTokenFromPath(`/x/${share}`)).toBe(null);
 });
 
 test("le temps par page ne recule jamais et ignore les pages hors document", () => {
