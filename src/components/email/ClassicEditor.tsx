@@ -1,5 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { ImagePicker } from "./ImagePicker";
+import { MediaPickerDialog } from "@/components/media/MediaPickerDialog";
+import { shareMedia } from "@/lib/documents.functions";
 
 const TOOLS = [
   { cmd: "bold", label: "B", className: "font-bold" },
@@ -26,6 +30,46 @@ export function ClassicEditor({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const fr = locale === "fr";
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const savedRange = useRef<Range | null>(null);
+  const share = useServerFn(shareMedia);
+
+  /** The library dialog takes focus, so remember where the cursor was. */
+  const rememberCursor = () => {
+    const selection = window.getSelection();
+    const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    savedRange.current = range && ref.current?.contains(range.commonAncestorContainer) ? range.cloneRange() : null;
+  };
+  const restoreCursor = () => {
+    const editor = ref.current;
+    if (!editor) return;
+    editor.focus();
+    const selection = window.getSelection();
+    if (!selection) return;
+    let range = savedRange.current;
+    if (!range) {
+      range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+    }
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+  const insertTrackedPdf = async (id: string) => {
+    try {
+      const { url, name } = await share({ data: { id } });
+      // Wait for the dialog to hand focus back before writing into the editor.
+      window.setTimeout(() => {
+        restoreCursor();
+        const selected = window.getSelection()?.toString().trim();
+        const label = (selected || name).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+        document.execCommand("insertHTML", false, `<a href="${url}">${label}</a>&nbsp;`);
+        if (ref.current) onChange(ref.current.innerHTML);
+      }, 200);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Error");
+    }
+  };
 
   useEffect(() => {
     if (ref.current && ref.current.innerHTML !== html) ref.current.innerHTML = html;
@@ -100,6 +144,25 @@ export function ClassicEditor({
           locale={locale}
           label={fr ? "Image" : "Image"}
           onSelect={(url) => run("insertImage", url)}
+        />
+        <button
+          type="button"
+          title={fr ? "Insère un lien vers un PDF de la bibliothèque et suit sa lecture page par page" : "Inserts a link to a library PDF and tracks its reading page by page"}
+          onMouseDown={rememberCursor}
+          onClick={() => setPdfOpen(true)}
+          className="h-8 rounded-md border border-border bg-card px-2 text-sm"
+        >
+          {fr ? "PDF suivi" : "Tracked PDF"}
+        </button>
+        <MediaPickerDialog
+          open={pdfOpen}
+          onOpenChange={setPdfOpen}
+          locale={locale}
+          only="pdf"
+          onPick={(files) => {
+            const file = files[0];
+            if (file) void insertTrackedPdf(file.id);
+          }}
         />
         <button
           type="button"

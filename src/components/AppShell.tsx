@@ -73,6 +73,7 @@ type AppPath =
   | "/calendar"
   | "/contacts-tracking"
   | "/link-clicks"
+  | "/media"
   | "/segments-tracking"
   | "/sequences"
   | "/crm"
@@ -106,6 +107,7 @@ const groups: NavGroup[] = [
       { to: "/sends", key: "nav_sends", icon: MailCheck },
       { to: "/email-tracking", key: "nav_email_tracking", icon: MailCheck },
       { to: "/templates", key: "nav_templates", icon: FileText },
+      { to: "/media", key: "nav_media", icon: FolderOpen },
       { to: "/prospects", key: "nav_prospects", icon: Flame },
       { to: "/calendar", key: "nav_calendar", icon: CalendarClock },
       { to: "/contacts-tracking", key: "nav_contacts_tracking", icon: MousePointerClick },

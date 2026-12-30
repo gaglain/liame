@@ -18,6 +18,7 @@ import { MailCheck } from "lucide-react";
 import { MailCenter } from "@/components/MailCenter";
 import { OrfeoActivityCard } from "@/components/OrfeoActivityCard";
 import { TasksCard } from "@/components/TasksCard";
+import { DocumentViews } from "@/components/media/DocumentViews";
 import { EditContactDialog } from "@/components/EditContactDialog";
 
 export const Route = createFileRoute("/_authenticated/contact/$id")({
@@ -199,6 +200,11 @@ function ContactPage() {
         suggestions={data.colleagues.filter((p) => p.id !== c.id).map((p) => ({ email: p.email, name: [p.first_name, p.last_name].filter(Boolean).join(" ") || p.email }))} />
 
       <TasksCard fr={fr} contactId={c.id} />
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">{fr ? "PDF consultés" : "PDFs read"}</CardTitle></CardHeader>
+        <CardContent><DocumentViews fr={fr} contactId={c.id} /></CardContent>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

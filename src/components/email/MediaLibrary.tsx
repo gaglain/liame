@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Copy, FileText, Folder, FolderPlus, Search, Trash2, Upload } from "lucide-react";
+import { BarChart3, Copy, FileText, Folder, FolderPlus, Search, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,9 @@ import {
   renameMediaFolder,
 } from "@/lib/library.functions";
 import { ALL_MEDIA, UNFILED_MEDIA, filterMediaByFolder } from "@/lib/media-library";
+import { shareMedia } from "@/lib/documents.functions";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DocumentViews } from "@/components/media/DocumentViews";
 
 export type MediaAsset = {
   id: string;
@@ -62,6 +65,17 @@ export function MediaLibrary({
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["library"] });
   const onError = (error: unknown) => toast.error(error instanceof Error ? error.message : "Error");
+  const share = useServerFn(shareMedia);
+  const [readingsOf, setReadingsOf] = useState<MediaAsset | null>(null);
+  const copyTrackedLink = async (item: MediaAsset) => {
+    try {
+      const { url } = await share({ data: { id: item.id } });
+      await navigator.clipboard.writeText(url);
+      toast.success(fr ? "Lien suivi copié : collez-le dans un email" : "Tracked link copied: paste it into an email");
+    } catch (error) {
+      onError(error);
+    }
+  };
   const currentFolder = folders.find((folder) => folder.id === selectedFolder);
 
   const removeMutation = useMutation({
@@ -189,7 +203,6 @@ export function MediaLibrary({
         ref={inputRef}
         type="file"
         multiple
-        accept="image/*,application/pdf"
         hidden
         onChange={(event) => upload(event.target.files)}
       />
@@ -358,21 +371,34 @@ export function MediaLibrary({
                     ))}
                   </select>
                   <div className="flex gap-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-8 flex-1 px-2 text-xs"
-                      disabled={!item.public_url}
-                      onClick={async () => {
-                        if (!item.public_url) return;
-                        await navigator.clipboard.writeText(item.public_url);
-                        toast.success(fr ? "Lien copié" : "Link copied");
-                      }}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                      {fr ? "Copier le lien" : "Copy link"}
-                    </Button>
+                    {item.mime_type === "application/pdf" ? (
+                      <>
+                        <Button type="button" size="sm" variant="outline" className="h-8 min-w-0 flex-1 px-2 text-xs" onClick={() => copyTrackedLink(item)}>
+                          <Copy className="h-3.5 w-3.5" />
+                          {fr ? "Lien suivi" : "Tracked link"}
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="h-8 px-2 text-xs" onClick={() => setReadingsOf(item)}>
+                          <BarChart3 className="h-3.5 w-3.5" />
+                          {fr ? "Lectures" : "Readings"}
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 flex-1 px-2 text-xs"
+                        disabled={!item.public_url}
+                        onClick={async () => {
+                          if (!item.public_url) return;
+                          await navigator.clipboard.writeText(item.public_url);
+                          toast.success(fr ? "Lien copié" : "Link copied");
+                        }}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        {fr ? "Copier le lien" : "Copy link"}
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       size="sm"
@@ -390,6 +416,17 @@ export function MediaLibrary({
           )}
         </div>
       </div>
+      <Dialog open={!!readingsOf} onOpenChange={(open) => { if (!open) setReadingsOf(null); }}>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="truncate">{readingsOf?.name}</DialogTitle>
+            <DialogDescription>
+              {fr ? "Qui a ouvert ce PDF, combien de temps, et sur quelles pages." : "Who opened this PDF, for how long, and on which pages."}
+            </DialogDescription>
+          </DialogHeader>
+          {readingsOf && <DocumentViews fr={fr} assetId={readingsOf.id} />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

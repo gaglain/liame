@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { withDocumentReader } from "@/lib/document-views";
+import { PUBLIC_SITE_URL } from "@/lib/public-url";
 
 /** Click tracking: stamps the recipient then redirects to the original link. */
 export const Route = createFileRoute("/api/public/t/c")({
@@ -27,6 +29,10 @@ export const Route = createFileRoute("/api/public/t/c")({
         }
 
         if (!destination) return new Response("invalid_link", { status: 400 });
+        // A link to one of our own tracked PDFs keeps the recipient, so the reading is attributed to them.
+        if (token) {
+          destination = withDocumentReader(destination, token, [new URL(request.url).host, new URL(PUBLIC_SITE_URL).host]);
+        }
         return new Response(null, {
           status: 302,
           headers: { location: destination.toString(), "cache-control": "no-store" },
