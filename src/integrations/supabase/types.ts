@@ -895,6 +895,67 @@ export type Database = {
           },
         ]
       }
+      document_views: {
+        Row: {
+          asset_id: string
+          contact_id: string | null
+          email: string | null
+          id: string
+          last_seen_at: string
+          page_count: number
+          pages: NonNullable<Json>
+          source: string | null
+          source_id: string | null
+          started_at: string
+          total_seconds: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          contact_id?: string | null
+          email?: string | null
+          id?: string
+          last_seen_at?: string
+          page_count?: number
+          pages?: NonNullable<Json>
+          source?: string | null
+          source_id?: string | null
+          started_at?: string
+          total_seconds?: number
+          user_id: string
+        }
+        Update: {
+          asset_id?: string
+          contact_id?: string | null
+          email?: string | null
+          id?: string
+          last_seen_at?: string
+          page_count?: number
+          pages?: NonNullable<Json>
+          source?: string | null
+          source_id?: string | null
+          started_at?: string
+          total_seconds?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_views_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_views_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       domain_checks: {
         Row: {
           auth_score: number
@@ -1318,6 +1379,7 @@ export type Database = {
           path: string
           project_id: string | null
           public_url: string | null
+          share_token: string | null
           size_bytes: number
           user_id: string
         }
@@ -1333,6 +1395,7 @@ export type Database = {
           path: string
           project_id?: string | null
           public_url?: string | null
+          share_token?: string | null
           size_bytes?: number
           user_id: string
         }
@@ -1347,6 +1410,7 @@ export type Database = {
           path?: string
           project_id?: string | null
           public_url?: string | null
+          share_token?: string | null
           size_bytes?: number
           user_id?: string
         }

@@ -1,0 +1,2 @@
+ALTER POLICY "own document views read" ON public.document_views USING ((select auth.uid()) = user_id);
+ALTER POLICY "own document views delete" ON public.document_views USING ((select auth.uid()) = user_id);

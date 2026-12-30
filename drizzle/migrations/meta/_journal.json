@@ -309,6 +309,20 @@
       "when": 1798639452451,
       "tag": "0043_media_library_folders",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798641014970,
+      "tag": "0044_document_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798641077337,
+      "tag": "0045_document_views_policy_perf",
+      "breakpoints": true
     }
   ]
 }
