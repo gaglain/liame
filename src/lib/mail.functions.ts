@@ -22,7 +22,7 @@ export const sendContactEmail = createServerFn({ method: "POST" })
       extraTo: z.array(z.string().trim().email().max(255)).max(50).default([]),
       cc: z.array(z.string().trim().email().max(255)).max(50).default([]),
       bcc: z.array(z.string().trim().email().max(255)).max(50).default([]),
-      attachments: z.array(z.object({ name: z.string().max(255), path: z.string().max(500), type: z.string().max(200).optional() })).max(10).default([]),
+      attachments: z.array(z.object({ name: z.string().max(255), path: z.string().max(500), type: z.string().max(200).optional(), bucket: z.enum(["campaign-attachments", "email-media"]).optional() })).max(10).default([]),
     }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -46,7 +46,7 @@ export const sendContactEmail = createServerFn({ method: "POST" })
       const attachments: { filename: string; content: string; type?: string }[] = [];
       for (const a of data.attachments) {
         if (!a.path.startsWith(`${userId}/`)) throw new Error("attachment_forbidden");
-        const { data: blob, error: dlErr } = await supabase.storage.from("campaign-attachments").download(a.path);
+        const { data: blob, error: dlErr } = await supabase.storage.from(a.bucket ?? "campaign-attachments").download(a.path);
         if (dlErr || !blob) throw new Error(`Pièce jointe introuvable : ${a.name}`);
         const bytes = new Uint8Array(await blob.arrayBuffer());
         let bin = "";
@@ -87,7 +87,7 @@ export const sendBatchTaskEmails = createServerFn({ method: "POST" })
       subject: z.string().trim().min(1).max(300),
       body: z.string().min(1).max(100000),
       mailboxId: z.string().uuid().optional(),
-      attachments: z.array(z.object({ name: z.string().max(255), path: z.string().max(500), type: z.string().max(200).optional() })).max(10).default([]),
+      attachments: z.array(z.object({ name: z.string().max(255), path: z.string().max(500), type: z.string().max(200).optional(), bucket: z.enum(["campaign-attachments", "email-media"]).optional() })).max(10).default([]),
       markTasksDone: z.boolean().default(true),
     }).parse(input),
   )
@@ -109,7 +109,7 @@ export const sendBatchTaskEmails = createServerFn({ method: "POST" })
     const attachments: { filename: string; content: string; type?: string }[] = [];
     for (const a of data.attachments) {
       if (!a.path.startsWith(`${userId}/`)) throw new Error("attachment_forbidden");
-      const { data: blob, error: dlErr } = await supabase.storage.from("campaign-attachments").download(a.path);
+      const { data: blob, error: dlErr } = await supabase.storage.from(a.bucket ?? "campaign-attachments").download(a.path);
       if (dlErr || !blob) throw new Error(`Pièce jointe introuvable : ${a.name}`);
       const bytes = new Uint8Array(await blob.arrayBuffer());
       let bin = "";

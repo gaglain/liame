@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-const Att = z.object({ name: z.string().max(255), path: z.string().max(500), size: z.number().default(0), type: z.string().max(200).optional() });
+const Att = z.object({ name: z.string().max(255), path: z.string().max(500), size: z.number().default(0), type: z.string().max(200).optional(), bucket: z.enum(["campaign-attachments", "email-media"]).optional() });
 
 type TplRow = { id: string; name: string; subject: string; html_body: string; attachments: unknown; list_id: string | null; orfeo_record_id: string | null };
 
@@ -18,7 +18,7 @@ export const listQuickTemplates = createServerFn({ method: "GET" })
     ]);
     if (error) throw new Error(error.message);
     return {
-      templates: (tpls ?? []).map((t) => ({ ...t, attachments: (Array.isArray(t.attachments) ? t.attachments : []) as { name: string; path: string; size: number; type?: string }[] })),
+      templates: (tpls ?? []).map((t) => ({ ...t, attachments: (Array.isArray(t.attachments) ? t.attachments : []) as { name: string; path: string; size: number; type?: string; bucket?: "campaign-attachments" | "email-media" }[] })),
       lists: lists ?? [],
       targets: (recs ?? []).map((r) => ({ id: r.id, label: r.label, kind: r.resource })),
     };

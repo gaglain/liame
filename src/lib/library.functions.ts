@@ -7,6 +7,7 @@ const AttachmentSchema = z.object({
   path: z.string().min(1).max(400),
   size: z.number().int().nonnegative(),
   type: z.string().max(120).optional(),
+  bucket: z.enum(["campaign-attachments", "email-media"]).optional(),
 });
 
 /** Projects, email templates and media assets (images / PDF) of the workspace. */
